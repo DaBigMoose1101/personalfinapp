@@ -225,3 +225,28 @@ select {
   padding: 0.5rem 0;
   border-top: 1px solid var(--border);
 }
+
+/* A long merchant name wraps inside its card instead of widening the page. */
+.rules li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rules li button {
+  overflow-wrap: normal;
+}
+
+.rules li .note {
+  margin-bottom: 0;
+}
+
+.merchant {
+  font-weight: 600;
+}
+
+.total {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

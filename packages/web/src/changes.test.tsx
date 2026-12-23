@@ -5,6 +5,9 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import { postChange } from "./load.ts";
+import { RulesSection } from "./RulesSection.tsx";
+import { SaveStatus } from "./SaveStatus.tsx";
+import { SpendingSection } from "./SpendingSection.tsx";
 
 const TOKEN = "ab".repeat(32);
 const NOT_RUNNING = "The app isn't running. Start it with npm start.";
@@ -111,7 +114,9 @@ describe("category cells", () => {
     await open(BEFORE, async () => (fail ? new Response("That transaction no longer exists.", { status: 404 }) : json(AFTER)));
     await choose(first(), "travel");
     expect(first().value).toBe("dining");
-    expect(screen.getByRole("alert").textContent).toBe("That transaction no longer exists.");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Couldn't save: That transaction no longer exists. Reload the page to see the latest.",
+    );
     expect(screen.getByRole("heading", { name: "Transactions" })).toBeTruthy();
     fail = false;
     await choose(first(), "travel");
@@ -220,5 +225,50 @@ describe("postChange", () => {
     expect(await run(async () => new Response("bad", { status: 400 }))).toEqual({ status: "error", message: "bad" });
     expect(await run(async () => new Response("{cut"))).toEqual({ status: "error", message: NOT_RUNNING });
     expect(await run(async () => { throw new TypeError("no"); })).toEqual({ status: "error", message: NOT_RUNNING });
+  });
+});
+
+describe("review round 1", () => {
+  it("shows the newest month when the chosen one leaves the list", () => {
+    const view = render(<SpendingSection spending={BEFORE.spending} />);
+    fireEvent.change(select("Month"), { target: { value: "2026-11" } });
+    view.rerender(<SpendingSection spending={[BEFORE.spending[0]!]} />);
+    expect(select("Month").value).toBe("2026-12");
+    expect(screen.getByText("Total: $2.00")).toBeTruthy();
+    view.rerender(<SpendingSection spending={[]} />);
+    expect(screen.queryByRole("heading")).toBeNull();
+    view.rerender(<SpendingSection spending={BEFORE.spending} />);
+    expect(screen.getByRole("heading", { name: "Spending by category" })).toBeTruthy();
+  });
+
+  it("keeps Your rules in place when the last suggestion goes, without key warnings", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const show = (proposals: Overview["ruleProposals"]) => (
+      <RulesSection proposals={proposals} rules={BEFORE.rules} saving={false} onChange={() => {}} />
+    );
+    const view = render(show(BEFORE.ruleProposals));
+    const remove = screen.getByRole("button", { name: "Remove rule for Old Shop" });
+    view.rerender(show([]));
+    expect(screen.getByRole("button", { name: "Remove rule for Old Shop" })).toBe(remove);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  // The stylesheet hangs the layout on these classes.
+  it("marks the merchant of a rule and the spending total", async () => {
+    await open();
+    expect(screen.getByText("Old Shop").className).toBe("merchant");
+    expect(screen.getByText("Total: $2.00").className).toBe("total");
+    fireEvent.change(select("Month"), { target: { value: "2026-10" } });
+    expect(screen.getByText("No spending this month.").className).toBe("total");
+  });
+
+  it.each([
+    ["That suggestion is no longer waiting.", "Couldn't save: That suggestion is no longer waiting. Reload the page to see the latest."],
+    ["Internal error", "Couldn't save: Internal error. Reload the page to see the latest."],
+    [NOT_RUNNING, NOT_RUNNING],
+  ])("says what to do after the failure %j", (message, shown) => {
+    render(<SaveStatus save={{ status: "error", message }} />);
+    expect(screen.getByRole("alert").textContent).toBe(shown);
   });
 });

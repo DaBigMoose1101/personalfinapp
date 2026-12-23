@@ -12,7 +12,9 @@ type Props = {
 
 // FACTORY:BEGIN rules-section
 /**
- * Suggested and approved rules. Returns null when both lists are empty. Otherwise a fragment of:
+ * Suggested and approved rules. Returns null when both lists are empty. Otherwise a fragment
+ * written as <>{proposals.length > 0 && <section>}{rules.length > 0 && <section>}</> (no array),
+ * so each section keeps its position:
  * when `proposals` is not empty:
  * <section aria-labelledby="suggested-rules-heading">
  *   <h2 id="suggested-rules-heading">Suggested rules</h2>
@@ -26,7 +28,7 @@ type Props = {
  * <section aria-labelledby="your-rules-heading">
  *   <h2 id="your-rules-heading">Your rules</h2>
  *   <ul className="rules"> one <li key={merchant}> per rule, in order:
- *     <span>{merchant}</span> <span>{categoryLabel(category)}</span>
+ *     <span className="merchant">{merchant}</span> <span>{categoryLabel(category)}</span>
  *     <span className="note">{"1 transaction" or "<n> transactions"}</span> (one string, matching)
  *     <button type="button" aria-label={`Remove rule for ${merchant}`}>Remove</button>
  * Buttons call onChange("/api/rules/approve", { id }), onChange("/api/rules/reject", { id }) and
@@ -39,59 +41,54 @@ export function RulesSection({ proposals, rules, saving, onChange }: Props): Rea
     return null;
   }
 
-  const elements: ReactElement[] = [];
-
-  if (proposals.length > 0) {
-    elements.push(
-      <section aria-labelledby="suggested-rules-heading">
-        <h2 id="suggested-rules-heading">Suggested rules</h2>
-        <ul className="rules">
-          {proposals.map((p) => (
-            <li key={p.id}>
-              <p>Always label {String(p.merchant)} as {categoryLabel(p.category)}</p>
-              <p className="note">Matches {p.matching} {p.matching === 1 ? "transaction" : "transactions"} and changes {p.changing}. Labels you set yourself stay.</p>
-              <button
-                type="button"
-                aria-label={`Approve rule for ${String(p.merchant)}`}
-                aria-disabled={saving ? "true" : undefined}
-                onClick={saving ? undefined : () => onChange("/api/rules/approve", { id: p.id })}
-              >Approve</button>
-              <button
-                type="button"
-                aria-label={`Reject rule for ${String(p.merchant)}`}
-                aria-disabled={saving ? "true" : undefined}
-                onClick={saving ? undefined : () => onChange("/api/rules/reject", { id: p.id })}
-              >Reject</button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  }
-
-  if (rules.length > 0) {
-    elements.push(
-      <section aria-labelledby="your-rules-heading">
-        <h2 id="your-rules-heading">Your rules</h2>
-        <ul className="rules">
-          {rules.map((r) => (
-            <li key={r.merchant}>
-              <span>{String(r.merchant)}</span>
-              <span>{categoryLabel(r.category)}</span>
-              <span className="note">{`${r.matching} ${r.matching === 1 ? "transaction" : "transactions"}`}</span>
-              <button
-                type="button"
-                aria-label={`Remove rule for ${String(r.merchant)}`}
-                aria-disabled={saving ? "true" : undefined}
-                onClick={saving ? undefined : () => onChange("/api/rules/remove", { merchant: r.merchant })}
-              >Remove</button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    );
-  }
-
-  return <>{elements}</>;
+  return (
+    <>
+      {proposals.length > 0 && (
+        <section aria-labelledby="suggested-rules-heading">
+          <h2 id="suggested-rules-heading">Suggested rules</h2>
+          <ul className="rules">
+            {proposals.map((p) => (
+              <li key={p.id}>
+                <p>Always label {String(p.merchant)} as {categoryLabel(p.category)}</p>
+                <p className="note">Matches {p.matching} {p.matching === 1 ? "transaction" : "transactions"} and changes {p.changing}. Labels you set yourself stay.</p>
+                <button
+                  type="button"
+                  aria-label={`Approve rule for ${String(p.merchant)}`}
+                  aria-disabled={saving ? "true" : undefined}
+                  onClick={saving ? undefined : () => onChange("/api/rules/approve", { id: p.id })}
+                >Approve</button>
+                <button
+                  type="button"
+                  aria-label={`Reject rule for ${String(p.merchant)}`}
+                  aria-disabled={saving ? "true" : undefined}
+                  onClick={saving ? undefined : () => onChange("/api/rules/reject", { id: p.id })}
+                >Reject</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {rules.length > 0 && (
+        <section aria-labelledby="your-rules-heading">
+          <h2 id="your-rules-heading">Your rules</h2>
+          <ul className="rules">
+            {rules.map((r) => (
+              <li key={r.merchant}>
+                <span className="merchant">{String(r.merchant)}</span>
+                <span>{categoryLabel(r.category)}</span>
+                <span className="note">{`${r.matching} ${r.matching === 1 ? "transaction" : "transactions"}`}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove rule for ${String(r.merchant)}`}
+                  aria-disabled={saving ? "true" : undefined}
+                  onClick={saving ? undefined : () => onChange("/api/rules/remove", { merchant: r.merchant })}
+                >Remove</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
 }
 // FACTORY:END rules-section

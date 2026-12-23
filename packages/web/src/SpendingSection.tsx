@@ -13,8 +13,8 @@ import { categoryLabel, formatMonth } from "./format.ts";
  *     order, with the text formatMonth(month), followed by " (so far)" for the current month by
  *     the computer's local clock (new Date(), getFullYear and getMonth; not UTC), as in
  *     CashFlowSection
- *   <p>Total: {total}</p>   (one string, for example "Total: $12.00")
- *   then, if the month has no groups, <p>No spending this month.</p>, else
+ *   <p className="total">Total: {total}</p>   (one string, for example "Total: $12.00")
+ *   then, if the month has no groups, <p className="total">No spending this month.</p>, else
  *   <div className="table-scroll" tabIndex={0}>
  *     <table aria-label="Spending by category">
  *       <thead> row of <th scope="col">: Category, Share, Amount (the last two className "amount")
@@ -23,23 +23,20 @@ import { categoryLabel, formatMonth } from "./format.ts";
  *       <td className="amount"> amount
  * total and amount are already formatted strings; show them as they are.
  * The chosen month is state: at first the newest. It is kept when `spending` changes; if it is no
- * longer in the list, the newest is shown.
+ * longer in the list, the newest is shown. That is derived while rendering
+ * (spending.find(...) ?? spending[0]), never by setting state during render, and the select's
+ * value is the shown month. Hooks come before the early return.
  */
 export function SpendingSection({ spending }: { spending: MonthlySpending[] }): ReactElement | null {
+  const [month, setMonth] = useState<string | null>(null);
+
   if (spending.length === 0) return null;
 
   const now = new Date();
   const currentYear = now.getFullYear();
   const currentMonth = now.getMonth();
 
-  const [month, setMonth] = useState(() => spending[0]!.month);
-
-  // If the current month is no longer in the list, reset to newest
-  if (!spending.some((s) => s.month === month)) {
-    setMonth(spending[0]!.month);
-  }
-
-  const selected = spending.find((s) => s.month === month)!;
+  const selected = spending.find((s) => s.month === month) ?? spending[0]!;
 
   const isCurrentMonth = (m: string) => {
     const [year, mo] = m.split("-");
@@ -51,7 +48,7 @@ export function SpendingSection({ spending }: { spending: MonthlySpending[] }): 
       <h2 id="spending-heading">Spending by category</h2>
       <label className="month">
         Month{" "}
-        <select value={month} onChange={(e) => setMonth(e.target.value)}>
+        <select value={selected.month} onChange={(e) => setMonth(e.target.value)}>
           {spending.map((s) => (
             <option key={s.month} value={s.month}>
               {formatMonth(s.month)}{isCurrentMonth(s.month) ? " (so far)" : ""}
@@ -59,9 +56,9 @@ export function SpendingSection({ spending }: { spending: MonthlySpending[] }): 
           ))}
         </select>
       </label>
-      <p>Total: {selected.total}</p>
+      <p className="total">Total: {selected.total}</p>
       {selected.groups.length === 0 ? (
-        <p>No spending this month.</p>
+        <p className="total">No spending this month.</p>
       ) : (
         <div className="table-scroll" tabIndex={0}>
           <table aria-label="Spending by category">
