@@ -1,7 +1,7 @@
 // main() is the program itself, so it is run as a process, from a temporary copy of the
 // packages. That way the test decides whether a dashboard build exists.
 import { spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 const PACKAGES = fileURLToPath(new URL("../../", import.meta.url));
+const ZOD = fileURLToPath(new URL("../../../node_modules/zod", import.meta.url));
 const temps: string[] = [];
 const children: ChildProcess[] = [];
 let built: string;
@@ -23,6 +24,7 @@ async function makeProject(withBuild: boolean): Promise<string> {
   }
   await mkdir(join(dir, "node_modules", "@finapp"), { recursive: true });
   await symlink(join(dir, "packages", "shared"), join(dir, "node_modules", "@finapp", "shared"));
+  await symlink(ZOD, join(dir, "node_modules", "zod"));
   if (withBuild) {
     await mkdir(join(dir, "packages", "web", "dist"), { recursive: true });
     await writeFile(join(dir, "packages", "web", "dist", "index.html"), "<title>built</title>");
@@ -51,10 +53,13 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-function run(project: string, port: string) {
+/** A data directory that does not exist, inside the temporary project. */
+const dataDir = (project: string) => join(project, "data");
+
+function run(project: string, port: string, data = dataDir(project)) {
   const child = spawn(process.execPath, [join(project, "packages", "server", "src", "main.ts")], {
     cwd: tmpdir(), // not the project: the web root must not depend on the working directory
-    env: { ...process.env, FINAPP_PORT: port, NODE_OPTIONS: "" },
+    env: { ...process.env, FINAPP_PORT: port, FINAPP_DATA_DIR: data, NODE_OPTIONS: "" },
   });
   children.push(child);
   const out = { stdout: "", stderr: "" };
@@ -69,20 +74,23 @@ function run(project: string, port: string) {
   return { child, out, exit, ready };
 }
 
+const line = (port: number) =>
+  new RegExp(`^Personal Finance is running at http://127\\.0\\.0\\.1:${port}/#token=[0-9a-f]{64}\\n$`);
+
 describe("main", () => {
   it.each(["SIGTERM", "SIGINT"] as const)("serves, prints its address, and exits 0 on %s", async (signal) => {
     const port = await freePort();
     const { child, out, exit, ready } = run(built, String(port));
     await ready;
-    expect(out.stdout).toBe(`Personal Finance is running at http://127.0.0.1:${port}\n`);
+    expect(out.stdout).toMatch(line(port));
     const reply = await fetch(`http://127.0.0.1:${port}/`);
     expect(await reply.text()).toBe("<title>built</title>");
     child.kill(signal);
     expect(await exit).toBe(0);
   });
 
-  async function expectFailure(project: string, port: string, message: string) {
-    const { out, exit } = run(project, port);
+  async function expectFailure(project: string, port: string, message: string, data?: string) {
+    const { out, exit } = run(project, port, data);
     expect(await exit).toBe(1);
     expect(out.stderr).toBe(`${message}\n`);
     expect(out.stdout).toBe("");
@@ -113,5 +121,45 @@ describe("main", () => {
     } finally {
       blocker.close();
     }
+  });
+
+  async function launch() {
+    const port = await freePort();
+    const { child, out, exit, ready } = run(built, String(port));
+    await ready;
+    expect(out.stdout).toMatch(line(port));
+    const token = out.stdout.trim().split("#token=")[1] ?? "";
+    return { port, token, child, exit };
+  }
+
+  it("prints a token that opens /api/overview, new at each launch, without touching the data", async () => {
+    const first = await launch();
+    const second = await launch();
+    expect(first.token).not.toBe(second.token);
+    const url = `http://127.0.0.1:${first.port}/api/overview`;
+    const reply = await fetch(url, { headers: { Authorization: `Bearer ${first.token}` } });
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [] });
+    const other = await fetch(url, { headers: { Authorization: `Bearer ${second.token}` } });
+    expect(other.status).toBe(401);
+    await expect(stat(dataDir(built))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("serves the sample set of FINAPP_DATA_DIR", async () => {
+    const sample = join(dataDir(built), "sample");
+    await mkdir(sample, { recursive: true });
+    const account = { id: "a", name: "A", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null };
+    await writeFile(join(sample, "accounts.json"), JSON.stringify([account]));
+    try {
+      const { port, token } = await launch();
+      const reply = await fetch(`http://127.0.0.1:${port}/api/overview`, { headers: { Authorization: `Bearer ${token}` } });
+      expect(await reply.json()).toMatchObject({ accounts: [account] });
+    } finally {
+      await rm(dataDir(built), { recursive: true, force: true });
+    }
+  });
+
+  it("reports a relative FINAPP_DATA_DIR", async () => {
+    await expectFailure(built, String(await freePort()), "FINAPP_DATA_DIR must be an absolute path", "data");
   });
 });

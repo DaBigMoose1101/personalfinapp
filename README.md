@@ -13,10 +13,14 @@ Needs Node 22.18 or newer (and the npm that comes with it).
 
 ```sh
 npm ci        # install
+npm run sample-data  # write a year of made-up finances (resets the sample set)
 npm start     # build the dashboard, serve it, and print its address
 npm test      # type check, then run the tests
-npm run sample-data  # write a year of made-up finances (resets the sample set)
 ```
+
+Run `npm run sample-data` first, then `npm start`, and open the full link it prints, including
+the part after `#`. The link changes at each launch and gives access to the data, so don't share
+it. The dashboard shows only the sample set.
 
 The server listens only on this computer, at `http://127.0.0.1:4827` by default. Set
 `FINAPP_PORT` to a number from 1024 to 65535 to use another port, for example
@@ -29,7 +33,7 @@ months.
 
 | Package | Purpose |
 |---|---|
-| `packages/shared` | Constants and data schemas; later money math |
-| `packages/server` | Local server that serves the dashboard |
+| `packages/shared` | Constants, data schemas, money formatting and cash flow math |
+| `packages/server` | Local server that serves the dashboard and its read-only data |
 | `packages/mcp` | Placeholder for the MCP server |
 | `packages/web` | React dashboard |
