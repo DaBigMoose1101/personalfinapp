@@ -441,6 +441,12 @@ export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlow
  * Changes none of its inputs.
  */
 export function spendingByMonth(data: DataSet): MonthlySpending[] {
-  throw new Error("not implemented");
+  const monthly = monthlyCashFlow(data.accounts, data.transactions, data.labels);
+  if (monthly.length === 0) return [];
+
+  return monthly.map((m) => {
+    const report = moneyFlowReport(data, { from: m.month + "-01", to: m.month + "-31", groupBy: "category", limit: 100 });
+    return { month: m.month, total: report.totals.out, groups: report.goesTo.groups };
+  });
 }
 // FACTORY:END spending-by-month

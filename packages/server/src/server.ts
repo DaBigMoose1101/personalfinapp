@@ -135,7 +135,41 @@ async function respondToApi(
  * aborted before it ends.
  */
 function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
-  throw new Error("not implemented");
+  return new Promise<string | null>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let exceeded = false;
+    let total = 0;
+
+    req.on("data", (chunk: Buffer) => {
+      if (exceeded) {
+        return;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+      if (total > limit) {
+        exceeded = true;
+        chunks.length = 0;
+        resolve(null);
+      }
+    });
+
+    req.on("end", () => {
+      if (exceeded) {
+        // Already resolved null above
+      } else {
+        const combined = Buffer.concat(chunks);
+        resolve(combined.toString("utf-8"));
+      }
+    });
+
+    req.on("error", (err: Error) => {
+      reject(err);
+    });
+
+    req.on("aborted", () => {
+      reject(new Error("Request aborted"));
+    });
+  });
 }
 // FACTORY:END read-body
 
@@ -161,7 +195,48 @@ async function respondToChange(
   path: string,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  throw new Error("not implemented");
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  const isAgentPath = path.startsWith("/api/agent/") && api.agentToken !== undefined;
+  const tokenToUse = isAgentPath ? api.agentToken! : api.token;
+
+  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (path.startsWith("/api/agent/") && api.agentToken === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let body: string | null;
+  try {
+    body = await readBody(req, MAX_BODY_BYTES);
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (body === null) {
+    respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const result = await applyChange(api.dir, path, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch (err) {
+    if (err instanceof DataFileError) {
+      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
 }
 // FACTORY:END respond-to-change
 
@@ -191,7 +266,75 @@ export async function handleRequest(
   res: ServerResponse,
   options: { port: number; webRoot: string; api?: ApiOptions },
 ): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    if (!isAllowedHost(req.headers.host, options.port) || !isAllowedOrigin(req.headers.origin, options.port)) {
+      respond(res, 403, TEXT_PLAIN, "Forbidden");
+      return;
+    }
+
+    const rawUrl = req.url ?? "";
+    const queryIndex = rawUrl.indexOf("?");
+    const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+    const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
+
+    if (CHANGE_PATHS.has(pathWithoutQuery)) {
+      if (req.method !== "POST") {
+        respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST" });
+        return;
+      }
+      await respondToChange(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    const method = req.method;
+    if (method !== "GET" && method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD" });
+      return;
+    }
+
+    if (pathWithoutQuery === "/api" || pathWithoutQuery.startsWith("/api/")) {
+      await respondToApi(res, pathWithoutQuery, query, req.headers.authorization, options.api);
+      return;
+    }
+
+    const staticPath = resolveStaticPath(options.webRoot, pathWithoutQuery);
+
+    if (staticPath === null) {
+      respond(res, 404, TEXT_PLAIN, "Not found");
+      return;
+    }
+
+    let stats: { isFile: () => boolean };
+    try {
+      stats = await stat(staticPath);
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        "code" in err &&
+        (err.code === "ENOENT" || err.code === "EISDIR" || err.code === "ENOTDIR" || err.code === "ENAMETOOLONG")
+      ) {
+        respond(res, 404, TEXT_PLAIN, "Not found");
+        return;
+      }
+      respond(res, 500, TEXT_PLAIN, "Internal error");
+      return;
+    }
+
+    if (!stats.isFile()) {
+      respond(res, 404, TEXT_PLAIN, "Not found");
+      return;
+    }
+
+    const fileContent = await readFile(staticPath);
+    const contentType = contentTypeFor(staticPath);
+    respond(res, 200, contentType, fileContent);
+  } catch (err) {
+    try {
+      respond(res, 500, TEXT_PLAIN, "Internal error");
+    } catch {
+      res.destroy();
+    }
+  }
 }
 // FACTORY:END handle-request
 

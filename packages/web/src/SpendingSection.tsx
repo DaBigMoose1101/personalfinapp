@@ -26,6 +26,65 @@ import { categoryLabel, formatMonth } from "./format.ts";
  * longer in the list, the newest is shown.
  */
 export function SpendingSection({ spending }: { spending: MonthlySpending[] }): ReactElement | null {
-  throw new Error("not implemented");
+  if (spending.length === 0) return null;
+
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth();
+
+  const [month, setMonth] = useState(() => spending[0]!.month);
+
+  // If the current month is no longer in the list, reset to newest
+  if (!spending.some((s) => s.month === month)) {
+    setMonth(spending[0]!.month);
+  }
+
+  const selected = spending.find((s) => s.month === month)!;
+
+  const isCurrentMonth = (m: string) => {
+    const [year, mo] = m.split("-");
+    return Number(year) === currentYear && Number(mo) - 1 === currentMonth;
+  };
+
+  return (
+    <section aria-labelledby="spending-heading">
+      <h2 id="spending-heading">Spending by category</h2>
+      <label className="month">
+        Month{" "}
+        <select value={month} onChange={(e) => setMonth(e.target.value)}>
+          {spending.map((s) => (
+            <option key={s.month} value={s.month}>
+              {formatMonth(s.month)}{isCurrentMonth(s.month) ? " (so far)" : ""}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p>Total: {selected.total}</p>
+      {selected.groups.length === 0 ? (
+        <p>No spending this month.</p>
+      ) : (
+        <div className="table-scroll" tabIndex={0}>
+          <table aria-label="Spending by category">
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col" className="amount">Share</th>
+                <th scope="col" className="amount">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {selected.groups.map((group) => (
+                <tr key={group.category ?? "unlabeled"}>
+                  <th scope="row">{categoryLabel(group.category ?? null)}</th>
+                  <td className="amount">{group.share ?? "-"}</td>
+                  <td className="amount">{group.amount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
 }
 // FACTORY:END spending-section

@@ -341,7 +341,21 @@ export async function writeTransactions(
  * system errors pass through.
  */
 export async function listProposalIds(dir: string): Promise<string[]> {
-  throw new Error("not implemented");
+  const proposalsDir = join(dir, "proposals");
+  const entries = await readdir(proposalsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/);
+    if (match) {
+      ids.push(match[1]!);
+    }
+  }
+  return ids.sort();
 }
 // FACTORY:END list-proposal-ids
 
@@ -355,7 +369,22 @@ export async function listProposalIds(dir: string): Promise<string[]> {
  * through.
  */
 export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
-  throw new Error("not implemented");
+  const ids = await listProposalIds(dir);
+  const results: { id: string; proposal: RuleProposal }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<RuleProposal | null> = {
+      name: `proposals/${id}.json`,
+      schema: ruleProposalSchema.nullable(),
+      empty: () => null,
+    };
+    const proposal = await readDataFile(dir, file);
+    if (proposal !== null) {
+      results.push({ id, proposal });
+    }
+  }
+
+  return results;
 }
 // FACTORY:END list-rule-proposals
 
@@ -366,7 +395,18 @@ export async function listRuleProposals(dir: string): Promise<{ id: string; prop
  * not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before touching the disk.
  */
 export async function writeRuleProposal(dir: string, id: string, proposal: RuleProposal): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad proposal id");
+  }
+
+  const file: DataFile<RuleProposal> = {
+    name: `proposals/${id}.json`,
+    schema: ruleProposalSchema,
+    empty: () => {
+      throw new Error("unreachable");
+    },
+  };
+  await writeDataFile(dir, file, proposal);
 }
 // FACTORY:END write-rule-proposal
 
@@ -377,6 +417,11 @@ export async function writeRuleProposal(dir: string, id: string, proposal: RuleP
  * touching the disk.
  */
 export async function deleteRuleProposal(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad proposal id");
+  }
+
+  const filePath = join(dir, "proposals", `${id}.json`);
+  await rm(filePath, { force: true });
 }
 // FACTORY:END delete-rule-proposal

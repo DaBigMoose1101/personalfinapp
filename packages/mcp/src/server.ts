@@ -61,7 +61,15 @@ const DESCRIPTIONS = {
  * true }. Any other failure: the same shape with the text "Something went wrong." Never rejects.
  */
 async function runTool(request: () => Promise<string>): Promise<CallToolResult> {
-  throw new Error("not implemented");
+  try {
+    const jsonText = await request();
+    return { content: [{ type: "text", text: `${NOTICE}\n${jsonText}` }] };
+  } catch (error) {
+    if (error instanceof AppError) {
+      return { content: [{ type: "text", text: error.message }], isError: true };
+    }
+    return { content: [{ type: "text", text: "Something went wrong." }], isError: true };
+  }
 }
 // FACTORY:END run-tool
 
@@ -83,6 +91,19 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * created.
  */
 export function createMcpServer(dataDir: string): McpServer {
-  throw new Error("not implemented");
+  const server = new McpServer({ name: "personalfinapp", version: "0.0.0" });
+  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
+    (args) => runTool(() => fetchReport(dataDir, "accounts", args)));
+  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
+    (args) => runTool(() => fetchReport(dataDir, "transactions", args)));
+  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
+    (args) => runTool(() => fetchReport(dataDir, "cash-flow", args)));
+  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
+    (args) => runTool(() => fetchReport(dataDir, "money-flow", args)));
+  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES },
+    (args) => runTool(() => sendChange(dataDir, "label-transactions", args)));
+  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES },
+    (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
+  return server;
 }
 // FACTORY:END create-mcp-server

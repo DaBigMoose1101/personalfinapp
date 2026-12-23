@@ -324,7 +324,7 @@ describe("moneyFlowReport", () => {
 describe("spendingByMonth", () => {
   it("gives each month's spending by category, newest first, empty months included", () => {
     const d = data(
-      [tx("a", "2026-01-31", -500), tx("b", "2026-03-01", -200), tx("c", "2026-03-02", -100), tx("r", "2026-03-03", 50)],
+      [tx("a", "2026-01-31", -500), tx("b", "2026-03-01", -200), tx("c", "2026-03-02", -100), tx("r", "2026-03-03", 50, { accountId: "card" })],
       { a: "dining", b: "shopping", r: "shopping" },
     );
     expect(spendingByMonth(d)).toEqual([

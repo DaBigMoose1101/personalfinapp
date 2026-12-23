@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { LabelTransactionsInput, ProposeRuleInput, SetLabelInput } from "@finapp/shared/agent-inputs";
 import { effectiveLabels, ruleEffect } from "@finapp/shared/labels";
-import type { Label } from "@finapp/shared/schemas";
+import type { Category, Label } from "@finapp/shared/schemas";
 import { readLabelSources } from "./overview.ts";
 import {
   deleteRuleProposal,
@@ -27,11 +27,11 @@ export class ChangeError extends Error {
   readonly status: 400 | 404;
 
 // FACTORY:BEGIN change-error
-  /** An Error with `message`, and the HTTP status to answer with. */
-  constructor(status: 400 | 404, message: string) {
-    super(message);
-    throw new Error("not implemented");
-  }
+/** An Error with `message`, and the HTTP status to answer with. */
+constructor(status: 400 | 404, message: string) {
+  super(message);
+  this.status = status;
+}
 // FACTORY:END change-error
 }
 
@@ -45,7 +45,9 @@ let queue: Promise<unknown> = Promise.resolve();
  * promise that never rejects (for example result.catch(() => {})).
  */
 function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  throw new Error("not implemented");
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
 }
 // FACTORY:END enqueue
 
@@ -63,7 +65,42 @@ export function labelTransactions(
   dir: string,
   input: LabelTransactionsInput,
 ): Promise<{ labeled: number; keptUserChoice: string[]; unknownIds: string[] }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const effective = effectiveLabels(sources);
+    const txIds = new Set(sources.transactions.map((tx) => tx.id));
+
+    const unknownIds: string[] = [];
+    const keptUserChoice: string[] = [];
+    let labeled = 0;
+    const updates: [string, Label][] = [];
+
+    for (const item of input.labels) {
+      const { transactionId, category } = item;
+
+      if (!txIds.has(transactionId)) {
+        unknownIds.push(transactionId);
+      } else if (Object.hasOwn(effective, transactionId) && effective[transactionId]!.setBy === "user") {
+        keptUserChoice.push(transactionId);
+      } else {
+        labeled++;
+        updates.push([transactionId, { category, setBy: "agent" }]);
+      }
+    }
+
+    if (labeled === 0) {
+      return { labeled: 0, keptUserChoice, unknownIds };
+    }
+
+    const newLabels: Record<string, Label> = Object.fromEntries([
+      ...Object.entries(sources.labels),
+      ...updates,
+    ]);
+
+    await writeDataFile(dir, LABELS_FILE, newLabels);
+
+    return { labeled, keptUserChoice, unknownIds };
+  });
 }
 // FACTORY:END label-transactions
 
@@ -89,7 +126,48 @@ export function proposeRule(
   matchingTransactions: number;
   changingTransactions: number;
 }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const { matching, changing } = ruleEffect(sources, input.merchant, input.category);
+
+    if (matching === 0) {
+      throw new ChangeError(400, NO_MATCH);
+    }
+
+    if (Object.hasOwn(sources.rules, input.merchant) && sources.rules[input.merchant] === input.category) {
+      throw new ChangeError(400, RULE_EXISTS);
+    }
+
+    const proposals = await listRuleProposals(dir);
+    const existing = proposals.find(
+      (p) => p.proposal.merchant === input.merchant && p.proposal.category === input.category
+    );
+
+    if (existing) {
+      return {
+        status: WAITING,
+        proposalId: existing.id,
+        matchingTransactions: matching,
+        changingTransactions: changing,
+      };
+    }
+
+    const proposalId = randomUUID();
+    await writeRuleProposal(dir, proposalId, { kind: "rule", merchant: input.merchant, category: input.category });
+
+    for (const p of proposals) {
+      if (p.proposal.merchant === input.merchant) {
+        await deleteRuleProposal(dir, p.id);
+      }
+    }
+
+    return {
+      status: WAITING,
+      proposalId,
+      matchingTransactions: matching,
+      changingTransactions: changing,
+    };
+  });
 }
 // FACTORY:END propose-rule
 
@@ -100,7 +178,22 @@ export function proposeRule(
  * NO_TRANSACTION, nothing written.
  */
 export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const txIds = new Set(sources.transactions.map((tx) => tx.id));
+
+    if (!txIds.has(input.transactionId)) {
+      throw new ChangeError(404, NO_TRANSACTION);
+    }
+
+    const existingLabels = await readDataFile(dir, LABELS_FILE);
+    const newLabels: Record<string, Label> = Object.fromEntries(
+      Object.entries(existingLabels)
+    );
+    newLabels[input.transactionId] = { category: input.category, setBy: "user" };
+
+    await writeDataFile(dir, LABELS_FILE, newLabels);
+  });
 }
 // FACTORY:END set-user-label
 
@@ -112,7 +205,23 @@ export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
  * proposal. labels.json is not touched.
  */
 export function approveRule(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const proposals = await listRuleProposals(dir);
+    const found = proposals.find((p) => p.id === id);
+
+    if (!found) {
+      throw new ChangeError(404, NO_PROPOSAL);
+    }
+
+    const existingRules = await readDataFile(dir, RULES_FILE);
+    const newRules: Record<string, Category> = Object.fromEntries(
+      Object.entries(existingRules)
+    );
+    newRules[found.proposal.merchant] = found.proposal.category;
+
+    await writeDataFile(dir, RULES_FILE, newRules);
+    await deleteRuleProposal(dir, id);
+  });
 }
 // FACTORY:END approve-rule
 
@@ -122,7 +231,16 @@ export function approveRule(dir: string, id: string): Promise<void> {
  * NO_PROPOSAL. Else deletes the proposal and changes nothing else.
  */
 export function rejectRule(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const proposals = await listRuleProposals(dir);
+    const found = proposals.find((p) => p.id === id);
+
+    if (!found) {
+      throw new ChangeError(404, NO_PROPOSAL);
+    }
+
+    await deleteRuleProposal(dir, id);
+  });
 }
 // FACTORY:END reject-rule
 
@@ -132,6 +250,18 @@ export function rejectRule(dir: string, id: string): Promise<void> {
  * NO_RULE. Else writes the rules without that merchant. Nothing else changes.
  */
 export function removeRule(dir: string, merchant: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const rules = await readDataFile(dir, RULES_FILE);
+
+    if (!Object.hasOwn(rules, merchant)) {
+      throw new ChangeError(404, NO_RULE);
+    }
+
+    const newRules: Record<string, Category> = Object.fromEntries(
+      Object.entries(rules).filter(([key]) => key !== merchant)
+    );
+
+    await writeDataFile(dir, RULES_FILE, newRules);
+  });
 }
 // FACTORY:END remove-rule

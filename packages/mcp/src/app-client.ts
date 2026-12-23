@@ -20,7 +20,16 @@ const TIMEOUT_MS = 10_000;
  * unreadable or invalid: rejects with AppError(NOT_RUNNING).
  */
 async function readSession(dataDir: string): Promise<AgentSession> {
-  throw new Error("not implemented");
+  try {
+    const raw = await readFile(join(dataDir, AGENT_SESSION_NAME), "utf-8");
+    const parsed = agentSessionSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      throw new AppError(NOT_RUNNING);
+    }
+    return parsed.data;
+  } catch {
+    throw new AppError(NOT_RUNNING);
+  }
 }
 // FACTORY:END read-session
 
@@ -43,7 +52,48 @@ async function requestApp(
   path: string,
   init: { method?: string; headers?: Record<string, string>; body?: string },
 ): Promise<string> {
-  throw new Error("not implemented");
+  const url = `http://127.0.0.1:${session.port}/api/agent/${path}`;
+
+  try {
+    const response = await fetch(url, {
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${session.token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+
+    if (response.status === 401) {
+      throw new AppError(NOT_RUNNING);
+    }
+
+    if (response.status === 400 || response.status === 500) {
+      const text = await response.text();
+      if (text.includes(session.token)) {
+        throw new AppError(UNEXPECTED);
+      }
+      throw new AppError(text.slice(0, 200));
+    }
+
+    if (response.status !== 200) {
+      throw new AppError(UNEXPECTED);
+    }
+
+    const text = await response.text();
+    try {
+      JSON.parse(text);
+    } catch {
+      throw new AppError(UNEXPECTED);
+    }
+    return text;
+  } catch (error: unknown) {
+    if (error instanceof AppError) {
+      throw error;
+    }
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new AppError(TOO_SLOW);
+    }
+    throw new AppError(NOT_RUNNING);
+  }
 }
 // FACTORY:END request-app
 
@@ -58,7 +108,16 @@ export async function fetchReport(
   name: string,
   input: Record<string, string | number | undefined>,
 ): Promise<string> {
-  throw new Error("not implemented");
+  const session = await readSession(dataDir);
+
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) {
+      params.set(key, String(value));
+    }
+  }
+
+  return requestApp(session, `${name}?${params}`, {});
 }
 // FACTORY:END fetch-report
 
@@ -69,6 +128,12 @@ export async function fetchReport(
  * JSON.stringify(body) }). Rejects only with AppError.
  */
 export async function sendChange(dataDir: string, name: string, body: unknown): Promise<string> {
-  throw new Error("not implemented");
+  const session = await readSession(dataDir);
+
+  return requestApp(session, name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 // FACTORY:END send-change

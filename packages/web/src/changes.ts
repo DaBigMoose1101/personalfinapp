@@ -27,6 +27,27 @@ export function useChanges(
   onOverview: (overview: Overview) => void,
   onLocked: () => void,
 ): { save: SaveState; change: Change } {
-  throw new Error("not implemented");
+  const [save, setSave] = useState<SaveState>({ status: "idle" });
+  const savingRef = useRef(false);
+
+  const change: Change = (path, body) => {
+    if (token === null || savingRef.current) return;
+    savingRef.current = true;
+    setSave({ status: "saving" });
+    postChange(token, path, body).then((result) => {
+      savingRef.current = false;
+      if (result.status === "loaded") {
+        onOverview(result.overview);
+        setSave({ status: "saved" });
+      } else if (result.status === "locked") {
+        onLocked();
+        setSave({ status: "idle" });
+      } else if (result.status === "error") {
+        setSave({ status: "error", message: result.message });
+      }
+    });
+  };
+
+  return { save, change };
 }
 // FACTORY:END use-changes

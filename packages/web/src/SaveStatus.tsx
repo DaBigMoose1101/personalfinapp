@@ -12,6 +12,15 @@ import type { SaveState } from "./changes.ts";
  * (in particular not role="status").
  */
 export function SaveStatus({ save }: { save: SaveState }): ReactElement {
-  throw new Error("not implemented");
+  let text = "";
+  if (save.status === "saving") text = "Saving...";
+  else if (save.status === "saved") text = "Saved";
+
+  return (
+    <div className="save-line">
+      <p aria-live="polite">{text}</p>
+      {save.status === "error" && <p role="alert">{save.message}</p>}
+    </div>
+  );
 }
 // FACTORY:END save-status

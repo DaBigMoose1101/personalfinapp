@@ -12,7 +12,9 @@ export type LabelSources = {
 // FACTORY:BEGIN clean-merchant
 /** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
 export function cleanMerchant(merchant: string | null): string | null {
-  throw new Error("not implemented");
+  if (merchant === null) return null;
+  const cleaned = cleanBankText(merchant);
+  return cleaned === "" ? null : cleaned;
 }
 // FACTORY:END clean-merchant
 
@@ -31,7 +33,33 @@ export function cleanMerchant(merchant: string | null): string | null {
  * Changes none of its inputs.
  */
 export function effectiveLabels(sources: LabelSources): Record<string, Label> {
-  throw new Error("not implemented");
+  const entries: [string, Label][] = [];
+
+  for (const tx of sources.transactions) {
+    let label: Label | undefined;
+
+    // 1. User label
+    if (Object.hasOwn(sources.labels, tx.id) && sources.labels[tx.id]!.setBy === "user") {
+      label = sources.labels[tx.id]!;
+    }
+    // 2. Rule label
+    else {
+      const ruleKey = cleanMerchant(tx.merchant);
+      if (ruleKey !== null && Object.hasOwn(sources.rules, ruleKey)) {
+        label = { category: sources.rules[ruleKey]!, setBy: "user" };
+      }
+    }
+    // 3. Agent label
+    if (label === undefined && Object.hasOwn(sources.labels, tx.id) && sources.labels[tx.id]!.setBy === "agent") {
+      label = sources.labels[tx.id]!;
+    }
+
+    if (label !== undefined) {
+      entries.push([tx.id, label]);
+    }
+  }
+
+  return Object.fromEntries(entries);
 }
 // FACTORY:END effective-labels
 
@@ -50,6 +78,30 @@ export function ruleEffect(
   merchant: string,
   category: Category,
 ): { matching: number; changing: number } {
-  throw new Error("not implemented");
+  const currentLabels = effectiveLabels(sources);
+  const newRules = Object.fromEntries([...Object.entries(sources.rules), [merchant, category]]);
+  const newSources: LabelSources = { ...sources, rules: newRules };
+  const newLabels = effectiveLabels(newSources);
+
+  let matching = 0;
+  let changing = 0;
+
+  for (const tx of sources.transactions) {
+    const cleanedMerchant = cleanMerchant(tx.merchant);
+    if (cleanedMerchant !== null && cleanedMerchant === merchant) {
+      matching++;
+    }
+    const currentLabel = Object.hasOwn(currentLabels, tx.id) ? currentLabels[tx.id] : undefined;
+    const newLabel = Object.hasOwn(newLabels, tx.id) ? newLabels[tx.id] : undefined;
+
+    const currentCategory = currentLabel?.category;
+    const newCategory = newLabel?.category;
+
+    if (currentCategory !== newCategory) {
+      changing++;
+    }
+  }
+
+  return { matching, changing };
 }
 // FACTORY:END rule-effect
