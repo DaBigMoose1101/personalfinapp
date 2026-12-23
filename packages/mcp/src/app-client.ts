@@ -13,7 +13,6 @@ const TOO_SLOW = "Personal Finance took too long to answer. Try again.";
 const UNEXPECTED = "Personal Finance gave an unexpected answer.";
 const TIMEOUT_MS = 10_000;
 
-// FACTORY:BEGIN fetch-report
 /**
  * Asks the running app for one report and resolves to the reply's JSON text, unchanged.
  * On every call, reads <dataDir>/AGENT_SESSION_NAME, parses it as JSON and validates it with
@@ -102,4 +101,3 @@ export async function fetchReport(
     throw new AppError(NOT_RUNNING);
   }
 }
-// FACTORY:END fetch-report

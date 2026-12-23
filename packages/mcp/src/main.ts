@@ -4,7 +4,6 @@ import { resolveDataDir } from "@finapp/shared/data-dir";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { createMcpServer } from "./server.ts";
 
-// FACTORY:BEGIN mcp-main
 /**
  * Resolves the data directory with resolveDataDir(process.env.FINAPP_DATA_DIR, homedir()) and
  * connects createMcpServer(dataDir) to a new StdioServerTransport. Writes nothing to stdout
@@ -22,6 +21,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END mcp-main
 
 await main();

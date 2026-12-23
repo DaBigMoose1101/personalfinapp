@@ -72,7 +72,6 @@ export type MoneyFlowReport = {
 /** One group before formatting: its name (a category or cleaned merchant), sum and size. */
 export type GroupSum = { name: string | null; cents: number; count: number };
 
-// FACTORY:BEGIN label-of
 /**
  * The category of labels[id] if Object.hasOwn(labels, id), else null. So an id such as
  * "constructor" is safe.
@@ -80,18 +79,14 @@ export type GroupSum = { name: string | null; cents: number; count: number };
 function labelOf(labels: Record<string, Label>, id: string): Category | null {
   return Object.hasOwn(labels, id) ? labels[id]!.category : null;
 }
-// FACTORY:END label-of
 
-// FACTORY:BEGIN clean-merchant
 /** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
 function cleanMerchant(merchant: string | null): string | null {
   if (merchant === null) return null;
   const cleaned = cleanBankText(merchant);
   return cleaned === "" ? null : cleaned;
 }
-// FACTORY:END clean-merchant
 
-// FACTORY:BEGIN format-totals
 /** { in, out, net } as formatCents strings, where net is inCents - outCents. */
 function formatTotals(inCents: number, outCents: number): Totals {
   return {
@@ -100,9 +95,7 @@ function formatTotals(inCents: number, outCents: number): Totals {
     net: formatCents(inCents - outCents),
   };
 }
-// FACTORY:END format-totals
 
-// FACTORY:BEGIN accounts-report
 /**
  * Balances of every account, in the given order.
  * totals: cash sums the balanceCents of checking and savings accounts; owed is minus the sum of
@@ -159,9 +152,7 @@ export function accountsReport(data: DataSet): AccountsReport {
     accounts,
   };
 }
-// FACTORY:END accounts-report
 
-// FACTORY:BEGIN matches-search
 /**
  * True if every whitespace-separated word of `search` appears, ignoring case (toLowerCase), in
  * `merchant` or in `description` (each word may be in either one). Words are plain text, never
@@ -180,9 +171,7 @@ function matchesSearch(search: string, merchant: string | null, description: str
       lowerDesc.includes(lowerWord);
   });
 }
-// FACTORY:END matches-search
 
-// FACTORY:BEGIN transactions-report
 /**
  * One page of the matching transactions, newest first: `date` then `id`, both descending (plain
  * string comparison with < and >, not localeCompare).
@@ -266,9 +255,7 @@ export function transactionsReport(data: DataSet, input: TransactionsInput): Tra
     }),
   };
 }
-// FACTORY:END transactions-report
 
-// FACTORY:BEGIN cash-flow-report
 /**
  * Money in and out by month. Takes monthlyCashFlow(accounts, transactions, labels) (newest
  * first), drops months after input.toMonth (if given), and keeps the newest input.months.
@@ -306,9 +293,7 @@ export function cashFlowReport(data: DataSet, input: CashFlowInput): CashFlowRep
     })),
   };
 }
-// FACTORY:END cash-flow-report
 
-// FACTORY:BEGIN build-side
 /**
  * Turns one side's group sums into a Side. `key` says which field each listed group carries:
  * "category" gives { category: name, ... } (name is a Category or null), "merchant" gives
@@ -364,9 +349,7 @@ function buildSide(sums: GroupSum[], key: "category" | "merchant", limit: number
 
   return { groups, rest };
 }
-// FACTORY:END build-side
 
-// FACTORY:BEGIN money-flow-report
 /**
  * Where money comes from and goes. Uses the transactions with input.from <= date <= input.to
  * (each bound only when given). For each: flowOf(account type, amountCents, labelOf(...)).
@@ -450,4 +433,3 @@ export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlow
     goesTo: buildSide(goesToSums, input.groupBy, input.limit),
   };
 }
-// FACTORY:END money-flow-report

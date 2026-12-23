@@ -35,7 +35,6 @@ function listMonths(earliest: string, latest: string): string[] {
   return result;
 }
 
-// FACTORY:BEGIN flow-of
 /**
  * One transaction's contribution to money in and money out, in cents. `accountType` is the type
  * of its account (undefined if the account is unknown); `category` is its label or null.
@@ -72,9 +71,7 @@ export function flowOf(
 
   return { inCents: amountCents, outCents: 0 };
 }
-// FACTORY:END flow-of
 
-// FACTORY:BEGIN monthly-cash-flow
 /**
  * Money in and out for every calendar month from the earliest to the latest transaction date,
  * newest first, with zeros for months without activity. Pure: changes none of its inputs. The
@@ -133,4 +130,3 @@ export function monthlyCashFlow(
     };
   });
 }
-// FACTORY:END monthly-cash-flow

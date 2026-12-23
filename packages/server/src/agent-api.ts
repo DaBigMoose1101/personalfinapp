@@ -14,7 +14,6 @@ export type AgentReply = { status: 200 | 400 | 404; body: string };
 /** Query keys whose values are numbers. */
 const NUMBER_KEYS = new Set(["limit", "offset", "months"]);
 
-// FACTORY:BEGIN parse-query
 /**
  * Turns a query string (without "?") into an object, parsed with URLSearchParams. Returns null
  * if any key appears more than once, or if any key is "__proto__". The value of a key in NUMBER_KEYS becomes a number only if
@@ -55,9 +54,7 @@ function parseQuery(query: string): Record<string, unknown> | null {
 
   return Object.fromEntries(pairs);
 }
-// FACTORY:END parse-query
 
-// FACTORY:BEGIN read-agent-report
 /**
  * Answers one agent request. `name` is "accounts", "transactions", "cash-flow" or "money-flow"
  * (schemas accountsInput, transactionsInput, cashFlowInput, moneyFlowInput; reports
@@ -137,4 +134,3 @@ export async function readAgentReport(dir: string, name: string, query: string):
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END read-agent-report

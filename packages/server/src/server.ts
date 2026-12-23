@@ -55,7 +55,6 @@ function respond(
   res.end(body);
 }
 
-// FACTORY:BEGIN respond-to-api
 /**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`
  * is the request path without its query: "/api" or starting with "/api/". `query` is the text
@@ -122,9 +121,7 @@ async function respondToApi(
     }
   }
 }
-// FACTORY:END respond-to-api
 
-// FACTORY:BEGIN handle-request
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -216,7 +213,6 @@ export async function handleRequest(
     }
   }
 }
-// FACTORY:END handle-request
 
 /**
  * Starts the dashboard server, always bound to SERVER_HOST. `options.port` 0 picks a

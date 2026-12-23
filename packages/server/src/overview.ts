@@ -11,7 +11,6 @@ import {
   readTransactions,
 } from "./storage.ts";
 
-// FACTORY:BEGIN read-data-set
 /**
  * Reads one data set directory (`dir`) through storage.ts: accounts (ACCOUNTS_FILE, file
  * order), labels (LABELS_FILE) and transactions (every month from listTransactionMonths, oldest
@@ -30,9 +29,7 @@ export async function readDataSet(dir: string): Promise<DataSet> {
   }
   return { accounts, transactions, labels };
 }
-// FACTORY:END read-data-set
 
-// FACTORY:BEGIN read-overview
 /**
  * Reads one data set directory (`dir`) through storage.ts and builds the Overview:
  * - accounts: ACCOUNTS_FILE, in file order;
@@ -60,4 +57,3 @@ export async function readOverview(dir: string): Promise<Overview> {
   const cashFlow = monthlyCashFlow(accounts, sortedTransactions, labels);
   return { accounts, transactions: overviewTransactions, cashFlow };
 }
-// FACTORY:END read-overview

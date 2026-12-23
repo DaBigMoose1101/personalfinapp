@@ -31,7 +31,6 @@ const DESCRIPTIONS = {
     `The \`goesTo\` amounts follow the same rule as \`out\`. ${SUMS} ${COMMON}`,
 };
 
-// FACTORY:BEGIN run-report
 /**
  * Runs one tool: fetchReport(dataDir, name, input). Success: { content: [one text block:
  * NOTICE, a newline, then the JSON text] } with no structuredContent. An AppError: { content:
@@ -53,9 +52,7 @@ async function runReport(
     return { content: [{ type: "text", text: "Something went wrong." }], isError: true };
   }
 }
-// FACTORY:END run-report
 
-// FACTORY:BEGIN create-mcp-server
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }) with exactly four
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
@@ -79,4 +76,3 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runReport(dataDir, "money-flow", args));
   return server;
 }
-// FACTORY:END create-mcp-server

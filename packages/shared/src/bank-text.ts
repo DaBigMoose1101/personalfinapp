@@ -1,6 +1,5 @@
 // Makes bank text safe to hand to an agent. No zod.
 
-// FACTORY:BEGIN clean-bank-text
 /**
  * Cleans one piece of text that came from a bank or merchant. Steps, in this order:
  * 1. Replace each control, format, surrogate, line separator or paragraph separator character
@@ -30,4 +29,3 @@ export function cleanBankText(text: string): string {
 
   return result;
 }
-// FACTORY:END clean-bank-text

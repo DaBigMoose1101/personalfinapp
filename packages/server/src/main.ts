@@ -15,7 +15,6 @@ const AGENT_SESSION_FILE: DataFile<AgentSession | null> = {
   empty: () => null,
 };
 
-// FACTORY:BEGIN remove-agent-session
 /**
  * Deletes <dataDir>/AGENT_SESSION_NAME, but only if it still holds `token`, so a later launch's
  * file is kept. Reads it with readDataFile(dataDir, AGENT_SESSION_FILE). A missing, damaged or
@@ -31,9 +30,7 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
     // missing, damaged, unreadable, or delete failure: ignore silently
   }
 }
-// FACTORY:END remove-agent-session
 
-// FACTORY:BEGIN main
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
  * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
@@ -93,6 +90,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END main
 
 await main();
