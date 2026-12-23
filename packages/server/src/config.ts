@@ -26,7 +26,6 @@ export function parsePort(value: string | undefined): number {
   return port;
 }
 
-// FACTORY:BEGIN resolve-data-dir
 /**
  * Reads the FINAPP_DATA_DIR setting.
  * `undefined` or "" returns <home>/.local/share/personalfinapp. An absolute path is returned
@@ -45,4 +44,3 @@ export function resolveDataDir(value: string | undefined, home: string): string 
 
   return resolve(value);
 }
-// FACTORY:END resolve-data-dir

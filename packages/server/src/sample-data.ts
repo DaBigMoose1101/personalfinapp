@@ -4,7 +4,6 @@ import { resolveDataDir } from "./config.ts";
 import { localDate, writeSampleData } from "./sample.ts";
 import { dataSetDir } from "./storage.ts";
 
-// FACTORY:BEGIN sample-data-main
 /**
  * Writes the sample set for today's local date into the directory named by
  * resolveDataDir(process.env.FINAPP_DATA_DIR, homedir()), then prints
@@ -29,6 +28,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END sample-data-main
 
 await main();

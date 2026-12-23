@@ -86,7 +86,6 @@ const SEED = 20250103;
 const FIRST_PAYDAY = "2025-01-03";
 const DAY_MS = 86_400_000;
 
-// FACTORY:BEGIN local-date
 /**
  * The computer's local calendar date of `now` as YYYY-MM-DD (getFullYear, getMonth,
  * getDate; not UTC, not toISOString).
@@ -97,9 +96,7 @@ export function localDate(now: Date): string {
   const d = String(now.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
-// FACTORY:END local-date
 
-// FACTORY:BEGIN create-random
 /**
  * The mulberry32 generator. Returns a function giving values in [0, 1); the same seed gives
  * the same sequence. Each call: add 0x6d2b79f5 to the 32-bit state, mix with Math.imul and
@@ -114,9 +111,7 @@ export function createRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-// FACTORY:END create-random
 
-// FACTORY:BEGIN parse-day
 /**
  * The number of whole days from 1970-01-01 to `date`, computed in UTC.
  * `date` must be a real calendar date written exactly YYYY-MM-DD; otherwise ("2026-02-30",
@@ -141,9 +136,7 @@ function parseDay(date: string): number {
   }
   return Math.floor(d.getTime() / 86_400_000);
 }
-// FACTORY:END parse-day
 
-// FACTORY:BEGIN format-day
 /**
  * The inverse of parseDay: day number (days from 1970-01-01, may be negative) to YYYY-MM-DD,
  * in UTC.
@@ -156,9 +149,7 @@ function formatDay(day: number): string {
   const dd = String(d.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${dd}`;
 }
-// FACTORY:END format-day
 
-// FACTORY:BEGIN coverage-start
 /**
  * The first day of the month 12 months before `today`'s month:
  * "2026-12-22" -> "2025-12-01", "2024-02-29" -> "2023-02-01".
@@ -173,9 +164,7 @@ function coverageStart(today: string): string {
   d.setUTCDate(1);
   return formatDay(Math.floor(d.getTime() / 86_400_000));
 }
-// FACTORY:END coverage-start
 
-// FACTORY:BEGIN next-due-date
 /**
  * The first date with day of month `dayOfMonth` (1 to 28) strictly after `today`.
  * ("2026-12-22", 15) -> "2027-01-15"; ("2026-12-11", 12) -> "2026-12-12";
@@ -200,18 +189,14 @@ function nextDueDate(today: string, dayOfMonth: number): string {
   const candidate = new Date(Date.UTC(year, month, dayOfMonth));
   return formatDay(Math.floor(candidate.getTime() / 86_400_000));
 }
-// FACTORY:END next-due-date
 
-// FACTORY:BEGIN random-cents
 /**
  * A whole number from `min` to `max`, both included, using one call of `random`.
  */
 function randomCents(random: Random, min: number, max: number): number {
   return Math.floor(random() * (max - min + 1)) + min;
 }
-// FACTORY:END random-cents
 
-// FACTORY:BEGIN make-entry
 /**
  * Builds an Entry. `description` is the payee's text, a space, then the date's month and day
  * as four digits ("2026-04-12" -> "... 0412"). `merchant` is payee.merchant.
@@ -233,9 +218,7 @@ function makeEntry(
     category,
   };
 }
-// FACTORY:END make-entry
 
-// FACTORY:BEGIN pair-entries
 /**
  * Money moving between two of the user's accounts: two entries (made with makeEntry) on the
  * same date with the same payee and category, first -amountCents on `fromId`, then
@@ -254,9 +237,7 @@ function pairEntries(
     makeEntry(date, toId, amountCents, payee, category),
   ];
 }
-// FACTORY:END pair-entries
 
-// FACTORY:BEGIN checking-entries
 /**
  * The CHECKING income and bills falling on `date` (none on most days). Amounts in cents;
  * money out is negative. Ranges are inclusive and use randomCents.
@@ -324,9 +305,7 @@ function checkingEntries(date: string, random: Random): Entry[] {
 
   return entries;
 }
-// FACTORY:END checking-entries
 
-// FACTORY:BEGIN payment-entries
 /**
  * The payments from CHECKING to other accounts falling on `date`, each made with pairEntries.
  * - 16th: 40000 to SAVINGS, savingsTransfer, "transfer"
@@ -353,9 +332,7 @@ function paymentEntries(date: string): Entry[] {
 
   return entries;
 }
-// FACTORY:END payment-entries
 
-// FACTORY:BEGIN card-entries
 /**
  * The CARD purchases and refund falling on `date`. Purchases are negative. Ranges are
  * inclusive and use randomCents.
@@ -436,9 +413,7 @@ function cardEntries(date: string, today: string, random: Random): Entry[] {
 
   return entries;
 }
-// FACTORY:END card-entries
 
-// FACTORY:BEGIN interest-entries
 /**
  * The interest falling on `date`, given each account's posted balance just before it.
  * Each amount is Math.round(Math.abs(balance) * annualPercent / 1200).
@@ -493,9 +468,7 @@ function interestEntries(date: string, balances: Record<string, number>): Entry[
 
   return entries;
 }
-// FACTORY:END interest-entries
 
-// FACTORY:BEGIN is-pending
 /**
  * True only for a CARD purchase (accountId CARD, amountCents below 0, category not
  * "interest") dated `today` or the day before.
@@ -508,9 +481,7 @@ function isPending(entry: Entry, today: string): boolean {
   const todayDay = parseDay(today);
   return entryDay === todayDay || entryDay === todayDay - 1;
 }
-// FACTORY:END is-pending
 
-// FACTORY:BEGIN to-records
 /**
  * Turns entries (already in date order) into transactions with ids "sample-txn-0001" upward
  * (at least four digits), in the same order. `pending` comes from isPending and
@@ -549,9 +520,7 @@ function toRecords(
 
   return { transactions, labels };
 }
-// FACTORY:END to-records
 
-// FACTORY:BEGIN sample-accounts
 /**
  * The five accounts, in this order, with balanceCents taken from `balances` by id.
  * creditLimitCents is 1000000 on the card and null elsewhere. institution is
@@ -604,9 +573,7 @@ function sampleAccounts(balances: Record<string, number>): Account[] {
     },
   ];
 }
-// FACTORY:END sample-accounts
 
-// FACTORY:BEGIN sample-liabilities
 /**
  * Three liabilities, in this order; due dates come from nextDueDate.
  * CARD: aprPercent 22.99, minimumPaymentCents 15000, due on the 15th.
@@ -635,9 +602,7 @@ function sampleLiabilities(today: string): Liability[] {
     },
   ];
 }
-// FACTORY:END sample-liabilities
 
-// FACTORY:BEGIN generate-sample-data
 /**
  * A year of made-up finances from coverageStart(today) through `today`, nothing later.
  * Pure: no clock, disk or Math.random; the same `today` gives deeply equal output. An invalid
@@ -694,9 +659,7 @@ export function generateSampleData(today: string): SampleData {
     labels,
   };
 }
-// FACTORY:END generate-sample-data
 
-// FACTORY:BEGIN write-sample-data
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
@@ -740,4 +703,3 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
 
   return data;
 }
-// FACTORY:END write-sample-data

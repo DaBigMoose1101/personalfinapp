@@ -56,16 +56,13 @@ export const RULES_FILE: DataFile<Record<string, Category>> = {
 /** A month, 01 to 12. */
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
 
-// FACTORY:BEGIN data-set-dir
 /**
  * The directory of one data set: <dataDir>/<set> (use path.join).
  */
 export function dataSetDir(dataDir: string, set: DataSet): string {
   return join(dataDir, set);
 }
-// FACTORY:END data-set-dir
 
-// FACTORY:BEGIN invalid-value-message
 /**
  * Builds "<prefix>: invalid value at <path>", where <path> is the path of the error's first
  * issue joined with "." (for example "0.balanceCents"). If the first segment of the path is
@@ -88,9 +85,7 @@ function invalidValueMessage(prefix: string, error: z.ZodError): string {
   }
   return `${prefix}: invalid value at ${path}`;
 }
-// FACTORY:END invalid-value-message
 
-// FACTORY:BEGIN write-file-atomic
 /**
  * Replaces the file at `path` with `text` (UTF-8) so a reader sees the old or the new file.
  * 1. Creates missing parent directories with mode 0o700 (mkdir recursive).
@@ -123,9 +118,7 @@ export async function writeFileAtomic(path: string, text: string): Promise<void>
     throw originalError;
   }
 }
-// FACTORY:END write-file-atomic
 
-// FACTORY:BEGIN read-data-file
 /**
  * Reads and validates <dir>/<file.name>.
  * A missing file (error code "ENOENT") resolves to file.empty(). Other file system errors
@@ -161,9 +154,7 @@ export async function readDataFile<T>(dir: string, file: DataFile<T>): Promise<T
 
   return result.data;
 }
-// FACTORY:END read-data-file
 
-// FACTORY:BEGIN write-data-file
 /**
  * Validates `value` with file.schema, then writes it to <dir>/<file.name> with
  * writeFileAtomic, as JSON indented by two spaces with a final newline.
@@ -181,9 +172,7 @@ export async function writeDataFile<T>(dir: string, file: DataFile<T>, value: T)
   const text = JSON.stringify(result.data, null, 2) + "\n";
   await writeFileAtomic(filePath, text);
 }
-// FACTORY:END write-data-file
 
-// FACTORY:BEGIN transaction-file-name
 /**
  * The name, relative to a data set directory, of one month's file:
  * "transactions/<month>.jsonl". A month that does not match MONTH (for example "2026-13",
@@ -195,9 +184,7 @@ function transactionFileName(month: string): string {
   }
   return `transactions/${month}.jsonl`;
 }
-// FACTORY:END transaction-file-name
 
-// FACTORY:BEGIN list-transaction-months
 /**
  * The months ("YYYY-MM", matching MONTH) that have a <dir>/transactions/<month>.jsonl,
  * oldest first. Every other name is ignored, and so are directories (read the entries with
@@ -221,9 +208,7 @@ export async function listTransactionMonths(dir: string): Promise<string[]> {
   }
   return months.sort();
 }
-// FACTORY:END list-transaction-months
 
-// FACTORY:BEGIN read-transactions
 /**
  * Reads one month's file: one JSON transaction per line, returned in file order.
  * transactionFileName(month) is called first, so a malformed month rejects with its
@@ -287,9 +272,7 @@ export async function readTransactions(dir: string, month: string): Promise<Tran
 
   return results;
 }
-// FACTORY:END read-transactions
 
-// FACTORY:BEGIN write-transactions
 /**
  * Replaces one month's file, using writeFileAtomic: one JSON object per line, sorted by
  * `date` then `id` (plain string comparison with < and >, not localeCompare), each line ending
@@ -343,4 +326,3 @@ export async function writeTransactions(
 
   await writeFileAtomic(join(dir, relPath), finalText);
 }
-// FACTORY:END write-transactions
