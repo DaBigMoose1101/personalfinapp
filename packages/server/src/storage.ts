@@ -68,11 +68,21 @@ export function dataSetDir(dataDir: string, set: DataSet): string {
 // FACTORY:BEGIN invalid-value-message
 /**
  * Builds "<prefix>: invalid value at <path>", where <path> is the path of the error's first
- * issue joined with "." (for example "0.balanceCents"). If that path is empty, returns
- * "<prefix>: invalid value". Uses nothing else from the error (never its message or input).
+ * issue joined with "." (for example "0.balanceCents"). If the first segment of the path is
+ * a string, it is a record key (a merchant name or transaction id, so file contents) and is
+ * replaced by "*" ("*.category"); array files start with a number. If the path is empty,
+ * returns "<prefix>: invalid value". Uses nothing else from the error (never its message
+ * or input).
  */
 function invalidValueMessage(prefix: string, error: z.ZodError): string {
-  const path = error.issues[0]?.path.join(".") ?? "";
+  const pathSegments = [...(error.issues[0]?.path ?? [])];
+  if (pathSegments.length > 0) {
+    const first = pathSegments[0];
+    if (typeof first === "string") {
+      pathSegments[0] = "*";
+    }
+  }
+  const path = pathSegments.join(".");
   if (path === "") {
     return `${prefix}: invalid value`;
   }

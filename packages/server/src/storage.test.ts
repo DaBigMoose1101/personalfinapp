@@ -176,6 +176,25 @@ describe("readDataFile and writeDataFile", () => {
     );
   });
 
+  it.each([
+    [RULES_FILE, { [MARKER]: "pets" }, "*"],
+    [RULES_FILE, { [`${MARKER}.a.b`]: "pets" }, "*"],
+    [RULES_FILE, { "12345": "pets" }, "*"],
+    [LABELS_FILE, { [MARKER]: { category: "pets", setBy: "user" } }, "*.category"],
+    [LABELS_FILE, { [MARKER]: { category: "dining", setBy: "user", [MARKER]: 1 } }, "*"],
+    [LABELS_FILE, { [MARKER]: MARKER }, "*"],
+  ])("never puts a record key in the message %#", async (file, value, where) => {
+    await put(file.name, JSON.stringify(value));
+    await expectDataError(
+      readDataFile<unknown>(dir, file),
+      `${file.name} is damaged: invalid value at ${where}`,
+    );
+    await expectDataError(
+      writeDataFile<unknown>(dir, file, value),
+      `Refusing to write ${file.name}: invalid value at ${where}`,
+    );
+  });
+
   it("passes other file system errors through", async () => {
     await mkdir(join(dir, "accounts.json"));
     const error = (await failure(readDataFile(dir, ACCOUNTS_FILE))) as NodeJS.ErrnoException;
