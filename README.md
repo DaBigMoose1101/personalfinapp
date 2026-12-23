@@ -31,9 +31,28 @@ an absolute path to use another directory. `npm run sample-data` writes to the `
 inside it; each run replaces the sample accounts, liabilities, labels, rules and transaction
 months.
 
+### Ask an agent about your finances
+
+The app has an MCP server with four read-only tools: account balances, transactions, monthly
+cash flow, and where money comes from and goes. It serves the sample set only. To connect Claude
+Code, replace `<project>` with this folder's full path:
+
+```sh
+claude mcp add personalfinapp -- node <project>/packages/mcp/src/main.ts
+```
+
+Start the server with `node` as shown, not through `npm run`, which writes its own lines to
+stdout and breaks the protocol. The app must be running (`npm start`) when the agent asks for
+data; if it isn't, the tools say so. If you set `FINAPP_DATA_DIR`, set the same value for both
+the app and the MCP server (for Claude Code, add `--env FINAPP_DATA_DIR=/your/directory` before
+the `--`).
+
+Whatever the tools return is sent to your AI provider. An agent you start in a terminal also has
+whatever access you give it, including to the data files themselves.
+
 | Package | Purpose |
 |---|---|
-| `packages/shared` | Constants, data schemas, money formatting and cash flow math |
-| `packages/server` | Local server that serves the dashboard and its read-only data |
-| `packages/mcp` | Placeholder for the MCP server |
+| `packages/shared` | Constants, data schemas, money formatting, cash flow math and reports |
+| `packages/server` | Local server that serves the dashboard and the agent's read-only data |
+| `packages/mcp` | MCP server with the agent's read tools; calls the local server |
 | `packages/web` | React dashboard |

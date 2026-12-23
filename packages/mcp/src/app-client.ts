@@ -36,6 +36,70 @@ export async function fetchReport(
   name: string,
   input: Record<string, string | number | undefined>,
 ): Promise<string> {
-  throw new Error("not implemented");
+  // Read and validate session file — keep this try block narrow.
+  let session;
+  try {
+    const raw = await readFile(join(dataDir, AGENT_SESSION_NAME), "utf-8");
+    const parsed = agentSessionSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      throw new AppError(NOT_RUNNING);
+    }
+    session = parsed.data;
+  } catch {
+    throw new AppError(NOT_RUNNING);
+  }
+
+  // Build query string from `input`, skipping undefined values.
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) {
+      params.set(key, String(value));
+    }
+  }
+
+  const url = `http://127.0.0.1:${session.port}/api/agent/${name}?${params}`;
+
+  // Fetch and handle the response — keep this try block narrow.
+  try {
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${session.token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+
+    if (response.status === 401) {
+      throw new AppError(NOT_RUNNING);
+    }
+
+    if (response.status === 400 || response.status === 500) {
+      const text = await response.text();
+      if (text.includes(session.token)) {
+        throw new AppError(UNEXPECTED);
+      }
+      throw new AppError(text.slice(0, 200));
+    }
+
+    if (response.status !== 200) {
+      throw new AppError(UNEXPECTED);
+    }
+
+    const text = await response.text();
+    try {
+      JSON.parse(text);
+    } catch {
+      throw new AppError(UNEXPECTED);
+    }
+    return text;
+  } catch (error: unknown) {
+    // Re-throw AppError instances (from status handling) without wrapping.
+    if (error instanceof AppError) {
+      throw error;
+    }
+    // Timeout → TOO_SLOW; everything else → NOT_RUNNING.
+    if (error instanceof Error && error.name === "TimeoutError") {
+      throw new AppError(TOO_SLOW);
+    }
+    throw new AppError(NOT_RUNNING);
+  }
 }
 // FACTORY:END fetch-report

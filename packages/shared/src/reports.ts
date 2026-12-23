@@ -78,21 +78,27 @@ export type GroupSum = { name: string | null; cents: number; count: number };
  * "constructor" is safe.
  */
 function labelOf(labels: Record<string, Label>, id: string): Category | null {
-  throw new Error("not implemented");
+  return Object.hasOwn(labels, id) ? labels[id]!.category : null;
 }
 // FACTORY:END label-of
 
 // FACTORY:BEGIN clean-merchant
 /** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
 function cleanMerchant(merchant: string | null): string | null {
-  throw new Error("not implemented");
+  if (merchant === null) return null;
+  const cleaned = cleanBankText(merchant);
+  return cleaned === "" ? null : cleaned;
 }
 // FACTORY:END clean-merchant
 
 // FACTORY:BEGIN format-totals
 /** { in, out, net } as formatCents strings, where net is inCents - outCents. */
 function formatTotals(inCents: number, outCents: number): Totals {
-  throw new Error("not implemented");
+  return {
+    in: formatCents(inCents),
+    out: formatCents(outCents),
+    net: formatCents(inCents - outCents),
+  };
 }
 // FACTORY:END format-totals
 
@@ -108,7 +114,50 @@ function formatTotals(inCents: number, outCents: number): Totals {
  * Empty data: zero totals ("$0.00"), null, []. Changes none of its inputs.
  */
 export function accountsReport(data: DataSet): AccountsReport {
-  throw new Error("not implemented");
+  const ZERO = "$0.00";
+  let cash = 0;
+  let owed = 0;
+
+  const accounts = data.accounts.map((a) => {
+    if (a.type === "checking" || a.type === "savings") {
+      cash += a.balanceCents;
+    } else {
+      owed -= a.balanceCents;
+    }
+    return {
+      id: a.id,
+      type: a.type,
+      balance: formatCents(a.balanceCents),
+      creditLimit: a.creditLimitCents === null ? null : formatCents(a.creditLimitCents),
+      untrusted: {
+        name: cleanBankText(a.name),
+        institution: cleanBankText(a.institution),
+      },
+    };
+  });
+
+  const transactionDates = data.transactions.length === 0
+    ? null
+    : (() => {
+        let from = data.transactions[0]!.date;
+        let to = from;
+        for (let i = 1; i < data.transactions.length; i++) {
+          const d = data.transactions[i]!.date;
+          if (d < from) from = d;
+          if (d > to) to = d;
+        }
+        return { from, to };
+      })();
+
+  return {
+    totals: {
+      cash: formatCents(cash),
+      owed: formatCents(owed),
+      net: formatCents(cash - owed),
+    },
+    transactionDates,
+    accounts,
+  };
 }
 // FACTORY:END accounts-report
 
@@ -119,7 +168,17 @@ export function accountsReport(data: DataSet): AccountsReport {
  * patterns. A search that is empty or all whitespace matches everything.
  */
 function matchesSearch(search: string, merchant: string | null, description: string): boolean {
-  throw new Error("not implemented");
+  if (search.trim() === "") return true;
+
+  const words = search.trim().split(/\s+/);
+  const lowerMerchant = merchant?.toLowerCase();
+  const lowerDesc = description.toLowerCase();
+
+  return words.every((word) => {
+    const lowerWord = word.toLowerCase();
+    return (lowerMerchant !== undefined && lowerMerchant.includes(lowerWord)) ||
+      lowerDesc.includes(lowerWord);
+  });
 }
 // FACTORY:END matches-search
 
@@ -141,7 +200,71 @@ function matchesSearch(search: string, merchant: string | null, description: str
  * Changes none of its inputs.
  */
 export function transactionsReport(data: DataSet, input: TransactionsInput): TransactionsReport {
-  throw new Error("not implemented");
+  const accountIds = new Set(data.accounts.map((a) => a.id));
+  if (input.accountId !== undefined && !accountIds.has(input.accountId)) {
+    throw new ReportInputError("No account has that id");
+  }
+
+  const filtered = data.transactions.filter((tx) => {
+    if (input.from !== undefined && tx.date < input.from) return false;
+    if (input.to !== undefined && tx.date > input.to) return false;
+    if (input.accountId !== undefined && tx.accountId !== input.accountId) return false;
+    if (input.category !== undefined) {
+      const cat = labelOf(data.labels, tx.id);
+      if (input.category === "unlabeled" ? cat !== null : cat !== input.category) return false;
+    }
+    if (input.search !== undefined) {
+      const m = cleanMerchant(tx.merchant);
+      const d = cleanBankText(tx.description);
+      if (!matchesSearch(input.search, m, d)) return false;
+    }
+    return true;
+  });
+
+  const sorted = [...filtered].sort((a, b) => {
+    if (a.date > b.date) return -1;
+    if (a.date < b.date) return 1;
+    if (a.id > b.id) return -1;
+    if (a.id < b.id) return 1;
+    return 0;
+  });
+
+  const total = sorted.length;
+
+  let totalIn = 0;
+  let totalOut = 0;
+  for (const tx of filtered) {
+    const acc = data.accounts.find((a) => a.id === tx.accountId);
+    const cat = labelOf(data.labels, tx.id);
+    const flow = flowOf(acc?.type, tx.amountCents, cat);
+    totalIn += flow.inCents;
+    totalOut += flow.outCents;
+  }
+
+  const page = sorted.slice(input.offset, input.offset + input.limit);
+  const nextOffset = (input.offset + input.limit < total) ? input.offset + input.limit : null;
+
+  return {
+    total,
+    totals: formatTotals(totalIn, totalOut),
+    nextOffset,
+    transactions: page.map((tx) => {
+      const acc = data.accounts.find((a) => a.id === tx.accountId);
+      const cat = labelOf(data.labels, tx.id);
+      return {
+        id: tx.id,
+        date: tx.date,
+        accountId: tx.accountId,
+        amount: formatCents(tx.amountCents),
+        category: cat,
+        pending: tx.pending,
+        untrusted: {
+          merchant: cleanMerchant(tx.merchant),
+          description: cleanBankText(tx.description),
+        },
+      };
+    }),
+  };
 }
 // FACTORY:END transactions-report
 
@@ -153,7 +276,35 @@ export function transactionsReport(data: DataSet, input: TransactionsInput): Tra
  * Each month: { month, in, out, net } with formatCents strings. No data: zero totals, 0, [].
  */
 export function cashFlowReport(data: DataSet, input: CashFlowInput): CashFlowReport {
-  throw new Error("not implemented");
+  const monthly = monthlyCashFlow(data.accounts, data.transactions, data.labels);
+
+  let filtered = monthly;
+  const toMonth = input.toMonth;
+  if (toMonth !== undefined) {
+    filtered = monthly.filter((m) => m.month <= toMonth);
+  }
+
+  const keep = Math.min(input.months, filtered.length);
+  const months = filtered.slice(0, keep);
+  const earlierMonths = filtered.length - keep;
+
+  let totalIn = 0;
+  let totalOut = 0;
+  for (const m of months) {
+    totalIn += m.inCents;
+    totalOut += m.outCents;
+  }
+
+  return {
+    totals: formatTotals(totalIn, totalOut),
+    earlierMonths,
+    months: months.map((m) => ({
+      month: m.month,
+      in: formatCents(m.inCents),
+      out: formatCents(m.outCents),
+      net: formatCents(m.netCents),
+    })),
+  };
 }
 // FACTORY:END cash-flow-report
 
@@ -171,7 +322,48 @@ export function cashFlowReport(data: DataSet, input: CashFlowInput): CashFlowRep
  * amount is formatCents(cents). Does not change `sums`.
  */
 function buildSide(sums: GroupSum[], key: "category" | "merchant", limit: number): Side {
-  throw new Error("not implemented");
+  const sorted = [...sums].sort((a, b) => {
+    if (a.cents !== b.cents) return b.cents - a.cents;
+    if (a.name === null) return 1;
+    if (b.name === null) return -1;
+    return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+  });
+
+  const totalCents = sorted.reduce((sum, g) => sum + g.cents, 0);
+  const share = totalCents > 0 ? `${(sorted.length > 0 ? (sorted[0]!.cents / totalCents * 100) : 0).toFixed(1)}%` : null;
+
+  const groups: Group[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const g = sorted[i]!;
+    if (groups.length >= limit) break;
+    const pct = totalCents > 0 ? `${(g.cents / totalCents * 100).toFixed(1)}%` : null;
+    if (key === "category") {
+      groups.push({
+        category: g.name as Category | null,
+        amount: formatCents(g.cents),
+        share: pct,
+        count: g.count,
+      });
+    } else {
+      groups.push({
+        untrusted: { merchant: g.name },
+        amount: formatCents(g.cents),
+        share: pct,
+        count: g.count,
+      });
+    }
+  }
+
+  const remaining = sorted.slice(limit);
+  const rest = remaining.length > 0
+    ? {
+        groups: remaining.length,
+        count: remaining.reduce((sum, g) => sum + g.count, 0),
+        amount: formatCents(remaining.reduce((sum, g) => sum + g.cents, 0)),
+      }
+    : null;
+
+  return { groups, rest };
 }
 // FACTORY:END build-side
 
@@ -192,6 +384,71 @@ function buildSide(sums: GroupSum[], key: "category" | "merchant", limit: number
  * Changes none of its inputs.
  */
 export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlowReport {
-  throw new Error("not implemented");
+  const filtered = data.transactions.filter((tx) => {
+    if (input.from !== undefined && tx.date < input.from) return false;
+    if (input.to !== undefined && tx.date > input.to) return false;
+    return true;
+  });
+
+  const accountTypes = new Map(data.accounts.map((a) => [a.id, a.type]));
+
+  const period = filtered.length === 0
+    ? null
+    : (() => {
+        let from = filtered[0]!.date;
+        let to = from;
+        for (let i = 1; i < filtered.length; i++) {
+          const d = filtered[i]!.date;
+          if (d < from) from = d;
+          if (d > to) to = d;
+        }
+        return { from, to };
+      })();
+
+  const comesFromMap = new Map<string | null, { cents: number; count: number }>();
+  const goesToMap = new Map<string | null, { cents: number; count: number }>();
+
+  for (const tx of filtered) {
+    const acc = accountTypes.get(tx.accountId);
+    const cat = labelOf(data.labels, tx.id);
+    const flow = flowOf(acc, tx.amountCents, cat);
+
+    if (flow.inCents !== 0) {
+      const merchant = cleanMerchant(tx.merchant);
+      const entry = comesFromMap.get(merchant);
+      if (entry) {
+        entry.cents += flow.inCents;
+        entry.count += 1;
+      } else {
+        comesFromMap.set(merchant, { cents: flow.inCents, count: 1 });
+      }
+    }
+
+    if (flow.outCents !== 0) {
+      const name = input.groupBy === "category" ? labelOf(data.labels, tx.id) : cleanMerchant(tx.merchant);
+      const entry = goesToMap.get(name);
+      if (entry) {
+        entry.cents += flow.outCents;
+        entry.count += 1;
+      } else {
+        goesToMap.set(name, { cents: flow.outCents, count: 1 });
+      }
+    }
+  }
+
+  const comesFromSums = [...comesFromMap.entries()].map(([name, v]) => ({ name, cents: v.cents, count: v.count }));
+  const goesToSums = [...goesToMap.entries()].map(([name, v]) => ({ name, cents: v.cents, count: v.count }));
+
+  let totalIn = 0;
+  for (const g of comesFromSums) totalIn += g.cents;
+  let totalOut = 0;
+  for (const g of goesToSums) totalOut += g.cents;
+
+  return {
+    period,
+    totals: formatTotals(totalIn, totalOut),
+    comesFrom: buildSide(comesFromSums, "merchant", input.limit),
+    goesTo: buildSide(goesToSums, input.groupBy, input.limit),
+  };
 }
 // FACTORY:END money-flow-report

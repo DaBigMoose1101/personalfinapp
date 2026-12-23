@@ -22,7 +22,36 @@ const NUMBER_KEYS = new Set(["limit", "offset", "months"]);
  * with Object.fromEntries, so that no key is treated specially. "" gives {}. Never throws.
  */
 function parseQuery(query: string): Record<string, unknown> | null {
-  throw new Error("not implemented");
+  const params = new URLSearchParams(query);
+  const entries: [string, string][] = [];
+
+  for (const [key, value] of params.entries()) {
+    entries.push([key, value]);
+  }
+
+  // Check for duplicate keys
+  const keyCount = new Map<string, number>();
+  for (const [key] of entries) {
+    keyCount.set(key, (keyCount.get(key) ?? 0) + 1);
+  }
+  for (const count of keyCount.values()) {
+    if (count > 1) return null;
+  }
+
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of entries) {
+    if (NUMBER_KEYS.has(key)) {
+      if (/^\d{1,7}$/.test(value)) {
+        result[key] = Number(value);
+      } else {
+        result[key] = value;
+      }
+    } else {
+      result[key] = value;
+    }
+  }
+
+  return Object.fromEntries(Object.entries(result));
 }
 // FACTORY:END parse-query
 
@@ -43,6 +72,62 @@ function parseQuery(query: string): Record<string, unknown> | null {
  * Storage errors (DataFileError and others) are not caught; they pass through.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  throw new Error("not implemented");
+  const parsed = parseQuery(query);
+  if (parsed === null) {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  if (name === "accounts") {
+    const result = accountsInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path;
+      const pathStr = path ? path.join(".") : "";
+      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+    }
+    const data = await readDataSet(dir);
+    return { status: 200, body: JSON.stringify(accountsReport(data)) };
+  }
+
+  if (name === "transactions") {
+    const result = transactionsInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path;
+      const pathStr = path ? path.join(".") : "";
+      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+    }
+    const data = await readDataSet(dir);
+    try {
+      return { status: 200, body: JSON.stringify(transactionsReport(data, result.data)) };
+    } catch (err) {
+      if (err instanceof ReportInputError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (name === "cash-flow") {
+    const result = cashFlowInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path;
+      const pathStr = path ? path.join(".") : "";
+      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+    }
+    const data = await readDataSet(dir);
+    return { status: 200, body: JSON.stringify(cashFlowReport(data, result.data)) };
+  }
+
+  if (name === "money-flow") {
+    const result = moneyFlowInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path;
+      const pathStr = path ? path.join(".") : "";
+      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+    }
+    const data = await readDataSet(dir);
+    return { status: 200, body: JSON.stringify(moneyFlowReport(data, result.data)) };
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END read-agent-report

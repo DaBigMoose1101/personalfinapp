@@ -13,7 +13,14 @@ import { createMcpServer } from "./server.ts";
  * process.exitCode to 1.
  */
 async function main(): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
+    const server = createMcpServer(dataDir);
+    await server.connect(new StdioServerTransport());
+  } catch (error) {
+    console.error((error as Error).message);
+    process.exitCode = 1;
+  }
 }
 // FACTORY:END mcp-main
 

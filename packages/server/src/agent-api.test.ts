@@ -40,6 +40,9 @@ const json = async (name: string, query = "") => {
 describe("readDataSet", () => {
   it("reads accounts, labels and every month, oldest month first, in file order", async () => {
     await seed();
+    // writeTransactions sorts, so this out-of-order month is written by hand.
+    const lines = [tx("c", "2026-02-09"), tx("b", "2026-02-01")].map((t) => JSON.stringify(t)).join("\n");
+    await writeFile(join(dir, "transactions", "2026-02.jsonl"), `${lines}\n`);
     const data = await readDataSet(dir);
     expect(data.accounts).toEqual([ACCOUNT]);
     expect(data.labels).toEqual({ a: { category: "dining", setBy: "user" } });

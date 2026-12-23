@@ -52,7 +52,25 @@ export function flowOf(
   amountCents: number,
   category: Category | null,
 ): { inCents: number; outCents: number } {
-  throw new Error("not implemented");
+  if (amountCents === 0) return { inCents: 0, outCents: 0 };
+
+  if (
+    category === "transfer" ||
+    category === "card_payment" ||
+    category === "loan_payment"
+  ) {
+    return { inCents: 0, outCents: 0 };
+  }
+
+  if (amountCents < 0) {
+    return { inCents: 0, outCents: -amountCents };
+  }
+
+  if (accountType === "credit" || accountType === "loan") {
+    return { inCents: 0, outCents: -amountCents };
+  }
+
+  return { inCents: amountCents, outCents: 0 };
 }
 // FACTORY:END flow-of
 
@@ -79,6 +97,40 @@ export function monthlyCashFlow(
   transactions: Transaction[],
   labels: Record<string, Label>,
 ): MonthlyCashFlow[] {
-  throw new Error("not implemented");
+  if (transactions.length === 0) return [];
+
+  const accountTypes = new Map<string, Account["type"]>();
+  for (const acc of accounts) accountTypes.set(acc.id, acc.type);
+
+  const monthSet = new Set<string>();
+  for (const tx of transactions) monthSet.add(tx.date.slice(0, 7));
+
+  const sortedMonths = [...monthSet].sort();
+  const monthList = listMonths(sortedMonths[0]!, sortedMonths[sortedMonths.length - 1]!);
+
+  const cashFlow = new Map<string, { inCents: number; outCents: number }>();
+  for (const m of monthList) cashFlow.set(m, { inCents: 0, outCents: 0 });
+
+  for (const tx of transactions) {
+    const month = tx.date.slice(0, 7);
+    const accountType = accountTypes.get(tx.accountId);
+    const category = Object.hasOwn(labels, tx.id)
+      ? labels[tx.id]!.category
+      : null;
+    const contribution = flowOf(accountType, tx.amountCents, category);
+    const cf = cashFlow.get(month)!;
+    cf.inCents += contribution.inCents;
+    cf.outCents += contribution.outCents;
+  }
+
+  return monthList.map(m => {
+    const cf = cashFlow.get(m)!;
+    return {
+      month: m,
+      inCents: cf.inCents || 0,
+      outCents: cf.outCents || 0,
+      netCents: (cf.inCents || 0) - (cf.outCents || 0),
+    };
+  });
 }
 // FACTORY:END monthly-cash-flow

@@ -47,6 +47,7 @@ Outside the repo, so it can't be committed. Default `~/.local/share/personalfina
 overridable with `FINAPP_DATA_DIR`. Sample, sandbox and production data never mix.
 
 ```
+agent-session.json                # while the app runs: its port and the agent's token
 <sample|sandbox|production>/
   accounts.json            liabilities.json         sync-state.json
   transactions/2026-12.jsonl      # bank records, changed only by sync or import
@@ -57,6 +58,10 @@ overridable with `FINAPP_DATA_DIR`. Sample, sandbox and production data never mi
   charts/<id>.json                # chart specs
   proposals/<id>.json             # agent suggestions awaiting approval
 ```
+
+`agent-session.json` sits beside the data sets, not inside one. The app writes it at launch,
+readable only by the user, so the MCP server can find the running app. Its token opens only
+`/api/agent/`. The app removes it on exit, unless a later launch has replaced it.
 
 - Money is integer cents. Outflow is negative, inflow positive; convert Plaid's opposite
   sign at the boundary. Dates are calendar dates, `YYYY-MM-DD`.

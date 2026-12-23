@@ -31,7 +31,15 @@ async function runReport(
   name: string,
   input: Record<string, string | number | undefined>,
 ): Promise<CallToolResult> {
-  throw new Error("not implemented");
+  try {
+    const jsonText = await fetchReport(dataDir, name, input);
+    return { content: [{ type: "text", text: `${NOTICE}\n${jsonText}` }] };
+  } catch (error) {
+    if (error instanceof AppError) {
+      return { content: [{ type: "text", text: error.message }], isError: true };
+    }
+    return { content: [{ type: "text", text: "Something went wrong." }], isError: true };
+  }
 }
 // FACTORY:END run-report
 
@@ -48,6 +56,15 @@ async function runReport(
  * validates them first). Does not read anything or contact the app while being created.
  */
 export function createMcpServer(dataDir: string): McpServer {
-  throw new Error("not implemented");
+  const server = new McpServer({ name: "personalfinapp", version: "0.0.0" });
+  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
+    (args) => runReport(dataDir, "accounts", args));
+  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
+    (args) => runReport(dataDir, "transactions", args));
+  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
+    (args) => runReport(dataDir, "cash-flow", args));
+  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
+    (args) => runReport(dataDir, "money-flow", args));
+  return server;
 }
 // FACTORY:END create-mcp-server

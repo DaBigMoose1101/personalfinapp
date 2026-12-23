@@ -13,6 +13,24 @@
  * Never throws.
  */
 export function cleanBankText(text: string): string {
-  throw new Error("not implemented");
+  try {
+    // Step 1: Replace control, format, surrogate, line/paragraph separator chars with a space.
+    let result = text.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, " ");
+
+    // Step 2: Collapse each run of whitespace to one space, and trim.
+    result = result.replace(/\s+/g, " ").trim();
+
+    // Step 3: Replace 8+ digit sequences (digits may be split by single spaces or hyphens).
+    result = result.replace(/\d(?:[ -]?\d){7,}/g, "[number]");
+
+    // Step 4: Truncate to 120 code points if longer, adding "...".
+    if (Array.from(result).length > 120) {
+      result = Array.from(result).slice(0, 117).join("") + "...";
+    }
+
+    return result;
+  } catch {
+    return text;
+  }
 }
 // FACTORY:END clean-bank-text

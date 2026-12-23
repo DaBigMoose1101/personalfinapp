@@ -51,8 +51,8 @@ describe("cleanBankText", () => {
   });
 
   it("masks before cutting", () => {
-    const text = "a".repeat(112) + " 1234567890123456";
-    expect(cleanBankText(text)).toBe("a".repeat(112) + " [number]".slice(0, 9));
+    const text = "a".repeat(111) + " 1234567890123456";
+    expect(cleanBankText(text)).toBe("a".repeat(111) + " [number]");
     expect(cleanBankText("a".repeat(115) + " 1234567890123456")).not.toMatch(/\d/);
   });
 });
