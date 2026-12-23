@@ -1,0 +1,90 @@
+// The shapes of the data files. Kept out of index.ts so the web bundle doesn't need zod.
+//
+// Signs: an outflow is negative and an inflow positive, on every account. A card purchase is
+// negative on the card; a card payment is negative on checking and positive on the card.
+// balanceCents follows the same rule, so money owed is negative, and posted transactions add
+// up to the change in balance.
+import { z } from "zod";
+
+export const CATEGORIES = [
+  "income",
+  "housing",
+  "utilities",
+  "insurance",
+  "subscriptions",
+  "groceries",
+  "dining",
+  "transport",
+  "shopping",
+  "health",
+  "entertainment",
+  "travel",
+  "fees",
+  "interest",
+  "transfer",
+  "card_payment",
+  "loan_payment",
+  "other",
+] as const;
+
+export const categorySchema = z.enum(CATEGORIES);
+export type Category = z.infer<typeof categorySchema>;
+
+const id = z.string().min(1);
+/** A safe integer number of cents. */
+const cents = z.int();
+/** A real calendar date, YYYY-MM-DD. */
+const date = z.iso.date();
+
+export const accountSchema = z.strictObject({
+  id,
+  name: z.string().min(1),
+  institution: z.string().min(1),
+  type: z.enum(["checking", "savings", "credit", "loan"]),
+  balanceCents: cents,
+  creditLimitCents: cents.min(0).nullable(),
+});
+export type Account = z.infer<typeof accountSchema>;
+
+export const liabilitySchema = z.strictObject({
+  accountId: id,
+  /** 22.99 means 22.99%. */
+  aprPercent: z.number().min(0).nullable(),
+  minimumPaymentCents: cents.min(0).nullable(),
+  nextPaymentDueDate: date.nullable(),
+});
+export type Liability = z.infer<typeof liabilitySchema>;
+
+export const transactionSchema = z.strictObject({
+  id,
+  accountId: id,
+  date,
+  amountCents: cents,
+  /** Raw bank text. */
+  description: z.string(),
+  merchant: z.string().min(1).nullable(),
+  pending: z.boolean(),
+  /** The pending record this one replaced. */
+  pendingTransactionId: id.nullable(),
+});
+export type Transaction = z.infer<typeof transactionSchema>;
+
+export const labelSchema = z.strictObject({
+  category: categorySchema,
+  setBy: z.enum(["user", "agent"]),
+});
+export type Label = z.infer<typeof labelSchema>;
+
+export const accountsSchema = z
+  .array(accountSchema)
+  .refine((items) => new Set(items.map((item) => item.id)).size === items.length);
+
+export const liabilitiesSchema = z
+  .array(liabilitySchema)
+  .refine((items) => new Set(items.map((item) => item.accountId)).size === items.length);
+
+/** Transaction id to label. */
+export const labelsSchema = z.record(id, labelSchema);
+
+/** Merchant to category. */
+export const rulesSchema = z.record(z.string().min(1), categorySchema);

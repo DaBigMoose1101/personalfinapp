@@ -7,6 +7,7 @@
   "scripts": {
     "build": "vite build packages/web",
     "start": "npm run build && node packages/server/src/main.ts",
+    "sample-data": "node packages/server/src/sample-data.ts",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && vitest run"
   },

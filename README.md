@@ -15,15 +15,21 @@ Needs Node 22.18 or newer (and the npm that comes with it).
 npm ci        # install
 npm start     # build the dashboard, serve it, and print its address
 npm test      # type check, then run the tests
+npm run sample-data  # write a year of made-up finances (resets the sample set)
 ```
 
 The server listens only on this computer, at `http://127.0.0.1:4827` by default. Set
 `FINAPP_PORT` to a number from 1024 to 65535 to use another port, for example
 `FINAPP_PORT=5000 npm start`. Stop it with Ctrl+C.
 
+Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAPP_DATA_DIR` to
+an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
+inside it; each run replaces the sample accounts, liabilities, labels, rules and transaction
+months.
+
 | Package | Purpose |
 |---|---|
-| `packages/shared` | Constants now; later the data schemas and money math |
+| `packages/shared` | Constants and data schemas; later money math |
 | `packages/server` | Local server that serves the dashboard |
 | `packages/mcp` | Placeholder for the MCP server |
 | `packages/web` | React dashboard |
