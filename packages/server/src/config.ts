@@ -37,6 +37,34 @@ export { resolveDataDir } from "@finapp/shared/data-dir";
  * user name or password". The message never contains the value.
  */
 export function parseLookupUrl(value: string | undefined): URL | undefined {
-  throw new Error("not implemented");
+  if (value === undefined || value === "") {
+    return undefined;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new RangeError(
+      "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a user name or password"
+    );
+  }
+
+  if (url.username !== "" || url.password !== "") {
+    throw new RangeError(
+      "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a user name or password"
+    );
+  }
+
+  const localhostHostnames = ["127.0.0.1", "localhost", "[::1]"];
+  const isLocalhost = localhostHostnames.includes(url.hostname);
+
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocalhost)) {
+    throw new RangeError(
+      "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a user name or password"
+    );
+  }
+
+  return url;
 }
 // FACTORY:END parse-lookup-url

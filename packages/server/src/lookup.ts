@@ -33,7 +33,20 @@ const MAX_RESULTS = 5;
  * Returns "" if what is left has no letter (/\p{L}/u).
  */
 export function lookupQuery(merchant: string): string {
-  throw new Error("not implemented");
+  let result = merchant;
+  // Remove every "[number]"
+  result = result.replace(/\[number\]/g, "");
+  // Remove every whitespace-separated word that contains "@"
+  result = result.replace(/\S*@\S*/g, "");
+  // Remove every match of /\d(?:[ .-]?\d){3,}/g
+  result = result.replace(/\d(?:[ .-]?\d){3,}/g, "");
+  // Collapse whitespace runs to one space and trim
+  result = result.replace(/\s+/g, " ").trim();
+  // Return "" if no letter remains
+  if (!/\p{L}/u.test(result)) {
+    return "";
+  }
+  return result;
 }
 // FACTORY:END lookup-query
 
@@ -50,7 +63,87 @@ export function lookupQuery(merchant: string): string {
  * Nothing else from the reply is returned (no addresses).
  */
 export async function searchService(url: URL, query: string, timeoutMs: number): Promise<LookupResult[]> {
-  throw new Error("not implemented");
+  // Copy URL and set query parameters
+  const searchUrl = new URL(url);
+  searchUrl.searchParams.set("q", query);
+  searchUrl.searchParams.set("format", "json");
+
+  const response = await fetch(searchUrl.href, {
+    headers: { Accept: "application/json" },
+    redirect: "error",
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+  if (response.status !== 200) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  // Read body and check size
+  const reader = response.body!.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    totalBytes += value.length;
+    if (totalBytes > MAX_REPLY_BYTES) {
+      reader.cancel();
+      throw new Error("Reply exceeds MAX_REPLY_BYTES");
+    }
+    chunks.push(value);
+  }
+
+  // Concatenate chunks
+  const combined = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.length;
+  }
+
+  // Parse JSON
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(combined));
+  } catch {
+    throw new Error("Response is not valid JSON");
+  }
+
+  // Check for results array
+  if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { results: unknown[] }).results)) {
+    throw new Error("Response has no results array");
+  }
+
+  const results = (parsed as { results: unknown[] }).results;
+  const output: LookupResult[] = [];
+
+  for (const item of results) {
+    if (output.length >= MAX_RESULTS) break;
+
+    // Skip if not a non-null object
+    if (!item || typeof item !== "object") {
+      continue;
+    }
+
+    // Cast item once and extract title and content
+    const { title: rawTitle, content } = item as { title?: unknown; content?: unknown };
+
+    // Skip if title is not a string
+    if (typeof rawTitle !== "string") {
+      continue;
+    }
+
+    const title = cleanBankText(rawTitle.slice(0, 1000));
+    const snippet = typeof content === "string" ? cleanBankText(content.slice(0, 1000)) : "";
+
+    // Skip items where both are empty
+    if (title === "" && snippet === "") continue;
+
+    output.push({ title, snippet });
+  }
+
+  return output;
 }
 // FACTORY:END search-service
 
@@ -61,7 +154,32 @@ export async function searchService(url: URL, query: string, timeoutMs: number):
  * most once while the app runs. A failed request is forgotten, so it can be tried again.
  */
 export function createSearch(url: URL, timeoutMs: number = TIMEOUT_MS): MerchantSearch {
-  throw new Error("not implemented");
+  const cache = new Map<string, Promise<LookupResult[]>>();
+
+  const search: MerchantSearch = async (query: string): Promise<LookupResult[]> => {
+    // If already cached (in progress or completed), return the promise
+    const existing = cache.get(query);
+    if (existing) {
+      return existing;
+    }
+
+    // Create the promise and set it in the map before awaiting
+    const promise = searchService(url, query, timeoutMs).then((results) => {
+      // On success, keep the result in the cache
+      return results;
+    });
+
+    cache.set(query, promise);
+
+    // If it rejects, remove it so it can be tried again
+    promise.catch(() => {
+      cache.delete(query);
+    });
+
+    return promise;
+  };
+
+  return search;
 }
 // FACTORY:END create-search
 
@@ -83,6 +201,33 @@ export async function lookupMerchant(
   merchant: string,
   search: MerchantSearch | undefined,
 ): Promise<LookupReply> {
-  throw new Error("not implemented");
+  // Check if the merchant exists in transactions
+  const sources = await readLabelSources(dir);
+  const exists = sources.transactions.some((tx) => cleanMerchant(tx.merchant) === merchant);
+
+  if (!exists) {
+    throw new ChangeError(400, NO_MATCH);
+  }
+
+  // If search is undefined, lookup is off
+  if (search === undefined) {
+    return { status: "off", message: OFF };
+  }
+
+  // Clean the query
+  const query = lookupQuery(merchant);
+
+  // If no query left, return empty results
+  if (query === "") {
+    return { status: "ok", untrusted: { results: [] } };
+  }
+
+  // Try the search, catch any rejection
+  try {
+    const results = await search(query);
+    return { status: "ok", untrusted: { results } };
+  } catch {
+    return { status: "unavailable", message: UNAVAILABLE };
+  }
 }
 // FACTORY:END lookup-merchant

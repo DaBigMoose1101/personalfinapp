@@ -40,13 +40,19 @@ by category for each month.
 
 ### Ask an agent about your finances
 
-The app has an MCP server with six tools. Four only read: account balances, transactions,
-monthly cash flow, and where money comes from and goes. Two change things:
+The app has an MCP server with seven tools. Four only read: account balances, transactions,
+monthly cash flow, and where money comes from and goes. Two change things, and one looks up
+merchants:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
 - `propose_merchant_rule` suggests a rule for a merchant. It does nothing until you approve it
   in the dashboard.
+- `lookup_merchant` finds out which business a merchant is. It is off until you set it up
+  (below).
+
+To categorize, the agent is told to look up each merchant first and, if it is still unclear
+what a transaction was for, to ask you in the conversation instead of guessing.
 
 It serves the sample set only. To connect Claude
 Code, replace `<project>` with this folder's full path:
@@ -60,6 +66,25 @@ stdout and breaks the protocol. The app must be running (`npm start`) when the a
 data; if it isn't, the tools say so. If you set `FINAPP_DATA_DIR`, set the same value for both
 the app and the MCP server (for Claude Code, add `--env FINAPP_DATA_DIR=/your/directory` before
 the `--`).
+
+#### Merchant lookup (optional)
+
+Set `FINAPP_LOOKUP_URL` to the search address of a service that answers in
+[SearXNG's JSON format](https://docs.searxng.org/dev/search_api.html), then start the app, for
+example a SearXNG you run on this computer with its `json` format turned on:
+
+```sh
+FINAPP_LOOKUP_URL=http://127.0.0.1:8888/search npm start
+```
+
+The address must use `https`, or `http` only for this computer. Services that need a key or use
+another format aren't supported yet.
+
+For each lookup the app sends the merchant's name, and only one that is in your transactions:
+never amounts, dates, accounts or descriptions. Long numbers and email addresses are removed
+first. Some names your bank reports may still include a person's name, such as payments to
+people. The search service (and, for SearXNG, the engines it asks) sees what is sent. Without
+the setting nothing is sent, and the agent asks you about merchants it isn't sure of.
 
 Whatever the tools return is sent to your AI provider. An agent you start in a terminal also has
 whatever access you give it, including to the data files themselves.

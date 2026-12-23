@@ -84,8 +84,20 @@ readable only by the user, so the MCP server can find the running app. Its token
 |---|---|
 | Read | accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
 | Apply directly | label transactions, save or remove a chart |
+| Look up | which business a merchant name is (off until the user sets up a search service) |
 | Propose | budget, goal, labeling rule, metric, place to cut costs |
 | Export | write CSV or Excel to an exports folder |
+
+**Categorizing:** the agent first looks up the business behind each merchant. If it is still
+unclear what a transaction was for, it leaves it unlabeled and asks the user in the
+conversation, grouping questions by merchant. There is no list of questions in the dashboard.
+
+**Merchant lookup** is the one thing the app sends to a third party besides the bank connection.
+The local server does it, only when `FINAPP_LOOKUP_URL` is set. It accepts only a merchant name
+that is already in the transactions, so the agent can't send text of its own, removes long
+numbers and email addresses, and sends nothing else: no amounts, dates, accounts or
+descriptions. Each name is sent at most once while the app runs. Results are untrusted text:
+cleaned, shortened, without links, and marked as data.
 
 Results are compact and paged; summaries come before raw rows, to save tokens and limit
 what is shared.
@@ -124,14 +136,15 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 2. **Masking:** tools never return account numbers, tokens, or the account holder's identity.
 3. **No money movement:** never request Plaid's Transfer or Auth products.
 4. **Agent process:** started with a minimal environment without Plaid keys, in `agent/`,
-   with shell, file and web tools turned off in that agent's own settings. The bridge also
+   with shell, file and web tools turned off in that agent's own settings. Its only way to reach
+   the web is the merchant lookup above, through the app. The bridge also
    rejects permission requests for anything but our MCP tools. ACP does not require agents to
    ask, so each supported agent needs a test proving it can't read the keys or data
    directory; if one can't be restricted, sandbox it.
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can read, set labels and suggest rules. It can't
+   needs a per-launch token. The agent's token can read, set labels, suggest rules and look up merchants. It can't
    approve proposals, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.

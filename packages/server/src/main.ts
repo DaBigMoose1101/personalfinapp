@@ -53,7 +53,48 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
  * stderr and sets process.exitCode to 1.
  */
 async function main(): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
+    const port = parsePort(process.env.FINAPP_PORT);
+    const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
+    const lookupUrl = parseLookupUrl(process.env.FINAPP_LOOKUP_URL);
+
+    const token = randomBytes(32).toString("hex");
+    const agentToken = randomBytes(32).toString("hex");
+
+    const server = await startServer({
+      port,
+      webRoot,
+      api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), search: lookupUrl ? createSearch(lookupUrl) : undefined },
+    });
+
+    try {
+      await writeDataFile(dataDir, AGENT_SESSION_FILE, { port: server.port, token: agentToken });
+    } catch {
+      await server.close();
+      process.stderr.write("Could not write agent-session.json in the data directory\n");
+      process.exitCode = 1;
+      return;
+    }
+
+    const handleSignal = async () => {
+      await removeAgentSession(dataDir, agentToken);
+      await server.close();
+      process.exit(0);
+    };
+
+    process.once("SIGINT", handleSignal);
+    process.once("SIGTERM", handleSignal);
+
+    console.log(`Personal Finance is running at ${server.url}/#token=${token}`);
+  } catch (error) {
+    if (error instanceof Error) {
+      process.stderr.write(error.message + "\n");
+    } else {
+      process.stderr.write(String(error) + "\n");
+    }
+    process.exitCode = 1;
+  }
 }
 // FACTORY:END main
 
