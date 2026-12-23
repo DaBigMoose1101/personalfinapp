@@ -401,3 +401,23 @@ rect.series-net,
   height: 0.5rem;
   margin-top: 0.5rem;
 }
+
+/* A long merchant or category name wraps, so the amounts stay in view. */
+.chart-card tbody th {
+  min-width: 8rem;
+  overflow-wrap: anywhere;
+}
+
+/* The months of the numbers table stay on one line. */
+.chart-card details tbody th {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.chart-card details .table-scroll {
+  margin-top: 0.5rem;
+}
+
+.chart-card details {
+  margin-top: 0.5rem;
+}

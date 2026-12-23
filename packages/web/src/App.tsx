@@ -23,12 +23,11 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *   <p className="note">Showing sample data. These accounts and transactions are made up.</p>,
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
  *   <SpendingSection spending>,
+ *   <ChartsSection charts={overview.charts} saving onChange>,
  *   <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
  *   <CategoriesSection categories={overview.categories} saving onChange>,
  *   <TransactionsSection transactions accounts categories={overview.categories} saving onChange>,
  *   in that order.
- * <ChartsSection charts={overview.charts} saving={saving} onChange={onChange}> goes right after
- * <SpendingSection>.
  */
 function Dashboard({
   overview,

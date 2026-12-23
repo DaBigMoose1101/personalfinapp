@@ -675,10 +675,10 @@ export function generateSampleData(today: string): SampleData {
  *    writeDataFile,
  * 3. writes each month's transactions with writeTransactions,
  * 4. deletes the sample set's waiting proposals: deleteRuleProposal for each id from
- *    listProposalIds (so damaged ones too, and no other file).
- * Touches nothing outside the sample directory. Resolves to the generated data.
+ *    listProposalIds (so damaged ones too, and no other file),
  * 5. deletes the sample set's charts: deleteChart for each id from listChartIds (so damaged ones
  *    too, and no other file).
+ * Touches nothing outside the sample directory. Resolves to the generated data.
  */
 export async function writeSampleData(dataDir: string, today: string): Promise<SampleData> {
   const data = generateSampleData(today);

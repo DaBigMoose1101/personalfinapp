@@ -99,7 +99,9 @@ export function ChartNumbers({ spec, data }: OverviewChart): ReactElement {
  *       largest Math.abs(cents) of all rows including rest, and w is 0 when largest is 0
  *     <td className="amount">{formatCents(cents)}</td>
  * A point's cents is point.cents[0]. Names are bank text: render only as React text. No style
- * attribute. Unique keys, also for a merchant named like the rest row or "No merchant".
+ * attribute. Keys are unique whatever the names are: a named point's key is `name:${name}`, the
+ * null point's is "none" and the rest row's is "rest" (no name can give a key without the
+ * prefix).
  */
 export function GroupTable({ spec, data }: OverviewChart): ReactElement {
   const headerLabel = spec.groupBy === "merchant" ? "Merchant" : "Category";
@@ -113,11 +115,12 @@ export function GroupTable({ spec, data }: OverviewChart): ReactElement {
       // merchant
       name = point.name ?? "No merchant";
     }
-    return { name, cents: point.cents[0] ?? 0, key: point.name ?? "" };
+    const key = point.name ? `name:${point.name}` : "none";
+    return { name, cents: point.cents[0] ?? 0, key };
   });
 
   if (data.rest !== null) {
-    allRows.push({ name: `All others (${data.rest.groups})`, cents: data.rest.cents, key: "__rest__" });
+    allRows.push({ name: `All others (${data.rest.groups})`, cents: data.rest.cents, key: "rest" });
   }
 
   const largest = allRows.reduce((max, row) => Math.max(max, Math.abs(row.cents)), 0);

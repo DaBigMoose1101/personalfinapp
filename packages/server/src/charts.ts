@@ -50,7 +50,9 @@ export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
  *    NO_CATEGORY;
  * 3. input.merchant given and no transaction (of readDataSet(dir)) has
  *    cleanMerchant(merchant) === input.merchant: NO_MATCH.
- * With a chartId, that chart is replaced (writeChart), even if its file is damaged. Without
+ * The data is read with readDataSet(dir) exactly once, before anything is written, and hasData
+ * is computed from it before writing: a failed call (such as a damaged data file) never leaves a
+ * chart written. With a chartId, that chart is replaced (writeChart), even if its file is damaged. Without
  * one: if a chart of listCharts(dir) is sameChartSpec as the new spec, its id is used and
  * nothing is written; else if listChartIds(dir) already has MAX_CHARTS or more:
  * TOO_MANY_CHARTS (400); else it is written under randomUUID(). Resolves to that id and
@@ -74,20 +76,23 @@ export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId
       }
     }
 
+    // Read data once before any write
+    const data = await readDataSet(dir);
+
     // Check 3: merchant validation
     if (spec.merchant !== undefined) {
-      const data = await readDataSet(dir);
       const matches = data.transactions.some(t => cleanMerchant(t.merchant) === spec.merchant);
       if (!matches) {
         throw new ChangeError(400, NO_MATCH);
       }
     }
 
+    // Compute hasData once
+    const hasData = chartData(data, spec).points.some((p) => p.cents.some((c) => c !== 0));
+
     if (chartId !== undefined) {
       // Replace existing chart
       await writeChart(dir, chartId, spec);
-      const chartDataResult = chartData(await readDataSet(dir), spec);
-      const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
       return { chartId, hasData };
     }
 
@@ -95,8 +100,6 @@ export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId
     const existingCharts = await listCharts(dir);
     const existingChart = existingCharts.find(c => sameChartSpec(c.spec, spec));
     if (existingChart) {
-      const chartDataResult = chartData(await readDataSet(dir), spec);
-      const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
       return { chartId: existingChart.id, hasData };
     }
 
@@ -108,8 +111,6 @@ export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId
     // Create new chart
     const newId = randomUUID();
     await writeChart(dir, newId, spec);
-    const chartDataResult = chartData(await readDataSet(dir), spec);
-    const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
     return { chartId: newId, hasData };
   });
 }

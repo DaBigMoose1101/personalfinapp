@@ -45,16 +45,14 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
  *     /api/rules/approve             proposalIdInput         approveRule(dir, data.id)
  *     /api/rules/reject              proposalIdInput         rejectRule(dir, data.id)
  *     /api/rules/remove              removeRuleInput         removeRule(dir, data.merchant)
+ *     /api/agent/save-chart          saveChartInput          saveChart(dir, data)
+ *     /api/agent/remove-chart        chartIdInput            removeChart(dir, data.chartId)
+ *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
  * - a ChangeError: its status, and its message as the body;
- * - success: 200. For the two agent paths the body is JSON.stringify of the function's result;
- *   for the other five it is JSON.stringify of await readOverview(dir).
+ * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
+ *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
+ *   readOverview(dir).
  * Any other error (DataFileError and file system errors) is not caught.
- * Three more paths, handled the same way:
- *     /api/agent/save-chart          saveChartInput          saveChart(dir, data): reply its result
- *     /api/agent/remove-chart        chartIdInput            removeChart(dir, data.chartId): reply
- *                                                            {"removed":true}
- *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId): reply
- *                                                            the new overview
  */
 export async function applyChange(dir: string, path: string, text: string): Promise<ChangeReply> {
   if (!CHANGE_PATHS.has(path)) {

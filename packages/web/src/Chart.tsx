@@ -6,8 +6,11 @@ import type { ReactElement } from "react";
 
 /** The drawing's size in SVG units, and the plot area inside it. Value labels go left of it. */
 export const WIDTH = 640;
-export const HEIGHT = 240;
-export const PLOT = { left: 90, top: 10, width: 540, height: 200 };
+export const HEIGHT = 260;
+/** The margins hold value labels up to "-$100,000,000.00" and ones moved off the zero line. */
+export const PLOT = { left: 130, top: 24, width: 500, height: 200 };
+/** The least distance between the baselines of two value labels. */
+export const LABEL_GAP = 14;
 /** Legend and table names for each value. */
 export const SERIES_NAMES = { in: "Money in", out: "Money out", net: "Net" } as const;
 
@@ -139,7 +142,10 @@ export function ChartLines({ show, points, scale }: SeriesProps): ReactElement {
  * - <ChartBars> when type is "bar", else <ChartLines>;
  * - value labels, <text className="value-label" x={PLOT.left - 6} textAnchor="end"> at
  *   y = PLOT.top + scale.y(value), with the text formatCents(value), for each distinct value
- *   of: the highest of all values, 0, and the lowest if it is negative;
+ *   of: the highest of all values, 0, and the lowest if it is negative. So they never overlap,
+ *   the label for 0 stays on the zero line, and a non-zero label whose y would be less than
+ *   LABEL_GAP from the zero line's goes exactly LABEL_GAP from it instead: above for a positive
+ *   value, below for a negative one;
  * - month labels, <text className="month-label" textAnchor="middle"> below the plot (y =
  *   HEIGHT - 8) at the middle of the slot, with shortMonth(point.name ?? ""), for every point
  *   whose index i has i % Math.ceil(points.length / 6) === 0.
@@ -183,17 +189,26 @@ export function Chart({
       ) : (
         <ChartLines show={show} points={points} scale={scale} />
       )}
-      {sortedValues.map((value) => (
-        <text
-          key={value}
-          className="value-label"
-          x={PLOT.left - 6}
-          textAnchor="end"
-          y={PLOT.top + scale.y(value)}
-        >
-          {formatCents(value)}
-        </text>
-      ))}
+      {sortedValues.map((value) => {
+        const y = PLOT.top + scale.y(value);
+        const adjustedY =
+          value !== 0 && Math.abs(y - zeroY) < LABEL_GAP
+            ? value > 0
+              ? zeroY - LABEL_GAP
+              : zeroY + LABEL_GAP
+            : y;
+        return (
+          <text
+            key={value}
+            className="value-label"
+            x={PLOT.left - 6}
+            textAnchor="end"
+            y={adjustedY}
+          >
+            {formatCents(value)}
+          </text>
+        );
+      })}
       {points.map((point, i) =>
         i % labelStep === 0 ? (
           <text

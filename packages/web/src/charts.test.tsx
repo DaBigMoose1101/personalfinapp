@@ -92,6 +92,29 @@ describe("Chart", () => {
     expect(texts(draw("bar", ["out"], months([500], [100])), "text.value-label").sort()).toEqual(["$0.00", "$5.00"]);
   });
 
+  it.each<[string, number[]]>([
+    ["a small negative beside a large positive", [500000, -10000]],
+    ["the review's case", [300000, -10000]],
+    ["a small positive beside a large negative", [10000, -500000]],
+    ["all negative, one near zero", [-2000, -500000]],
+  ])("keeps value labels apart and inside the drawing: %s", (_name, values) => {
+    const container = draw("bar", ["net"], months(...values.map((value) => [value])));
+    const labels = [...container.querySelectorAll("text.value-label")];
+    const ys = labels.map((label) => attr(label, "y")).sort((a, b) => a - b);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(14 - 1e-9);
+    // Room for 12px text above the first label, and above the month labels below the last.
+    expect(ys[0]).toBeGreaterThanOrEqual(10);
+    expect(ys.at(-1)!).toBeLessThanOrEqual(HEIGHT - 8 - 12);
+    const zero = labels.find((label) => label.textContent === "$0.00")!;
+    expect(attr(zero, "y")).toBeCloseTo(attr(container.querySelector("line.zero")!, "y1"));
+  });
+
+  it("leaves room left of the plot for a label such as -$100,000,000.00", () => {
+    // 16 characters of 12px text, plus the gap to the plot.
+    expect(PLOT.left).toBeGreaterThanOrEqual(121);
+    expect(PLOT.left + PLOT.width).toBeLessThanOrEqual(640);
+  });
+
   it("labels every ceil(n / 6)th month below the plot", () => {
     const container = draw("bar", ["out"], months(...Array.from({ length: 12 }, () => [1])));
     expect(texts(container, "text.month-label")).toEqual(["Jan 2026", "Mar 2026", "May 2026", "Jul 2026", "Sep 2026", "Nov 2026"]);
@@ -161,6 +184,19 @@ describe("ChartsSection", () => {
     expect(bars.every((b) => b.getAttribute("aria-hidden") === "true")).toBe(true);
     expect(bars.map((b) => attr(b.querySelector("rect")!, "width"))).toEqual([50, 12.5, 25, 100]);
     expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  it("gives rows unique keys, also for names like the other rows", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const data: ChartData = {
+      months: { from: "2026-01", to: "2026-01" },
+      points: ["__rest__", "rest", "none", "No merchant", null].map((name) => ({ name, cents: [1] })),
+      rest: { groups: 1, cents: 1 },
+    };
+    show([chart({ groupBy: "merchant" }, data)]);
+    expect(rows("Spending")).toHaveLength(6);
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("names a missing merchant and handles all zero amounts", () => {

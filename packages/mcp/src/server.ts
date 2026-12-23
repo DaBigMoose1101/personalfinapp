@@ -79,7 +79,8 @@ const DESCRIPTIONS = {
   save_chart:
     "Creates a chart, or changes one. It appears in the open dashboard at once, and the app computes the " +
     "numbers, so don't send any. Pass `chartId` (from list_charts) to change a chart instead of adding " +
-    "another. Copy category and merchant names exactly. A \"line\" chart needs `groupBy: \"month\"`; " +
+    "another. The whole chart is replaced, so send every setting again (get them from list_charts). " +
+    "Copy category and merchant names exactly. A \"line\" chart needs `groupBy: \"month\"`; " +
     "`groupBy: \"category\"` needs `show: [\"out\"]`; `groupBy: \"merchant\"` needs `show` to be " +
     "[\"in\"] or [\"out\"]. `hasData: false` in the reply means the chart has nothing to draw.",
   remove_chart:
@@ -110,7 +111,7 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
 
 // FACTORY:BEGIN create-mcp-server
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seven
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly ten
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
@@ -125,7 +126,7 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
  * The SDK validates the arguments first. Does not read anything or contact the app while being
  * created.
- * Ten tools in all; three more, registered the same way:
+ * The chart tools, registered the same way:
  * - list_charts: listChartsInput, annotations { readOnlyHint: true }, fetchReport name "charts"
  * - save_chart: saveChartInput, annotations SAVES, sendChange name "save-chart"
  * - remove_chart: chartIdInput, annotations REMOVES, sendChange name "remove-chart"

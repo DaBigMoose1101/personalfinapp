@@ -130,6 +130,18 @@ describe("saveChart", () => {
     expect(await listChartIds(dir)).toHaveLength(20);
   });
 
+  it.each(["accounts.json", "labels.json", "rules.json", "transactions/2026-02.jsonl"])(
+    "writes nothing when %s is damaged, so a failed save saved nothing",
+    async (name) => {
+      const { chartId } = await save();
+      await writeFile(join(dir, name), "{damaged");
+      const before = await snapshot();
+      await expect(save({ title: "New" })).rejects.toThrow("is damaged");
+      await expect(save({ chartId, title: "Replaced" })).rejects.toThrow("is damaged");
+      expect(await snapshot()).toEqual(before);
+    },
+  );
+
   it("raises the revision", async () => {
     const before = currentRevision();
     await save();
