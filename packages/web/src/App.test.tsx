@@ -4,6 +4,7 @@ import type { Account } from "@finapp/shared/schemas";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
+import { withIdleChat } from "./chat-stub.ts";
 
 const TOKEN = "ab".repeat(32);
 
@@ -55,7 +56,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   fetchMock.mockReset();
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withIdleChat(fetchMock));
 });
 
 afterEach(() => {

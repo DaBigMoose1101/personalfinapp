@@ -1,0 +1,62 @@
+// The "Ask Claude" section: the conversation and the message box.
+import type { AgentToolName } from "@finapp/shared/agent-tools";
+import { MAX_CHAT_TEXT, type ChatMessage } from "@finapp/shared/chat";
+import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
+import { useChat } from "./chat.ts";
+
+/** The line shown when Claude used a tool. */
+export const TOOL_PHRASES: Record<AgentToolName, string> = {
+  get_categories: "Looked at your categories",
+  get_accounts: "Looked at your accounts",
+  list_transactions: "Looked at your transactions",
+  get_cash_flow: "Looked at your cash flow",
+  get_money_flow: "Looked at where your money goes",
+  label_transactions: "Labeled transactions",
+  propose_merchant_rule: "Suggested a rule",
+  list_charts: "Looked at your charts",
+  save_chart: "Saved a chart",
+  remove_chart: "Removed a chart",
+};
+
+// FACTORY:BEGIN chat-log
+/**
+ * <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0}> holding, in order:
+ * - a "user" or "agent" message: <div className="chat-message chat-<role>"> with
+ *   <p className="chat-author">You</p> (or Claude) and <p className="chat-text">{text}</p>. The
+ *   text is only ever a React child, never HTML; CSS keeps its line breaks.
+ * - a "tool" message: <p className="chat-tool">{TOOL_PHRASES[name]}</p>.
+ * The box follows new text only if it was already scrolled to the end: keep a ref `atEnd`
+ * (initially true), set in onScroll to scrollHeight - scrollTop - clientHeight <= 4; in a
+ * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight.
+ */
+export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END chat-log
+
+// FACTORY:BEGIN chat-section
+/**
+ * <section className="chat" aria-labelledby="chat-heading"> with, in order:
+ * - <h2 id="chat-heading">Ask Claude</h2>
+ * - <p className="note">Your messages, and any data Claude looks up to answer, are sent to
+ *   Anthropic.</p>
+ * - <ChatLog messages={chat?.messages ?? []} />
+ * - while chat.status is "working": <div className="chat-working"> with
+ *   <p role="status">Claude is working...</p> and <button type="button">Stop</button> (stop()).
+ * - <p role="alert" className="chat-error"> for chat.error, and one for `problem`, each only when
+ *   not null.
+ * - <form> (onSubmit: preventDefault, then submit) with <label htmlFor="chat-input">Your
+ *   message</label>, <textarea id="chat-input" rows={3} maxLength={MAX_CHAT_TEXT}> and
+ *   <button type="submit" aria-disabled={working or text.trim() === ""}>Send</button> (never the
+ *   `disabled` attribute).
+ * - when there are messages: <button type="button">New chat</button> (reset()).
+ * {chat, problem, send, stop, reset} come from useChat(token, onLocked).
+ * Submit does nothing while working or when the text is blank. Otherwise it awaits send(text)
+ * and clears the box only if that resolved true (and the box still holds what was sent).
+ * In the textarea, Enter without Shift does preventDefault and submits; Shift+Enter adds a line;
+ * an Enter during IME composition (event.nativeEvent.isComposing, or keyCode 229) does nothing.
+ */
+export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END chat-section

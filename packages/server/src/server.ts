@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { readAgentReport } from "./agent-api.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
+import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
+import type { Chat } from "./chat.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { currentRevision } from "./queue.ts";
@@ -19,9 +21,10 @@ export type RunningServer = {
 
 /**
  * What /api needs: the token the dashboard's requests must carry, the data set directory to
- * read, and optionally the agent's token, which opens only /api/agent/.
+ * read, optionally the agent's token, which opens only /api/agent/, and optionally the chat
+ * behind /api/chat.
  */
-export type ApiOptions = { token: string; dir: string; agentToken?: string };
+export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -242,6 +245,34 @@ async function respondToChange(
   }
 }
 
+// FACTORY:BEGIN respond-to-chat
+/**
+ * Answers a request to one of CHAT_ROUTES that has passed the Host and Origin checks. Every
+ * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
+ * TEXT_PLAIN. In order:
+ * - the method: a "GET" route accepts GET and HEAD, a "POST" route only POST. Otherwise 405
+ *   "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST";
+ * - `api` is undefined: 404 "Not found";
+ * - req.headers.authorization must pass isAllowedToken with api.token (the dashboard's; the
+ *   agent's token is refused): else 401 "Unauthorized";
+ * - api.chat is undefined: 404 "Not found";
+ * - for a POST route only, now read the body with readBody(req, MAX_BODY_BYTES); null: 413
+ *   "Request too large" (a GET route passes "" on);
+ * - applyChatRequest(api.chat, path, body): reply with its status and body, JSON_TYPE for 200,
+ *   TEXT_PLAIN otherwise;
+ * - any failure: 500 "Internal error".
+ * Never rejects. Logs nothing.
+ */
+async function respondToChat(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  api: ApiOptions | undefined,
+): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END respond-to-chat
+
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -277,6 +308,11 @@ export async function handleRequest(
     const queryIndex = rawUrl.indexOf("?");
     const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
     const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
+
+    if (CHAT_ROUTES.has(pathWithoutQuery)) {
+      await respondToChat(req, res, pathWithoutQuery, options.api);
+      return;
+    }
 
     if (CHANGE_PATHS.has(pathWithoutQuery)) {
       if (req.method !== "POST") {

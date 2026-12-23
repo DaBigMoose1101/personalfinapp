@@ -6,6 +6,7 @@ import { CashFlowSection } from "./CashFlowSection.tsx";
 import { CategoriesSection } from "./CategoriesSection.tsx";
 import { useChanges, type Change } from "./changes.ts";
 import { ChartsSection } from "./ChartsSection.tsx";
+import { ChatSection } from "./ChatSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { loadOverview, type LoadState } from "./load.ts";
 import { RulesSection } from "./RulesSection.tsx";
@@ -20,6 +21,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *   <p>Run npm run sample-data in the project folder, then reload this page.</p>
  * Otherwise a fragment:
  *   <p className="note">Showing sample data. These accounts and transactions are made up.</p>,
+ *   <ChatSection token onLocked>,
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
  *   <SpendingSection spending>,
  *   <ChartsSection charts={overview.charts} saving onChange>,
@@ -32,10 +34,14 @@ function Dashboard({
   overview,
   saving,
   onChange,
+  token,
+  onLocked,
 }: {
   overview: Overview;
   saving: boolean;
   onChange: Change;
+  token: string;
+  onLocked: () => void;
 }): ReactElement {
   if (overview.accounts.length === 0 && overview.transactions.length === 0) {
     return (
@@ -48,6 +54,7 @@ function Dashboard({
   return (
     <>
       <p className="note">Showing sample data. These accounts and transactions are made up.</p>
+      <ChatSection token={token} onLocked={onLocked} />
       <AccountsSection accounts={overview.accounts} />
       <CashFlowSection cashFlow={overview.cashFlow} />
       <SpendingSection spending={overview.spending} />
@@ -136,7 +143,7 @@ export function App({ token }: { token: string | null }): ReactElement {
           </div>
         ) : (
           <>
-            <Dashboard overview={state.overview} saving={save.status === "saving"} onChange={change} />
+            <Dashboard overview={state.overview} saving={save.status === "saving"} onChange={change} token={token} onLocked={lock} />
             <SaveStatus save={save} />
           </>
         )}

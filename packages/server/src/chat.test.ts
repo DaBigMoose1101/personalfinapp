@@ -1,0 +1,341 @@
+// AC9: the conversation, with a fake agent.
+import type { StopReason } from "@agentclientprotocol/sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  BUSY, ChatError, createChat, INCOMPLETE, MAX_MESSAGE_CHARS, MAX_MESSAGES, NOT_STARTED, SIGN_IN,
+  SignInError, STOP_TIMEOUT_MS, UNEXPECTED_EXIT, type AgentProcess, type ChatEvents,
+} from "./chat.ts";
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+}
+
+function fakeAgent() {
+  const prompts: { text: string; done: ReturnType<typeof deferred<StopReason>> }[] = [];
+  const agent = {
+    prompts,
+    prompt: vi.fn((text: string) => {
+      const done = deferred<StopReason>();
+      prompts.push({ text, done });
+      return done.promise;
+    }),
+    cancel: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+  };
+  return agent;
+}
+
+/** Each start is held until the test settles it. */
+function setup() {
+  const starts: { events: ChatEvents; started: ReturnType<typeof deferred<AgentProcess>>; agent: ReturnType<typeof fakeAgent> }[] = [];
+  const chat = createChat((events) => {
+    const started = deferred<AgentProcess>();
+    starts.push({ events, started, agent: fakeAgent() });
+    return started.promise;
+  });
+  const ready = async (n = 0) => {
+    starts[n]!.started.resolve(starts[n]!.agent);
+    await flush();
+    return starts[n]!;
+  };
+  return { chat, starts, ready };
+}
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const IDLE = { status: "idle", messages: [], error: null };
+const user = (text: string) => ({ role: "user", text });
+const agentSays = (text: string) => ({ role: "agent", text });
+
+afterEach(() => vi.useRealTimers());
+
+describe("send", () => {
+  it("starts nothing until the first message, returns at once, and reuses the agent", async () => {
+    const { chat, starts, ready } = setup();
+    expect(chat.state()).toEqual(IDLE);
+    expect(starts).toHaveLength(0);
+    expect(chat.send("one")).toEqual({ status: "working", messages: [user("one")], error: null });
+    const first = await ready();
+    expect(first.agent.prompts.map((p) => p.text)).toEqual(["one"]);
+    first.events.onText("Hel");
+    first.events.onText("lo");
+    first.events.onTool("get_accounts");
+    first.events.onText("Done");
+    first.agent.prompts[0]!.done.resolve("end_turn");
+    await flush();
+    expect(chat.state()).toEqual({
+      status: "idle", error: null,
+      messages: [user("one"), agentSays("Hello"), { role: "tool", name: "get_accounts" }, agentSays("Done")],
+    });
+    chat.send("two");
+    await flush();
+    expect(starts).toHaveLength(1);
+    expect(first.agent.prompts.map((p) => p.text)).toEqual(["one", "two"]);
+  });
+
+  it("gives a copy", async () => {
+    const { chat } = setup();
+    const state = chat.send("one");
+    state.messages.push(user("x") as never);
+    (state.messages[0] as { text: string }).text = "changed";
+    expect(chat.state().messages).toEqual([user("one")]);
+  });
+
+  it("refuses a second message while working", async () => {
+    const { chat } = setup();
+    chat.send("one");
+    let error: unknown;
+    try { chat.send("two"); } catch (e) { error = e; }
+    expect(error).toBeInstanceOf(ChatError);
+    expect(error).toMatchObject({ status: 409, message: BUSY });
+    expect(BUSY).toBe("Claude is still answering. Wait, or press Stop.");
+    expect(chat.state().messages).toEqual([user("one")]);
+  });
+});
+
+describe("how a turn ends", () => {
+  async function turn() {
+    const set = setup();
+    set.chat.send("q");
+    const first = await set.ready();
+    return { ...set, first, done: first.agent.prompts[0]!.done };
+  }
+
+  it.each(["max_tokens", "max_turn_requests", "refusal", "cancelled"] as const)("%s is incomplete", async (reason) => {
+    const { chat, done } = await turn();
+    done.resolve(reason);
+    await flush();
+    expect(chat.state()).toMatchObject({ status: "idle", error: INCOMPLETE });
+    expect(INCOMPLETE).toBe("Claude stopped before finishing.");
+  });
+
+  it.each([
+    ["sign in needed", new SignInError("x"), SIGN_IN],
+    ["failed during the turn", new Error("secret detail"), UNEXPECTED_EXIT],
+  ])("%s: closes the agent and starts a new one next time", async (_name, failure, message) => {
+    const { chat, done, first, starts } = await turn();
+    done.reject(failure);
+    await flush();
+    expect(chat.state()).toEqual({ status: "idle", messages: [user("q")], error: message });
+    expect(first.agent.close).toHaveBeenCalled();
+    chat.send("again");
+    expect(chat.state().error).toBeNull();
+    expect(starts).toHaveLength(2);
+  });
+
+  it.each([
+    ["sign in at startup", new SignInError("x"), SIGN_IN],
+    ["did not start", new Error("secret detail"), NOT_STARTED],
+  ])("%s", async (_name, failure, message) => {
+    const { chat, starts } = setup();
+    chat.send("q");
+    starts[0]!.started.reject(failure);
+    await flush();
+    expect(chat.state()).toEqual({ status: "idle", messages: [user("q")], error: message });
+    chat.send("again");
+    expect(starts).toHaveLength(2);
+  });
+
+  it("survives a start that throws at once", async () => {
+    const chat = createChat(() => { throw new Error("boom"); });
+    chat.send("q");
+    await flush();
+    expect(chat.state()).toMatchObject({ status: "idle", error: NOT_STARTED });
+  });
+
+  it("an exit during a turn is unexpected; the next message restarts and keeps the messages", async () => {
+    const { chat, first, starts } = await turn();
+    first.events.onExit();
+    expect(chat.state()).toMatchObject({ status: "idle", error: UNEXPECTED_EXIT });
+    chat.send("again");
+    expect(starts).toHaveLength(2);
+    expect(chat.state().messages).toEqual([user("q"), user("again")]);
+    first.events.onText("late");
+    first.events.onTool("get_accounts");
+    first.events.onExit();
+    expect(chat.state()).toEqual({ status: "working", messages: [user("q"), user("again")], error: null });
+  });
+
+  it("an exit while idle is silent", async () => {
+    const { chat, done, first, starts } = await turn();
+    done.resolve("end_turn");
+    await flush();
+    first.events.onExit();
+    expect(chat.state().error).toBeNull();
+    chat.send("again");
+    expect(starts).toHaveLength(2);
+  });
+});
+
+describe("stop", () => {
+  it("does nothing when idle", () => {
+    const { chat, starts } = setup();
+    expect(chat.stop()).toEqual(IDLE);
+    expect(starts).toHaveLength(0);
+  });
+
+  it.each(["cancelled", "end_turn", "refusal"] as const)("cancels, and a turn ending with %s has no error", async (reason) => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    chat.stop();
+    chat.stop();
+    await flush();
+    expect(first.agent.cancel).toHaveBeenCalledTimes(1);
+    first.agent.prompts[0]!.done.resolve(reason);
+    await flush();
+    expect(chat.state()).toMatchObject({ status: "idle", error: null });
+    expect(first.agent.close).not.toHaveBeenCalled();
+  });
+
+  it("closes the agent if the turn has not ended in 5 seconds", async () => {
+    vi.useFakeTimers();
+    const { chat, ready, starts } = setup();
+    chat.send("q");
+    const first = await ready();
+    expect(chat.stop().status).toBe("working");
+    await vi.advanceTimersByTimeAsync(STOP_TIMEOUT_MS - 1);
+    expect(first.agent.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(STOP_TIMEOUT_MS).toBe(5000);
+    expect(first.agent.close).toHaveBeenCalled();
+    expect(chat.state()).toMatchObject({ status: "idle", error: null });
+    chat.send("again");
+    expect(starts).toHaveLength(2);
+    first.agent.prompts[0]!.done.reject(new Error("closed"));
+    first.events.onText("late");
+    await flush();
+    expect(chat.state()).toEqual({ status: "working", messages: [user("q"), user("again")], error: null });
+  });
+
+  it("works during startup: the message is never prompted", async () => {
+    const { chat, ready, starts } = setup();
+    chat.send("q");
+    expect(chat.stop()).toMatchObject({ status: "idle", error: null });
+    const first = await ready();
+    expect(first.agent.prompt).not.toHaveBeenCalled();
+    chat.send("next");
+    await flush();
+    expect(starts).toHaveLength(1);
+    expect(first.agent.prompts.map((p) => p.text)).toEqual(["next"]);
+  });
+
+  it("forgets a start that fails after a stop", async () => {
+    const { chat, starts } = setup();
+    chat.send("q");
+    chat.stop();
+    starts[0]!.started.reject(new Error("x"));
+    await flush();
+    expect(chat.state().error).toBeNull();
+    chat.send("next");
+    expect(starts).toHaveLength(2);
+  });
+});
+
+describe("reset", () => {
+  it("closes the agent, empties the state and ignores the old agent", async () => {
+    const { chat, ready, starts } = setup();
+    chat.send("q");
+    const first = await ready();
+    const result = chat.reset();
+    expect(chat.state()).toEqual(IDLE);
+    await expect(result).resolves.toEqual(IDLE);
+    expect(first.agent.close).toHaveBeenCalledTimes(1);
+    first.events.onText("late");
+    first.events.onTool("get_accounts");
+    first.agent.prompts[0]!.done.reject(new Error("closed"));
+    first.events.onExit();
+    await flush();
+    expect(chat.state()).toEqual(IDLE);
+    chat.send("new");
+    expect(starts).toHaveLength(2);
+  });
+
+  it("clears an error, and works when nothing was started", async () => {
+    const { chat, starts } = setup();
+    await expect(chat.reset()).resolves.toEqual(IDLE);
+    chat.send("q");
+    starts[0]!.started.reject(new Error("x"));
+    await flush();
+    await expect(chat.reset()).resolves.toEqual(IDLE);
+  });
+
+  it("during startup closes the agent once it has started", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const result = chat.reset();
+    const first = await ready();
+    await expect(result).resolves.toEqual(IDLE);
+    expect(first.agent.close).toHaveBeenCalled();
+    expect(first.agent.prompt).not.toHaveBeenCalled();
+  });
+});
+
+describe("close", () => {
+  it("closes the agent, then refuses messages", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    await chat.close();
+    await chat.close();
+    expect(first.agent.close).toHaveBeenCalled();
+    expect(chat.state().status).toBe("idle");
+    expect(() => chat.send("x")).toThrow(ChatError);
+    try { chat.send("x"); } catch (e) { expect((e as ChatError).status).toBe(409); }
+  });
+
+  it("waits for an agent still starting and closes it", async () => {
+    const { chat, starts } = setup();
+    chat.send("q");
+    let closed = false;
+    const done = chat.close().then(() => (closed = true));
+    await flush();
+    expect(closed).toBe(false);
+    starts[0]!.started.resolve(starts[0]!.agent);
+    await done;
+    expect(starts[0]!.agent.close).toHaveBeenCalled();
+    expect(starts[0]!.agent.prompt).not.toHaveBeenCalled();
+  });
+
+  it("also waits for one that reset left closing, and never rejects", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    const slow = deferred<void>();
+    first.agent.close.mockImplementation(() => slow.promise);
+    const reset = chat.reset();
+    let closed = false;
+    const done = chat.close().then(() => (closed = true));
+    await flush();
+    expect(closed).toBe(false);
+    slow.reject(new Error("x"));
+    await done;
+    await reset;
+  });
+});
+
+describe("limits", () => {
+  it("keeps the newest 200 messages", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    for (let i = 0; i < 205; i++) first.events.onTool("get_accounts");
+    expect(chat.state().messages).toHaveLength(MAX_MESSAGES);
+    expect(MAX_MESSAGES).toBe(200);
+    expect(chat.state().messages[0]).toEqual({ role: "tool", name: "get_accounts" });
+    first.events.onText("last");
+    expect(chat.state().messages).toHaveLength(200);
+    expect(chat.state().messages.at(-1)).toEqual(agentSays("last"));
+  });
+
+  it("cuts a message at 100,000 characters", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    first.events.onText("a".repeat(MAX_MESSAGE_CHARS + 10));
+    first.events.onText("more");
+    expect(MAX_MESSAGE_CHARS).toBe(100_000);
+    expect((chat.state().messages[1] as { text: string }).text).toBe("a".repeat(100_000));
+  });
+});

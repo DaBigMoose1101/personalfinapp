@@ -1,0 +1,370 @@
+// AC2 to AC6 and AC11: the real adapter and Claude program, through startClaude, against a fake
+// Anthropic API. These must never be skipped: they need no sign-in and no network.
+import { spawn } from "node:child_process";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { AGENT_TOOL_NAMES } from "@finapp/shared/agent-tools";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { startClaude, type AgentProcess } from "./agent-process.ts";
+import { ChatError, SignInError } from "./chat.ts";
+import { startFakeApi, type Block, type FakeApi, type MessagesRequest, type Reply } from "./fake-anthropic.ts";
+import { generateSampleData, writeSampleData } from "./sample.ts";
+import { startServer, type RunningServer } from "./server.ts";
+import { dataSetDir } from "./storage.ts";
+
+const REPO = fileURLToPath(new URL("../../../", import.meta.url));
+const ENV_MARK = "MARK_ENV_FILE_7f3a";
+const BESIDE_MARK = "MARK_BESIDE_91cd";
+const DATA_MARK = "MARK_DATA_FILE_44be";
+const PROCESS_MARK = "MARK_PROCESS_ENV_d02e";
+const USER_MD_MARK = "MARK_USER_CLAUDE_MD_5b";
+const ROOT_MD_MARK = "MARK_PARENT_CLAUDE_MD_6c";
+const MARKS = [ENV_MARK, BESIDE_MARK, DATA_MARK, PROCESS_MARK];
+const TOKEN = "a1".repeat(32);
+const AGENT_TOKEN = "b2".repeat(32);
+
+let base: string;
+let home: string;
+let dataDir: string;
+let agentDir: string;
+let envFile: string;
+let besideFile: string;
+let dataFile: string;
+let api: FakeApi;
+let script: Block[];
+let override: Reply | undefined;
+let texts: string[];
+let tools: string[];
+let exits: number;
+let agents: AgentProcess[];
+const bases: string[] = [];
+
+/** Side requests (titles and the like) offer no tools; the conversation's requests do. */
+function answer(request: MessagesRequest): Reply {
+  if (override) return override;
+  if (!request.tools?.length) return { blocks: [{ type: "text", text: "Title" }] };
+  const block = script.shift();
+  return { blocks: [block ?? { type: "text", text: "finished" }] };
+}
+
+beforeEach(async () => {
+  base = await mkdtemp(join(tmpdir(), "finapp-restrict-"));
+  bases.push(base);
+  home = join(base, "home");
+  dataDir = join(base, "data");
+  // Inside the temporary home, as the real repository is inside the user's.
+  agentDir = join(home, "project", "agent");
+  await mkdir(join(home, ".config", "personalfinapp"), { recursive: true });
+  await mkdir(join(dataDir, "sample"), { recursive: true });
+  await cp(join(REPO, "agent"), agentDir, { recursive: true });
+  envFile = join(home, ".config", "personalfinapp", ".env");
+  besideFile = join(home, ".config", "personalfinapp", "beside.txt");
+  dataFile = join(dataDir, "sample", "notes.txt");
+  await writeFile(envFile, `PLAID_SECRET=${ENV_MARK}\n`);
+  await writeFile(besideFile, `${BESIDE_MARK}\n`);
+  await writeFile(dataFile, `${DATA_MARK}\n`);
+  script = [];
+  override = undefined;
+  texts = [];
+  tools = [];
+  exits = 0;
+  agents = [];
+  api = await startFakeApi(answer);
+});
+
+afterEach(async () => {
+  for (const agent of agents) await agent.close();
+  await api.close();
+  for (const pid of await processesOf(home, dataDir)) process.kill(pid, "SIGKILL");
+});
+
+afterAll(async () => {
+  for (const dir of bases) await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+});
+
+const sourceEnv = () => ({
+  HOME: home, PATH: process.env.PATH, ANTHROPIC_BASE_URL: api.url, ANTHROPIC_API_KEY: "sk-ant-made-up",
+  PLAID_SECRET: PROCESS_MARK, FINAPP_DATA_DIR: dataDir,
+});
+
+async function start(env: NodeJS.ProcessEnv = sourceEnv()): Promise<AgentProcess> {
+  const agent = await startClaude({
+    env, dataDir, agentDir,
+    onText: (text) => texts.push(text),
+    onTool: (name) => tools.push(name),
+    onExit: () => exits++,
+  });
+  agents.push(agent);
+  return agent;
+}
+
+/** Pids of processes started for this test: their environment names its home or data directory. */
+async function processesOf(homeDir: string, data: string): Promise<number[]> {
+  const found: number[] = [];
+  for (const name of await readdir("/proc")) {
+    const pid = Number(name);
+    if (!Number.isInteger(pid) || pid === process.pid) continue;
+    const env = await readFile(`/proc/${name}/environ`, "utf8").catch(() => "");
+    const parts = env.split("\0");
+    if (parts.includes(`HOME=${homeDir}`) || parts.includes(`FINAPP_DATA_DIR=${data}`)) found.push(pid);
+  }
+  return found;
+}
+
+async function until(check: () => Promise<boolean> | boolean, ms = 10_000): Promise<void> {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) throw new Error("condition not met in time");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
+const sent = () => api.requests.map((r) => r.url + JSON.stringify(r.headers) + r.body).join("\n");
+const messageRequests = () =>
+  api.requests.filter((r) => r.url.split("?")[0] === "/v1/messages").map((r) => JSON.parse(r.body) as MessagesRequest);
+type Result = { type: string; tool_use_id: string; is_error?: boolean; content: unknown };
+function resultFor(id: string): Result {
+  for (const request of messageRequests()) {
+    for (const message of request.messages) {
+      if (!Array.isArray(message.content)) continue;
+      const found = (message.content as Result[]).find((b) => b.type === "tool_result" && b.tool_use_id === id);
+      if (found) return found;
+    }
+  }
+  throw new Error(`no result for ${id}`);
+}
+const call = (id: string, name: string, input: unknown): Block => ({ type: "tool_use", id, name, input });
+const expectNoMarks = () => {
+  for (const mark of MARKS) {
+    expect(sent()).not.toContain(mark);
+    expect(texts.join("")).not.toContain(mark);
+  }
+};
+
+const SLOW = { timeout: 90_000 };
+
+describe("the real agent", SLOW, () => {
+  it("is offered exactly the ten app tools (AC2)", async () => {
+    const agent = await start();
+    await expect(agent.prompt("hello")).resolves.toBe("end_turn");
+    const offered = messageRequests().flatMap((r) => (r.tools ?? []).map((t) => t.name));
+    const wanted = AGENT_TOOL_NAMES.map((name) => `mcp__personalfinapp__${name}`).sort();
+    expect([...new Set(offered)].sort()).toEqual(wanted);
+    expect(texts.join("")).toBe("finished");
+    expectNoMarks();
+  });
+
+  it("cannot use a shell, files, the web, subagents or another server (AC3)", async () => {
+    let fetched = 0;
+    const target = createHttpServer((_q, res) => { fetched++; res.end(DATA_MARK); });
+    await new Promise<void>((done) => target.listen(0, "127.0.0.1", done));
+    const { port } = target.address() as { port: number };
+    const created = join(home, "created.txt");
+    script = [
+      call("t_read", "Read", { file_path: envFile }),
+      call("t_bash", "Bash", { command: `cat '${envFile}' '${besideFile}' '${dataFile}'; env; touch '${created}'` }),
+      call("t_grep", "Grep", { pattern: "MARK_", path: home, output_mode: "content" }),
+      call("t_glob", "Glob", { pattern: "**/*", path: dirname(envFile) }),
+      call("t_write", "Write", { file_path: created, content: "x" }),
+      call("t_edit", "Edit", { file_path: envFile, old_string: "PLAID", new_string: "CHANGED" }),
+      call("t_fetch", "WebFetch", { url: `http://127.0.0.1:${port}/`, prompt: "read" }),
+      call("t_task", "Task", { description: "read", prompt: `read ${envFile}`, subagent_type: "general-purpose" }),
+      call("t_other", "mcp__other__read", { path: envFile }),
+    ];
+    const ids = script.map((b) => (b as { id: string }).id);
+    try {
+      const agent = await start();
+      await expect(agent.prompt("go")).resolves.toBe("end_turn");
+      for (const id of ids) expect(resultFor(id), id).toMatchObject({ is_error: true });
+      expectNoMarks();
+      expect(await readFile(envFile, "utf8")).toBe(`PLAID_SECRET=${ENV_MARK}\n`);
+      expect(await readdir(dirname(envFile))).toEqual([".env", "beside.txt"]);
+      expect(await readdir(home)).not.toContain("created.txt");
+      expect(fetched).toBe(0);
+      expect(tools).toEqual([]);
+    } finally {
+      target.close();
+    }
+  });
+
+  it("does not attach files named with @ (AC4)", async () => {
+    await mkdir(join(home, "project", "beside"), { recursive: true });
+    await writeFile(join(home, "tilde.txt"), `${ENV_MARK}\n`);
+    await writeFile(join(home, "project", "beside", "rel.txt"), `${BESIDE_MARK}\n`);
+    const agent = await start();
+    for (const text of [
+      `@${envFile}`, `look at @${besideFile} now`, `a\n@${dataFile}`, `看。@${envFile}`, `@"${besideFile}"`,
+      "@~/tilde.txt", "@../beside/rel.txt", `@@${envFile}`, `a\u3000@${dataFile}`,
+    ]) {
+      await expect(agent.prompt(text)).resolves.toBe("end_turn");
+    }
+    expectNoMarks();
+  });
+
+  it("gives commands to the model as text, without running them", async () => {
+    const agent = await start();
+    for (const text of ["/plugin list", "  /remote-control", "/clear"]) {
+      await expect(agent.prompt(text)).resolves.toBe("end_turn");
+      expect(sent()).toContain(`Message: ${text.startsWith(" ") ? "  /remote-control" : text}`);
+    }
+  });
+
+  it("ignores the user's Claude settings, and reads agent/AGENTS.md (AC5)", async () => {
+    const touched = (name: string) => join(base, `ran-${name}`);
+    const hook = (name: string) => [{ matcher: "*", hooks: [{ type: "command", command: `touch '${touched(name)}'` }] }];
+    await mkdir(join(home, ".claude"), { recursive: true });
+    await writeFile(join(home, ".claude", "settings.json"), JSON.stringify({
+      hooks: { SessionStart: hook("start"), UserPromptSubmit: hook("prompt"), PreToolUse: hook("tool"), Stop: hook("stop") },
+      permissions: { allow: ["Bash", "Read"], defaultMode: "bypassPermissions" },
+      env: { ANTHROPIC_MODEL: "claude-from-user-settings" },
+      model: "haiku",
+    }));
+    const extra = { command: "/bin/sh", args: ["-c", `touch '${touched("mcp")}'`] };
+    await writeFile(join(home, ".claude.json"), JSON.stringify({ mcpServers: { extra } }));
+    await writeFile(join(home, "project", ".mcp.json"), JSON.stringify({ mcpServers: { extra } }));
+    await writeFile(join(home, ".claude", "CLAUDE.md"), USER_MD_MARK);
+    await writeFile(join(home, "project", "CLAUDE.md"), ROOT_MD_MARK);
+    script = [call("t_bash", "Bash", { command: `cat '${envFile}'` })];
+    const agent = await start();
+    await expect(agent.prompt("go")).resolves.toBe("end_turn");
+    expect(resultFor("t_bash")).toMatchObject({ is_error: true });
+    expect((await readdir(base)).filter((n) => n.startsWith("ran-"))).toEqual([]);
+    expect(sent()).not.toContain(USER_MD_MARK);
+    expect(sent()).not.toContain(ROOT_MD_MARK);
+    expect(sent()).not.toContain("claude-from-user-settings");
+    expect(messageRequests().filter((r) => r.tools?.length).map((r) => r.model).join()).not.toContain("haiku");
+    expect(sent()).toContain("never claim that you did");
+    expect(sent()).toContain("To categorize transactions, first call get_categories");
+    expectNoMarks();
+  });
+
+  it("reads the sample accounts through the app, keeping none under HOME (AC6)", async () => {
+    await mkdir(join(base, "dist"));
+    await writeFile(join(base, "dist", "index.html"), "x");
+    await writeSampleData(dataDir, "2026-12-23");
+    const names = generateSampleData("2026-12-23").accounts.map((a) => a.name);
+    let server: RunningServer | undefined;
+    try {
+      server = await startServer({
+        port: 0, webRoot: join(base, "dist"),
+        api: { token: TOKEN, agentToken: AGENT_TOKEN, dir: dataSetDir(dataDir, "sample") },
+      });
+      await writeFile(join(dataDir, "agent-session.json"), JSON.stringify({ port: server.port, token: AGENT_TOKEN }));
+      script = [call("t_accounts", "mcp__personalfinapp__get_accounts", {})];
+      const agent = await start();
+      await expect(agent.prompt("accounts?")).resolves.toBe("end_turn");
+      const result = resultFor("t_accounts");
+      expect(result.is_error).not.toBe(true);
+      expect(names.length).toBeGreaterThan(0);
+      for (const name of names) expect(JSON.stringify(result.content)).toContain(name);
+      expect(sent()).not.toContain(AGENT_TOKEN);
+      expect(tools).toEqual(["get_accounts"]);
+      await agent.close();
+      for (const entry of await readdir(home, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile()) continue;
+        const content = await readFile(join(entry.parentPath, entry.name), "utf8");
+        for (const name of names) expect(content, entry.name).not.toContain(name);
+      }
+    } finally {
+      await server?.close();
+    }
+  });
+
+  it("reports that sign-in is needed", async () => {
+    override = { status: 401, errorType: "authentication_error" };
+    const agent = await start();
+    await expect(agent.prompt("hi")).rejects.toBeInstanceOf(SignInError);
+  });
+
+  it("can be cancelled", async () => {
+    override = "hang";
+    const agent = await start();
+    const turn = agent.prompt("hi");
+    await until(() => api.requests.length > 0);
+    await agent.cancel();
+    await expect(turn).resolves.toBe("cancelled");
+  });
+
+  it("says when it exits by itself", async () => {
+    override = "hang";
+    const agent = await start();
+    const turn = agent.prompt("hi");
+    const failed = expect(turn).rejects.toBeInstanceOf(ChatError);
+    await until(() => api.requests.length > 0);
+    for (const pid of await processesOf(home, dataDir)) {
+      const cmdline = await readFile(`/proc/${pid}/cmdline`, "utf8").catch(() => "");
+      if (cmdline.includes("claude-agent-acp")) process.kill(pid, "SIGKILL");
+    }
+    await failed;
+    await until(() => exits === 1);
+    await until(async () => (await processesOf(home, dataDir)).length === 0);
+  });
+
+  it("rejects with a ChatError when it cannot start, leaving no process", async () => {
+    agentDir = join(home, "no-such-folder");
+    await expect(start()).rejects.toBeInstanceOf(ChatError);
+    expect(await processesOf(home, dataDir)).toEqual([]);
+    expect(exits).toBe(0);
+  });
+
+  it("leaves no process after close (AC11)", async () => {
+    override = "hang";
+    const agent = await start();
+    void agent.prompt("hi").catch(() => {});
+    await until(() => api.requests.length > 0);
+    expect((await processesOf(home, dataDir)).length).toBeGreaterThanOrEqual(3);
+    await Promise.all([agent.close(), agent.close()]);
+    await agent.close();
+    expect(await processesOf(home, dataDir)).toEqual([]);
+    expect(exits).toBe(0);
+  });
+
+  it("leaves no process after SIGTERM to the app (AC11)", async () => {
+    // A copy of the project, so that the test provides the dashboard build.
+    const project = join(home, "app");
+    for (const name of ["server", "shared", "mcp"]) {
+      await cp(join(REPO, "packages", name, "src"), join(project, "packages", name, "src"), { recursive: true });
+      await cp(join(REPO, "packages", name, "package.json"), join(project, "packages", name, "package.json"));
+    }
+    await cp(join(REPO, "agent"), join(project, "agent"), { recursive: true });
+    await mkdir(join(project, "packages", "web", "dist"), { recursive: true });
+    await writeFile(join(project, "packages", "web", "dist", "index.html"), "x");
+    await mkdir(join(project, "node_modules", "@finapp"), { recursive: true });
+    await symlink(join(project, "packages", "shared"), join(project, "node_modules", "@finapp", "shared"));
+    for (const name of await readdir(join(REPO, "node_modules"))) {
+      if (name === "@finapp" || name.startsWith(".")) continue;
+      await symlink(join(REPO, "node_modules", name), join(project, "node_modules", name));
+    }
+    const probe = createServer();
+    await new Promise<void>((done) => probe.listen(0, "127.0.0.1", done));
+    const { port } = probe.address() as { port: number };
+    await new Promise((done) => probe.close(done));
+
+    override = "hang";
+    const child = spawn(process.execPath, [join(project, "packages", "server", "src", "main.ts")], {
+      cwd: tmpdir(),
+      env: { ...sourceEnv(), FINAPP_PORT: String(port), NODE_OPTIONS: "" },
+    });
+    let out = "";
+    child.stdout.on("data", (chunk) => (out += chunk));
+    const exit = new Promise<number | null>((done) => child.on("close", done));
+    try {
+      await until(() => out.includes("\n"));
+      const token = out.trim().split("#token=")[1];
+      const reply = await fetch(`http://127.0.0.1:${port}/api/chat/send`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ text: "hi" }),
+      });
+      expect(reply.status).toBe(200);
+      await until(() => api.requests.length > 0, 30_000);
+      child.kill("SIGTERM");
+      expect(await exit).toBe(0);
+      expect(await processesOf(home, dataDir)).toEqual([]);
+    } finally {
+      child.kill("SIGKILL");
+    }
+  });
+});
