@@ -76,6 +76,19 @@ describe("createMcpServer", () => {
     expect(listing.inputSchema.required ?? []).toEqual([]);
   });
 
+  it("says what the sign of each tool's numbers means", async () => {
+    const { tools } = await client.listTools();
+    const text = Object.fromEntries(tools.map((t) => [t.name, t.description ?? ""]));
+    expect(text.list_transactions).toContain("`amount` is negative for money out");
+    for (const name of ["list_transactions", "get_cash_flow", "get_money_flow"]) {
+      expect(text[name]).toContain("positive number");
+      expect(text[name]).toContain("refunds exceed spending");
+    }
+    expect(text.get_money_flow).toContain("`goesTo`");
+    expect(text.get_accounts).toContain("`owed` is positive");
+    for (const description of Object.values(text)) expect(description).not.toContain("Negative is money out");
+  });
+
   it("answers each tool with the notice and the app's report", async () => {
     expect(report(await call("get_accounts")).totals.cash).toBe("$5.00");
     expect(report(await call("list_transactions", { limit: 1, search: "shop" })).total).toBe(1);

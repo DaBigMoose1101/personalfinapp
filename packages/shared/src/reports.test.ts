@@ -290,6 +290,11 @@ describe("moneyFlowReport", () => {
     expect(flow(even, { groupBy: "merchant" }).goesTo.groups.map((g) => g.share)).toEqual([null, null]);
   });
 
+  it("never writes a share as -0.0%", () => {
+    const tiny = data([spend("1", "A", 10_000_000), spend("2", "B", -100, { accountId: "card" })]);
+    expect(flow(tiny, { groupBy: "merchant" }).goesTo.groups.map((g) => g.share)).toEqual(["100.0%", "0.0%"]);
+  });
+
   it("uses only the dates asked for, and counts ignored ones in the period", () => {
     const report = flow(d, { from: "2026-02-12", to: "2026-03-31" });
     expect(report.period).toEqual({ from: "2026-02-15", to: "2026-03-01" });

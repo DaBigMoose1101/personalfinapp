@@ -17,7 +17,7 @@ const NUMBER_KEYS = new Set(["limit", "offset", "months"]);
 // FACTORY:BEGIN parse-query
 /**
  * Turns a query string (without "?") into an object, parsed with URLSearchParams. Returns null
- * if any key appears more than once. The value of a key in NUMBER_KEYS becomes a number only if
+ * if any key appears more than once, or if any key is "__proto__". The value of a key in NUMBER_KEYS becomes a number only if
  * it matches /^\d{1,7}$/; otherwise, and for all other keys, it stays a string. Build the object
  * with Object.fromEntries, so that no key is treated specially. "" gives {}. Never throws.
  */
@@ -29,29 +29,31 @@ function parseQuery(query: string): Record<string, unknown> | null {
     entries.push([key, value]);
   }
 
-  // Check for duplicate keys
+  // Check for duplicate keys and "__proto__"
   const keyCount = new Map<string, number>();
   for (const [key] of entries) {
+    if (key === "__proto__") return null;
     keyCount.set(key, (keyCount.get(key) ?? 0) + 1);
   }
   for (const count of keyCount.values()) {
     if (count > 1) return null;
   }
 
-  const result: Record<string, unknown> = {};
+  // Build pairs with number conversion
+  const pairs: [string, unknown][] = [];
   for (const [key, value] of entries) {
     if (NUMBER_KEYS.has(key)) {
       if (/^\d{1,7}$/.test(value)) {
-        result[key] = Number(value);
+        pairs.push([key, Number(value)]);
       } else {
-        result[key] = value;
+        pairs.push([key, value]);
       }
     } else {
-      result[key] = value;
+      pairs.push([key, value]);
     }
   }
 
-  return Object.fromEntries(Object.entries(result));
+  return Object.fromEntries(pairs);
 }
 // FACTORY:END parse-query
 
@@ -72,6 +74,11 @@ function parseQuery(query: string): Record<string, unknown> | null {
  * Storage errors (DataFileError and others) are not caught; they pass through.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
+  // Check name first - unknown names return 404 before parsing
+  if (name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow") {
+    return { status: 404, body: "Not found" };
+  }
+
   const parsed = parseQuery(query);
   if (parsed === null) {
     return { status: 400, body: "Invalid input" };

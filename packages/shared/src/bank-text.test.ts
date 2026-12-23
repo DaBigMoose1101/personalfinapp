@@ -50,6 +50,16 @@ describe("cleanBankText", () => {
     expect(cleanBankText("\u{1f375}".repeat(121))).toBe("\u{1f375}".repeat(117) + "...");
   });
 
+  it("never hands back uncleaned text, even for input too large to process", () => {
+    let result = "";
+    try {
+      result = cleanBankText("1".repeat(20_000_000));
+    } catch {
+      // Failing is allowed; returning the digits is not.
+    }
+    expect(/\d{8}/.test(result)).toBe(false);
+  });
+
   it("masks before cutting", () => {
     const text = "a".repeat(111) + " 1234567890123456";
     expect(cleanBankText(text)).toBe("a".repeat(111) + " [number]");

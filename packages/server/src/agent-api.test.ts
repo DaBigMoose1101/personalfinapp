@@ -99,12 +99,20 @@ describe("readAgentReport", () => {
     ["transactions", "limit=1&limit=2", "Invalid input"],
     ["transactions", "SECRET=1&SECRET=1", "Invalid input"],
     ["accounts", "SECRET=1", "Invalid input"],
+    ["accounts", "__proto__=1", "Invalid input"],
+    ["transactions", "__proto__=SECRET", "Invalid input"],
+    ["cash-flow", "%5F%5Fproto%5F%5F=1", "Invalid input"],
+    ["money-flow", "limit=1&__proto__=1", "Invalid input"],
     ["cash-flow", "months=37", "Invalid input: months"],
     ["money-flow", "groupBy=SECRET", "Invalid input: groupBy"],
     ["transactions", "accountId=SECRET", "No account has that id"],
   ])("answers 400 to %s?%s without echoing it", async (name, query, body) => {
     await seed();
     expect(await readAgentReport(dir, name, query)).toEqual({ status: 400, body });
+  });
+
+  it.each(["a=1&a=2", "__proto__=1", "limit=SECRET"])("answers 404 to an unknown name before looking at %s", async (query) => {
+    expect(await readAgentReport(dir, "bogus", query)).toEqual({ status: 404, body: "Not found" });
   });
 
   it("checks the input before reading any data", async () => {

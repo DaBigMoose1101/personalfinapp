@@ -330,13 +330,12 @@ function buildSide(sums: GroupSum[], key: "category" | "merchant", limit: number
   });
 
   const totalCents = sorted.reduce((sum, g) => sum + g.cents, 0);
-  const share = totalCents > 0 ? `${(sorted.length > 0 ? (sorted[0]!.cents / totalCents * 100) : 0).toFixed(1)}%` : null;
 
   const groups: Group[] = [];
   for (let i = 0; i < sorted.length; i++) {
     const g = sorted[i]!;
     if (groups.length >= limit) break;
-    const pct = totalCents > 0 ? `${(g.cents / totalCents * 100).toFixed(1)}%` : null;
+    const pct = totalCents > 0 ? `${(g.cents / totalCents * 100).toFixed(1)}%`.replace("-0.0", "0.0") : null;
     if (key === "category") {
       groups.push({
         category: g.name as Category | null,
