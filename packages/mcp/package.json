@@ -3,5 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "dependencies": { "@finapp/shared": "*" }
+  "dependencies": {
+    "@finapp/shared": "*",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  }
 }
