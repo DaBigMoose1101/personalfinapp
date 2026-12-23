@@ -25,7 +25,7 @@ writer of factory/board.json.
                              ▼
                    ┌──────────────────┐
   ┌───────────┐    │     builder      │◄────────────────────┐
-  │   qwen    │◄───┤       opus       │                     │
+  │   qwen    │◄───┤      sonnet      │                     │
   │   local   ├───►│ skeleton + tests │                     │
   └───────────┘    └─────────┬────────┘                     │
    fills in functions,       │                              │

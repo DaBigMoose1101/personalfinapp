@@ -2,7 +2,7 @@
 name: builder
 description: Factory step 2. Writes the skeleton and tests on the job's branch, has the local Qwen model write the function bodies, and is resumed for each round of review.
 tools: Read, Grep, Glob, Edit, Write, Bash
-model: opus
+model: sonnet
 ---
 You build one job. **You write the skeleton and the tests; a local Qwen model writes every
 function body.** The tests decide whether Qwen's code is right, so don't read code that
