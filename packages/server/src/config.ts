@@ -1,6 +1,5 @@
 import { DEFAULT_PORT } from "@finapp/shared";
 
-// FACTORY:BEGIN parse-port
 /**
  * Reads the FINAPP_PORT setting.
  * `undefined` or "" returns DEFAULT_PORT. Otherwise the value must consist only of
@@ -25,4 +24,3 @@ export function parsePort(value: string | undefined): number {
 
   return port;
 }
-// FACTORY:END parse-port

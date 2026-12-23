@@ -1,4 +1,3 @@
-// FACTORY:BEGIN is-allowed-host
 /**
  * Checks a request's Host header. True only if it is exactly "127.0.0.1:<port>" or
  * "localhost:<port>", ignoring letter case. False for a missing header, no port, the
@@ -13,9 +12,7 @@ export function isAllowedHost(host: string | undefined, port: number): boolean {
 
   return lower === expected1 || lower === expected2;
 }
-// FACTORY:END is-allowed-host
 
-// FACTORY:BEGIN is-allowed-origin
 /**
  * Checks a request's Origin header. `undefined` is true, since ordinary navigation
  * sends no Origin. Otherwise true only if it is exactly "http://127.0.0.1:<port>" or
@@ -29,4 +26,3 @@ export function isAllowedOrigin(origin: string | undefined, port: number): boole
 
   return origin === expected1 || origin === expected2;
 }
-// FACTORY:END is-allowed-origin

@@ -2,7 +2,6 @@ import { fileURLToPath } from "node:url";
 import { parsePort } from "./config.ts";
 import { startServer } from "./server.ts";
 
-// FACTORY:BEGIN main
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, takes
  * the web root to be packages/web/dist located relative to this file (not the working
@@ -37,6 +36,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END main
 
 await main();

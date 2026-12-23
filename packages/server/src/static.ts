@@ -1,6 +1,5 @@
 import { extname, resolve, sep } from "node:path";
 
-// FACTORY:BEGIN resolve-static-path
 /**
  * Maps a URL path (no query string) to a file path under `root`, an absolute folder.
  * Pure: never touches the disk. Percent-decodes `urlPath` exactly once. "/" maps to
@@ -39,9 +38,7 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
 
   return resolved;
 }
-// FACTORY:END resolve-static-path
 
-// FACTORY:BEGIN content-type-for
 /**
  * Returns the Content-Type for a file, chosen by its extension, ignoring letter case:
  * .html "text/html; charset=utf-8", .css "text/css; charset=utf-8",
@@ -62,4 +59,3 @@ export function contentTypeFor(filePath: string): string {
     default: return "application/octet-stream";
   }
 }
-// FACTORY:END content-type-for
