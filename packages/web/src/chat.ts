@@ -101,12 +101,12 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     if (requestNumber <= appliedRequestNumberRef.current) {
       return;
     }
+    clearTimer();
     if (result.status === "ok") {
       appliedRequestNumberRef.current = requestNumber;
       setChat(result.chat);
       setProblem(null);
       if (result.chat.status === "working") {
-        clearTimer();
         timerRef.current = setTimeout(() => {
           loadChat();
         }, CHAT_POLL_MS);
@@ -114,7 +114,6 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     } else if (result.status === "error") {
       appliedRequestNumberRef.current = requestNumber;
       setProblem(result.message);
-      clearTimer();
       timerRef.current = setTimeout(() => {
         loadChat();
       }, CHAT_RETRY_MS);
@@ -130,6 +129,7 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     if (!signal) return;
 
     requestChat(token!, "/api/chat", undefined, signal).then((result) => {
+      if (signal.aborted) return;
       applyResult(result, requestNumber);
     });
   };
@@ -169,28 +169,19 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
         return false;
       }
 
+      const requestNumber = ++requestNumberRef.current;
+      clearTimer();
       const result = await requestChat(token, "/api/chat/send", { text }, signal);
-      sendInFlightRef.current = false;
 
-      if (result.status === "ok") {
-        const requestNumber = ++requestNumberRef.current;
-        appliedRequestNumberRef.current = requestNumber;
-        setChat(result.chat);
-        setProblem(null);
-        if (result.chat.status === "working") {
-          clearTimer();
-          timerRef.current = setTimeout(() => {
-            loadChat();
-          }, CHAT_POLL_MS);
-        }
-        return true;
-      } else if (result.status === "error") {
-        setProblem(result.message);
-        return false;
-      } else {
-        onLockedRef.current();
+      if (signal.aborted) {
+        sendInFlightRef.current = false;
         return false;
       }
+
+      applyResult(result, requestNumber);
+      sendInFlightRef.current = false;
+
+      return result.status === "ok";
     } catch {
       sendInFlightRef.current = false;
       return false;
@@ -202,8 +193,12 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     const signal = abortControllerRef.current?.signal;
     if (!signal) return;
 
-    const result = await requestChat(token, "/api/chat/stop", {}, signal);
     const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestChat(token, "/api/chat/stop", {}, signal);
+
+    if (signal.aborted) return;
+
     applyResult(result, requestNumber);
   };
 
@@ -212,8 +207,12 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     const signal = abortControllerRef.current?.signal;
     if (!signal) return;
 
-    const result = await requestChat(token, "/api/chat/new", {}, signal);
     const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestChat(token, "/api/chat/new", {}, signal);
+
+    if (signal.aborted) return;
+
     applyResult(result, requestNumber);
   };
 

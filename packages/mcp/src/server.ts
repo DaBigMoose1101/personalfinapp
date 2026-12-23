@@ -141,25 +141,25 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  */
 export function createMcpServer(dataDir: string): McpServer {
   const server = new McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS });
-  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "categories", args)));
-  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "accounts", args)));
-  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "transactions", args)));
-  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "cash-flow", args)));
-  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "money-flow", args)));
-  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES },
+  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "label-transactions", args)));
-  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES },
+  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
-  server.registerTool("list_charts", { description: DESCRIPTIONS.list_charts, inputSchema: listChartsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("list_charts", { description: DESCRIPTIONS.list_charts, inputSchema: listChartsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "charts", args)));
-  server.registerTool("save_chart", { description: DESCRIPTIONS.save_chart, inputSchema: saveChartInput, annotations: SAVES },
+  server.registerTool("save_chart", { description: DESCRIPTIONS.save_chart, inputSchema: saveChartInput, annotations: SAVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "save-chart", args)));
-  server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES },
+  server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   return server;
 }

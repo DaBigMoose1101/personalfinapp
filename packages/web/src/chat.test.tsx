@@ -253,7 +253,7 @@ describe("useChat: replies and timers", () => {
     const hook = renderHook(() => useChat(TOKEN, () => {}));
     await pass();
     await act(async () => { await hook.result.current.send("q"); });
-    act(() => hook.result.current.stop());
+    act(() => { hook.result.current.stop(); });
     await pass();
     expect(vi.getTimerCount()).toBe(0);
   });

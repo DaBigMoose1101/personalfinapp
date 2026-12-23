@@ -73,6 +73,9 @@ Your messages, and any data Claude looks up to answer, are sent to Anthropic. No
 conversation is saved: it lasts until "New chat" or until you stop the app. If Claude stops
 unexpectedly, the messages stay on screen, but the new Claude doesn't remember them.
 
+Claude Code still keeps small files of its own in your home folder, such as `~/.claude.json` and
+connection logs.
+
 A message that starts with "/" is sent as ordinary text rather than run as a command, and
 `@file` doesn't attach a file.
 

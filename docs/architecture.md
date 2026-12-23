@@ -151,6 +151,9 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
   adds a space after `@` (except after a letter or digit) and puts `Message: ` before text
   starting with `/`.
 - Remote Control is turned off.
+- Claude Code writes a large tool result to a file under the home folder, even with no saved
+  transcript. Each tool declares `anthropic/maxResultSizeChars: 500000`, so results stay in memory
+  and the model gets all of them.
 
 There is no operating system sandbox: the process runs as the user, so a flaw in Claude Code
 itself isn't covered.

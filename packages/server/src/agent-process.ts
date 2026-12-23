@@ -245,25 +245,34 @@ export function killGroup(child: ChildProcess): Promise<void> {
       // ignore
     }
 
-    const check = setInterval(() => {
+    let check: ReturnType<typeof setInterval> | undefined;
+    let killTimeout: ReturnType<typeof setTimeout> | undefined;
+
+    check = setInterval(() => {
       try {
         process.kill(-pid, 0);
       } catch {
-        clearInterval(check);
+        clearInterval(check as ReturnType<typeof setInterval>);
+        if (killTimeout) {
+          clearTimeout(killTimeout);
+        }
         resolve();
         return;
       }
     }, 50);
 
-    setTimeout(() => {
-      clearInterval(check);
+    killTimeout = setTimeout(() => {
+      clearInterval(check as ReturnType<typeof setInterval>);
       try {
         process.kill(-pid, "SIGKILL");
       } catch {
+        if (killTimeout) {
+          clearTimeout(killTimeout);
+        }
         resolve();
         return;
       }
-      setTimeout(() => {
+      killTimeout = setTimeout(() => {
         resolve();
       }, 1000);
     }, KILL_AFTER_MS);

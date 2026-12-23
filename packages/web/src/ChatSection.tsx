@@ -41,6 +41,9 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
   };
 
   useLayoutEffect(() => {
+    if (messages.length === 0) {
+      atEnd.current = true;
+    }
     if (atEnd.current) {
       const el = logRef.current;
       if (el) {
@@ -99,6 +102,7 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
 export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
   const { chat, problem, send, stop, reset } = useChat(token, onLocked);
   const [text, setText] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const working = chat?.status === "working";
 
@@ -107,8 +111,8 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
     if (working || text.trim() === "") return;
     const sentText = text;
     const ok = await send(text);
-    if (ok && text === sentText) {
-      setText("");
+    if (ok) {
+      setText((current) => (current === sentText ? "" : current));
     }
   };
 
@@ -122,6 +126,14 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
     }
   };
 
+  const stopRef = useCallback((node: HTMLButtonElement) => {
+    return () => {
+      if (document.activeElement === node) {
+        textareaRef.current?.focus();
+      }
+    };
+  }, []);
+
   return (
     <section className="chat" aria-labelledby="chat-heading">
       <h2 id="chat-heading">Ask Claude</h2>
@@ -130,18 +142,18 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
       {working && (
         <div className="chat-working">
           <p role="status">Claude is working...</p>
-          <button type="button" onClick={stop}>Stop</button>
+          <button type="button" onClick={() => { stop(); textareaRef.current?.focus(); }} ref={stopRef}>Stop</button>
         </div>
       )}
       {chat?.error && <p role="alert" className="chat-error">{chat.error}</p>}
       {problem && <p role="alert" className="chat-error">{problem}</p>}
       <form onSubmit={handleSubmit}>
         <label htmlFor="chat-input">Your message</label>
-        <textarea id="chat-input" rows={3} maxLength={MAX_CHAT_TEXT} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={handleKeyDown} />
+        <textarea id="chat-input" rows={3} maxLength={MAX_CHAT_TEXT} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={handleKeyDown} ref={textareaRef} />
         <button type="submit" aria-disabled={working || text.trim() === ""}>Send</button>
       </form>
       {chat?.messages && chat.messages.length > 0 && (
-        <button type="button" onClick={reset}>New chat</button>
+        <button type="button" onClick={() => { reset(); textareaRef.current?.focus(); }}>New chat</button>
       )}
     </section>
   );
