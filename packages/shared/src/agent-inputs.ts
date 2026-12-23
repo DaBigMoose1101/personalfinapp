@@ -54,6 +54,7 @@ export const labelTransactionsInput = z.strictObject({
     }),
 });
 export const proposeRuleInput = z.strictObject({ merchant, category: categorySchema });
+export const lookupMerchantInput = z.strictObject({ merchant });
 export const setLabelInput = oneLabel;
 export const proposalIdInput = z.strictObject({ id: z.uuid() });
 export const removeRuleInput = z.strictObject({ merchant });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePort } from "./config.ts";
+import { parseLookupUrl, parsePort } from "./config.ts";
 
 const MESSAGE = "FINAPP_PORT must be a whole number from 1024 to 65535";
 
@@ -30,5 +30,28 @@ describe("parsePort", () => {
     }
     expect(caught).toBeInstanceOf(RangeError);
     expect((caught as RangeError).message).toBe(MESSAGE);
+  });
+});
+
+describe("parseLookupUrl", () => {
+  it("is off when unset or empty", () => {
+    expect(parseLookupUrl(undefined)).toBeUndefined();
+    expect(parseLookupUrl("")).toBeUndefined();
+  });
+
+  it.each([
+    "https://search.example/search", "http://127.0.0.1:8888/search", "http://localhost:8888/", "http://[::1]:8888/",
+  ])("accepts %s", (value) => {
+    expect(parseLookupUrl(value)?.href).toBe(value);
+  });
+
+  it.each([
+    "http://search.example/", "http://127.0.0.1.evil.example/", "http://localhost.evil.example/", "ftp://localhost/",
+    "file:///etc/passwd", "https://user:SECRETMARKER@search.example/", "https://user@search.example/", "search.example",
+    " ",
+  ])("refuses %j without repeating it", (value) => {
+    expect(() => parseLookupUrl(value)).toThrow(new RangeError(
+      "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a user name or password",
+    ));
   });
 });

@@ -1,4 +1,3 @@
-import { formatCents } from "@finapp/shared/money";
 import type { MonthlySpending } from "@finapp/shared/reports";
 import { useState, type ReactElement } from "react";
 import { categoryLabel, formatMonth } from "./format.ts";

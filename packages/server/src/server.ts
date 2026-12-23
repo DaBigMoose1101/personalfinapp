@@ -5,6 +5,7 @@ import { SERVER_HOST } from "@finapp/shared";
 import { readAgentReport } from "./agent-api.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
+import type { MerchantSearch } from "./lookup.ts";
 import { readOverview } from "./overview.ts";
 import { contentTypeFor, resolveStaticPath } from "./static.ts";
 import { DataFileError } from "./storage.ts";
@@ -18,9 +19,10 @@ export type RunningServer = {
 
 /**
  * What /api needs: the token the dashboard's requests must carry, the data set directory to
- * read, and optionally the agent's token, which opens only /api/agent/.
+ * read, optionally the agent's token, which opens only /api/agent/, and optionally the merchant
+ * search (without it, lookup is off).
  */
-export type ApiOptions = { token: string; dir: string; agentToken?: string };
+export type ApiOptions = { token: string; dir: string; agentToken?: string; search?: MerchantSearch };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -183,7 +185,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
  *   other case with api.token. Else 401 "Unauthorized";
  * - an agent path while api.agentToken is undefined: 404 "Not found";
  * - only now read the body with readBody(req, MAX_BODY_BYTES); null: 413 "Request too large";
- * - applyChange(api.dir, path, body): reply with its status and body, JSON_TYPE for 200,
+ * - applyChange(api.dir, path, body, api.search): reply with its status and body, JSON_TYPE for 200,
  *   TEXT_PLAIN otherwise;
  * - a DataFileError: 500 with its message; any other failure (readBody included): 500
  *   "Internal error".
@@ -195,48 +197,7 @@ async function respondToChange(
   path: string,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  if (api === undefined) {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  const isAgentPath = path.startsWith("/api/agent/") && api.agentToken !== undefined;
-  const tokenToUse = isAgentPath ? api.agentToken! : api.token;
-
-  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
-    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  if (path.startsWith("/api/agent/") && api.agentToken === undefined) {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  let body: string | null;
-  try {
-    body = await readBody(req, MAX_BODY_BYTES);
-  } catch {
-    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  if (body === null) {
-    respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  try {
-    const result = await applyChange(api.dir, path, body);
-    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
-    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
-  } catch (err) {
-    if (err instanceof DataFileError) {
-      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
-    } else {
-      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
-    }
-  }
+  throw new Error("not implemented");
 }
 // FACTORY:END respond-to-change
 

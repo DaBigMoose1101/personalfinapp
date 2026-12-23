@@ -2,6 +2,7 @@
 // packages. That way the test decides whether a dashboard build exists.
 import { spawn, type ChildProcess } from "node:child_process";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -56,10 +57,10 @@ async function freePort(): Promise<number> {
 /** A data directory that does not exist, inside the temporary project. */
 const dataDir = (project: string) => join(project, "data");
 
-function run(project: string, port: string, data = dataDir(project)) {
+function run(project: string, port: string, data = dataDir(project), lookupUrl = "") {
   const child = spawn(process.execPath, [join(project, "packages", "server", "src", "main.ts")], {
     cwd: tmpdir(), // not the project: the web root must not depend on the working directory
-    env: { ...process.env, FINAPP_PORT: port, FINAPP_DATA_DIR: data, NODE_OPTIONS: "" },
+    env: { ...process.env, FINAPP_PORT: port, FINAPP_DATA_DIR: data, FINAPP_LOOKUP_URL: lookupUrl, NODE_OPTIONS: "" },
   });
   children.push(child);
   const out = { stdout: "", stderr: "" };
@@ -216,6 +217,47 @@ describe("main", () => {
       const reply = await fetch(`http://127.0.0.1:${port}/api/overview`, { headers: { Authorization: `Bearer ${token}` } });
       expect(await reply.json()).toMatchObject({ accounts: [account] });
     } finally {
+      await rm(dataDir(built), { recursive: true, force: true });
+    }
+  });
+
+  it("reports an invalid FINAPP_LOOKUP_URL without repeating it", async () => {
+    const { out, exit } = run(built, String(await freePort()), undefined, "http://example.com/SECRETMARKER");
+    expect(await exit).toBe(1);
+    expect(out.stderr).toBe(
+      "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a user name or password\n",
+    );
+    expect(out.stdout).toBe("");
+  });
+
+  it.each([true, false])("looks merchants up only when FINAPP_LOOKUP_URL is set (%s)", async (set) => {
+    const queries: (string | null)[] = [];
+    const service = createHttpServer((req, res) => {
+      queries.push(new URL(req.url ?? "", "http://x").searchParams.get("q"));
+      res.end(JSON.stringify({ results: [{ title: "Acme", content: "Hardware" }] }));
+    });
+    await new Promise<void>((done) => service.listen(0, "127.0.0.1", done));
+    const sample = join(dataDir(built), "sample", "transactions");
+    await mkdir(sample, { recursive: true });
+    await writeFile(join(sample, "2026-02.jsonl"), JSON.stringify({
+      id: "t", accountId: "a", date: "2026-02-01", amountCents: -1, description: "D", merchant: "Acme", pending: false,
+      pendingTransactionId: null,
+    }) + "\n");
+    try {
+      const { port: servicePort } = service.address() as { port: number };
+      const port = await freePort();
+      const { ready } = run(built, String(port), undefined, set ? `http://127.0.0.1:${servicePort}/search` : "");
+      await ready;
+      expect(queries).toEqual([]);
+      const { token } = JSON.parse(await readFile(join(dataDir(built), "agent-session.json"), "utf8"));
+      const reply = await fetch(`http://127.0.0.1:${port}/api/agent/lookup-merchant`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, body: '{"merchant":"Acme"}',
+      });
+      expect((await reply.json()).status).toBe(set ? "ok" : "off");
+      expect(queries).toEqual(set ? ["Acme"] : []);
+    } finally {
+      service.closeAllConnections();
+      service.close();
       await rm(dataDir(built), { recursive: true, force: true });
     }
   });

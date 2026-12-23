@@ -4,7 +4,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
-import { parsePort, resolveDataDir } from "./config.ts";
+import { parseLookupUrl, parsePort, resolveDataDir } from "./config.ts";
+import { createSearch } from "./lookup.ts";
 import { startServer } from "./server.ts";
 import { dataSetDir, readDataFile, writeDataFile, type DataFile } from "./storage.ts";
 
@@ -31,9 +32,12 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
   }
 }
 
+// FACTORY:BEGIN main
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
- * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
+ * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()), then
+ * process.env.FINAPP_LOOKUP_URL with parseLookupUrl; if that gives a URL, api also gets
+ * search: createSearch(url), else no search (lookup is off). Nothing is sent at startup. Takes the web root to be
  * packages/web/dist located relative to this file (not the working directory):
  * fileURLToPath(new URL("../../web/dist", import.meta.url)). Makes two different tokens for this
  * launch, each with randomBytes(32).toString("hex"): the dashboard token and the agent token.
@@ -49,46 +53,8 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
  * stderr and sets process.exitCode to 1.
  */
 async function main(): Promise<void> {
-  try {
-    const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
-    const port = parsePort(process.env.FINAPP_PORT);
-    const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
-    const token = randomBytes(32).toString("hex");
-    const agentToken = randomBytes(32).toString("hex");
-
-    const server = await startServer({
-      port,
-      webRoot,
-      api: { token, agentToken, dir: dataSetDir(dataDir, "sample") },
-    });
-
-    try {
-      await writeDataFile(dataDir, AGENT_SESSION_FILE, { port: server.port, token: agentToken });
-    } catch {
-      await server.close();
-      process.stderr.write("Could not write agent-session.json in the data directory\n");
-      process.exitCode = 1;
-      return;
-    }
-
-    const handleSignal = async () => {
-      await removeAgentSession(dataDir, agentToken);
-      await server.close();
-      process.exit(0);
-    };
-
-    process.once("SIGINT", handleSignal);
-    process.once("SIGTERM", handleSignal);
-
-    console.log(`Personal Finance is running at ${server.url}/#token=${token}`);
-  } catch (error) {
-    if (error instanceof Error) {
-      process.stderr.write(error.message + "\n");
-    } else {
-      process.stderr.write(String(error) + "\n");
-    }
-    process.exitCode = 1;
-  }
+  throw new Error("not implemented");
 }
+// FACTORY:END main
 
 await main();

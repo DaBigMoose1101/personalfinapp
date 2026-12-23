@@ -1,4 +1,4 @@
-// AC8: the six POST routes, over real HTTP.
+// AC8: the POST routes, over real HTTP.
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
@@ -15,6 +15,7 @@ const LIMIT = 256 * 1024;
 const ROUTES = [
   { path: "/api/agent/label-transactions", token: AGENT, other: TOKEN, body: { labels: [{ transactionId: "t1", category: "fees" }] } },
   { path: "/api/agent/propose-rule", token: AGENT, other: TOKEN, body: { merchant: "Shop", category: "fees" } },
+  { path: "/api/agent/lookup-merchant", token: AGENT, other: TOKEN, body: { merchant: "Shop" } },
   { path: "/api/label", token: TOKEN, other: AGENT, body: { transactionId: "t1", category: "fees" } },
   { path: "/api/rules/approve", token: TOKEN, other: AGENT, body: { id: ID } },
   { path: "/api/rules/reject", token: TOKEN, other: AGENT, body: { id: ID } },
@@ -92,6 +93,28 @@ describe("success", () => {
   it("proposes for the agent", async () => {
     const { path, body } = route("/api/agent/propose-rule");
     expect(json(await post(path, body))).toMatchObject({ matchingTransactions: 1 });
+  });
+
+  it("answers a lookup, off without a search service", async () => {
+    expect(json(await post("/api/agent/lookup-merchant", { merchant: "Shop" })).status).toBe("off");
+  });
+
+  it("looks up with the server's search service", async () => {
+    const queries: string[] = [];
+    await server.close();
+    server = await startServer({
+      port: 0, webRoot: base,
+      api: { token: TOKEN, agentToken: AGENT, dir, search: async (q) => (queries.push(q), [{ title: "A", snippet: "B" }]) },
+    });
+    const before = await snapshot();
+    expect(json(await post("/api/agent/lookup-merchant", { merchant: "Shop" }))).toEqual({
+      status: "ok", untrusted: { results: [{ title: "A", snippet: "B" }] },
+    });
+    expectError(await post("/api/agent/lookup-merchant", { merchant: "Shop -1.00" }), 400,
+      "No transaction has that merchant. Copy it exactly from list_transactions.");
+    expectError(await post("/api/agent/lookup-merchant", { merchant: "Shop", amount: 1 }), 400, "Invalid input");
+    expect(queries).toEqual(["Shop"]);
+    expect(await snapshot()).toEqual(before);
   });
 
   it("labels for the user and returns the new overview", async () => {

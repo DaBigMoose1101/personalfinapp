@@ -26,3 +26,17 @@ export function parsePort(value: string | undefined): number {
 }
 
 export { resolveDataDir } from "@finapp/shared/data-dir";
+
+// FACTORY:BEGIN parse-lookup-url
+/**
+ * Reads the FINAPP_LOOKUP_URL setting: the address of the search service used to look up
+ * merchants. `undefined` or "" returns undefined (lookup is off). Otherwise the value must parse
+ * with `new URL`, have no user name and no password, and use https:, or http: only when the
+ * hostname is "127.0.0.1", "localhost" or "[::1]". Anything else throws RangeError with the
+ * message "FINAPP_LOOKUP_URL must be an https address (http only on this computer), without a
+ * user name or password". The message never contains the value.
+ */
+export function parseLookupUrl(value: string | undefined): URL | undefined {
+  throw new Error("not implemented");
+}
+// FACTORY:END parse-lookup-url
