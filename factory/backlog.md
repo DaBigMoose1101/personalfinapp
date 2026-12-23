@@ -5,7 +5,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 
 ## Foundation
 - [x] Project skeleton per docs/architecture.md: TypeScript workspaces (shared, server, mcp, web), one start command, one test command, and a localhost-only server showing an empty React dashboard (001-project-skeleton)
-- [ ] File storage and schemas per docs/architecture.md, with realistic generated sample data covering income, bills, card payments, transfers and debts
+- [x] File storage and schemas per docs/architecture.md, with realistic generated sample data covering income, bills, card payments, transfers and debts (002-file-storage-schemas)
 - [ ] Dashboard showing accounts, a searchable transaction list, and monthly money in and out, using sample data
 
 ## Agent
