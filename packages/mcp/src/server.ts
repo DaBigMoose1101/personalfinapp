@@ -1,8 +1,16 @@
-// The read tools. No money math here: the app sends finished numbers.
-import { accountsInput, cashFlowInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
+// The agent's tools. No money math here: the app sends finished numbers.
+import {
+  accountsInput,
+  cashFlowInput,
+  categoriesInput,
+  labelTransactionsInput,
+  moneyFlowInput,
+  proposeRuleInput,
+  transactionsInput,
+} from "@finapp/shared/agent-inputs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { AppError, fetchReport } from "./app-client.ts";
+import { AppError, fetchReport, sendChange } from "./app-client.ts";
 
 /** Comes before every report. Says "Sample data" because only that set is served. */
 export const NOTICE =
@@ -17,7 +25,30 @@ const SUMS =
   "`out` is spending shown as a positive number, negative only when refunds exceed spending. " +
   "A negative `net` means more money went out than came in.";
 
+const CATEGORY_WARNING =
+  "`transfer`, `card_payment` and `loan_payment` take a transaction out of money in and out, so use them " +
+  "only for moves between the user's own accounts.";
+
+/** What both changing tools are: they write, but never destroy, and repeating them changes nothing. */
+const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
+
+/** How to categorize: sent as the server's instructions, which every agent gets. */
+export const INSTRUCTIONS =
+  "To categorize transactions, first call get_categories: it lists the category names, including the user's own, " +
+  "and the user's earlier choices by merchant. If a merchant has `use`, label its other transactions with that. " +
+  "If it has no earlier choice, or the choices conflict, label it only if you are sure from what you already " +
+  "know, preferring the user's own categories where they fit. If you are unsure, don't guess and don't use " +
+  "`other`: leave it unlabeled and ask the user in this conversation where it goes. Group the questions by " +
+  "merchant, saying how many transactions each has and their amounts; ask about transactions without a merchant " +
+  "by their description. After the user answers, label those transactions, and offer a rule with " +
+  "propose_merchant_rule so the answer counts as their choice from then on. You can't create categories: the " +
+  "user adds them in the dashboard. Don't search the web for transactions.";
+
 const DESCRIPTIONS = {
+  get_categories:
+    "The category names (built-in and the user's own) and what the user chose before for each merchant, through " +
+    "their own labels and approved rules. `use` is the category to apply to that merchant's other transactions; " +
+    "it is null when the choices conflict.",
   get_accounts:
     "Account balances with totals: cash, `owed` and net (cash minus owed). On a credit or loan account a " +
     `negative balance is money owed, and \`owed\` is positive when there is debt. ${COMMON}`,
@@ -29,21 +60,26 @@ const DESCRIPTIONS = {
   get_money_flow:
     "Where money comes from (by payer) and where it goes (by category or merchant), with shares. " +
     `The \`goesTo\` amounts follow the same rule as \`out\`. ${SUMS} ${COMMON}`,
+  label_transactions:
+    "Sets the category of transactions. Labels apply at once, but never replace the user's choice or an " +
+    "approved rule. Find work with list_transactions and `category: \"unlabeled\"`. Call get_categories first " +
+    "and follow the user's earlier choices. If you are unsure, ask the user, grouped by merchant. " +
+    CATEGORY_WARNING,
+  propose_merchant_rule:
+    "Suggests always labeling a merchant with one category. A rule does nothing until the user approves it in " +
+    "the dashboard. `merchant` must be copied exactly from list_transactions. " +
+    CATEGORY_WARNING,
 };
 
 /**
- * Runs one tool: fetchReport(dataDir, name, input). Success: { content: [one text block:
- * NOTICE, a newline, then the JSON text] } with no structuredContent. An AppError: { content:
- * [{ type: "text", text: its message }], isError: true }. Any other failure: the same shape with
- * the text "Something went wrong." Never rejects.
+ * Runs one tool by awaiting `request()`, which resolves to the app's JSON text. Success:
+ * { content: [one text block: NOTICE, a newline, then the JSON text] } with no
+ * structuredContent. An AppError: { content: [{ type: "text", text: its message }], isError:
+ * true }. Any other failure: the same shape with the text "Something went wrong." Never rejects.
  */
-async function runReport(
-  dataDir: string,
-  name: string,
-  input: Record<string, string | number | undefined>,
-): Promise<CallToolResult> {
+async function runTool(request: () => Promise<string>): Promise<CallToolResult> {
   try {
-    const jsonText = await fetchReport(dataDir, name, input);
+    const jsonText = await request();
     return { content: [{ type: "text", text: `${NOTICE}\n${jsonText}` }] };
   } catch (error) {
     if (error instanceof AppError) {
@@ -54,25 +90,37 @@ async function runReport(
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }) with exactly four
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seven
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
- * inputSchema: <the whole zod schema, not its shape>, annotations: { readOnlyHint: true } }:
- * - get_accounts: accountsInput, runReport name "accounts"
+ * inputSchema: <the whole zod schema, not its shape>, annotations }.
+ * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
+ * <name>, args)):
+ * - get_categories: categoriesInput, "categories"
+ * - get_accounts: accountsInput, "accounts"
  * - list_transactions: transactionsInput, "transactions"
  * - get_cash_flow: cashFlowInput, "cash-flow"
  * - get_money_flow: moneyFlowInput, "money-flow"
- * Each handler returns runReport(dataDir, name, args) with the parsed arguments (the SDK
- * validates them first). Does not read anything or contact the app while being created.
+ * Changing tools, annotations CHANGES, handler runTool(() => sendChange(dataDir, <name>, args)):
+ * - label_transactions: labelTransactionsInput, "label-transactions"
+ * - propose_merchant_rule: proposeRuleInput, "propose-rule"
+ * The SDK validates the arguments first. Does not read anything or contact the app while being
+ * created.
  */
 export function createMcpServer(dataDir: string): McpServer {
-  const server = new McpServer({ name: "personalfinapp", version: "0.0.0" });
+  const server = new McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS });
+  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true } },
+    (args) => runTool(() => fetchReport(dataDir, "categories", args)));
   server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
-    (args) => runReport(dataDir, "accounts", args));
+    (args) => runTool(() => fetchReport(dataDir, "accounts", args)));
   server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
-    (args) => runReport(dataDir, "transactions", args));
+    (args) => runTool(() => fetchReport(dataDir, "transactions", args)));
   server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
-    (args) => runReport(dataDir, "cash-flow", args));
+    (args) => runTool(() => fetchReport(dataDir, "cash-flow", args)));
   server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
-    (args) => runReport(dataDir, "money-flow", args));
+    (args) => runTool(() => fetchReport(dataDir, "money-flow", args)));
+  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES },
+    (args) => runTool(() => sendChange(dataDir, "label-transactions", args)));
+  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES },
+    (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
   return server;
 }

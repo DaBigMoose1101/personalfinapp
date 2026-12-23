@@ -1,9 +1,11 @@
 // The finished numbers behind the read tools. Pure functions; no zod at run time.
 // Every money value is a string from formatCents, summed in integer cents first. Text from banks
 // and merchants is cleaned with cleanBankText and appears only inside an `untrusted` object.
-import type { CashFlowInput, MoneyFlowInput, TransactionsInput } from "./agent-inputs.ts";
+import type { CashFlowInput, CategoriesInput, MoneyFlowInput, TransactionsInput } from "./agent-inputs.ts";
 import { cleanBankText } from "./bank-text.ts";
+import { CATEGORIES } from "./categories.ts";
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
+import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
 import type { Account, Category, Label, Transaction } from "./schemas.ts";
 
@@ -69,6 +71,26 @@ export type MoneyFlowReport = {
   goesTo: Side;
 };
 
+/** One month's spending by category. `total` and each amount are formatCents strings. */
+export type MonthlySpending = { month: string; total: string; groups: Group[] };
+
+export type CategoriesReport = {
+  builtIn: Category[];
+  /** The categories the user created. */
+  yours: Category[];
+  totalMerchants: number;
+  merchants: {
+    use: Category | null;
+    conflicting: boolean;
+    rule: Category | null;
+    yourChoices: { category: Category; count: number }[];
+    untrusted: { merchant: string };
+  }[];
+};
+
+/** The most merchants one reply lists. */
+const MAX_CHOICE_MERCHANTS = 200;
+
 /** One group before formatting: its name (a category or cleaned merchant), sum and size. */
 export type GroupSum = { name: string | null; cents: number; count: number };
 
@@ -78,13 +100,6 @@ export type GroupSum = { name: string | null; cents: number; count: number };
  */
 function labelOf(labels: Record<string, Label>, id: string): Category | null {
   return Object.hasOwn(labels, id) ? labels[id]!.category : null;
-}
-
-/** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
-function cleanMerchant(merchant: string | null): string | null {
-  if (merchant === null) return null;
-  const cleaned = cleanBankText(merchant);
-  return cleaned === "" ? null : cleaned;
 }
 
 /** { in, out, net } as formatCents strings, where net is inCents - outCents. */
@@ -431,5 +446,61 @@ export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlow
     totals: formatTotals(totalIn, totalOut),
     comesFrom: buildSide(comesFromSums, "merchant", input.limit),
     goesTo: buildSide(goesToSums, input.groupBy, input.limit),
+  };
+}
+
+/**
+ * Spending by category for each month, matching what the agent sees. One item per item of
+ * monthlyCashFlow(data.accounts, data.transactions, data.labels), in that order (newest first,
+ * months with nothing included). For each month: report = moneyFlowReport(data, { from: month +
+ * "-01", to: month + "-31", groupBy: "category", limit: 100 }); the item is
+ * { month, total: report.totals.out, groups: report.goesTo.groups }. No data gives [].
+ * Changes none of its inputs.
+ */
+export function spendingByMonth(data: DataSet): MonthlySpending[] {
+  const monthly = monthlyCashFlow(data.accounts, data.transactions, data.labels);
+  if (monthly.length === 0) return [];
+
+  return monthly.map((m) => {
+    const report = moneyFlowReport(data, { from: m.month + "-01", to: m.month + "-31", groupBy: "category", limit: 100 });
+    return { month: m.month, total: report.totals.out, groups: report.goesTo.groups };
+  });
+}
+
+/**
+ * The categories and the user's past choices: { builtIn: a copy of CATEGORIES, yours: a copy of
+ * `yours`, totalMerchants, merchants }. merchants comes from merchantChoices(sources), only the
+ * one equal to input.merchant if that is given, at most MAX_CHOICE_MERCHANTS; totalMerchants is
+ * the count before that cut. Each is { use, conflicting, rule, yourChoices: choices, untrusted:
+ * { merchant } }. The merchant appears only inside `untrusted`. Changes none of its inputs.
+ */
+export function categoriesReport(
+  sources: LabelSources,
+  yours: Category[],
+  input: CategoriesInput,
+): CategoriesReport {
+  const allChoices = merchantChoices(sources);
+
+  // Filter to only the requested merchant if given
+  const filtered = input.merchant !== undefined
+    ? allChoices.filter((c) => c.merchant === input.merchant)
+    : allChoices;
+
+  const totalMerchants = filtered.length;
+
+  // Take at most MAX_CHOICE_MERCHANTS
+  const merchants = filtered.slice(0, MAX_CHOICE_MERCHANTS).map((c) => ({
+    use: c.use,
+    conflicting: c.conflicting,
+    rule: c.rule,
+    yourChoices: c.choices,
+    untrusted: { merchant: c.merchant },
+  }));
+
+  return {
+    builtIn: [...CATEGORIES],
+    yours: [...yours],
+    totalMerchants,
+    merchants,
   };
 }

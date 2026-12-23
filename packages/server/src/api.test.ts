@@ -95,6 +95,10 @@ describe("GET /api/overview", () => {
       accounts: [ACCOUNT],
       transactions: [{ ...TX, category: null }],
       cashFlow: [{ month: "2026-02", inCents: 0, outCents: 100, netCents: -100 }],
+      categories: [],
+      spending: [{ month: "2026-02", total: "$1.00", groups: [{ category: null, amount: "$1.00", share: "100.0%", count: 1 }] }],
+      rules: [],
+      ruleProposals: [],
     });
   });
 
@@ -112,7 +116,7 @@ describe("GET /api/overview", () => {
   it("gives empty arrays when there is no data directory", async () => {
     const server = await start({ token: TOKEN, dir: join(base, "none") });
     const reply = await send(server, "/api/overview", { headers: AUTH });
-    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [] });
+    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [] });
   });
 
   it("answers HEAD with no body", async () => {
@@ -192,7 +196,7 @@ describe("/api with unreadable data", () => {
   it.each([
     ["accounts.json", `${MARKER}`, "accounts.json is damaged: not valid JSON"],
     ["accounts.json", `[{"id":"${MARKER}"}]`, "accounts.json is damaged: invalid value at 0.name"],
-    ["labels.json", `{"${MARKER}":{"category":"${MARKER}","setBy":"user"}}`, "labels.json is damaged: invalid value at *.category"],
+    ["labels.json", `{"${MARKER}":{"category":" ${MARKER}","setBy":"user"}}`, "labels.json is damaged: invalid value at *.category"],
     ["transactions/2026-02.jsonl", `{"${MARKER}":1}\n`, "transactions/2026-02.jsonl is damaged: line 1"],
   ])("answers 500 with the data file error for %s, without its contents", async (name, text, message) => {
     await writeFile(join(dir, name), text);

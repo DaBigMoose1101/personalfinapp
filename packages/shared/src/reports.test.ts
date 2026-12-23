@@ -3,8 +3,10 @@ import { cashFlowInput, moneyFlowInput, transactionsInput } from "./agent-inputs
 import {
   accountsReport,
   cashFlowReport,
+  categoriesReport,
   moneyFlowReport,
   ReportInputError,
+  spendingByMonth,
   transactionsReport,
   type DataSet,
   type Group,
@@ -317,5 +319,56 @@ describe("moneyFlowReport", () => {
     const before = structuredClone(d);
     flow(d, { groupBy: "merchant", limit: 1 });
     expect(d).toEqual(before);
+  });
+});
+
+describe("spendingByMonth", () => {
+  it("gives each month's spending by category, newest first, empty months included", () => {
+    const d = data(
+      [tx("a", "2026-01-31", -500), tx("b", "2026-03-01", -200), tx("c", "2026-03-02", -100), tx("r", "2026-03-03", 50, { accountId: "card" })],
+      { a: "dining", b: "shopping", r: "shopping" },
+    );
+    expect(spendingByMonth(d)).toEqual([
+      {
+        month: "2026-03",
+        total: "$2.50",
+        groups: [
+          { category: "shopping", amount: "$1.50", share: "60.0%", count: 2 },
+          { category: null, amount: "$1.00", share: "40.0%", count: 1 },
+        ],
+      },
+      { month: "2026-02", total: "$0.00", groups: [] },
+      { month: "2026-01", total: "$5.00", groups: [{ category: "dining", amount: "$5.00", share: "100.0%", count: 1 }] },
+    ]);
+  });
+
+  it("gives [] without data", () => {
+    expect(spendingByMonth(EMPTY)).toEqual([]);
+  });
+});
+
+describe("categoriesReport", () => {
+  const merchants = Array.from({ length: 201 }, (_, i) => `M${String(i).padStart(3, "0")}`);
+  const sources = {
+    transactions: merchants.map((merchant, i) => tx(`t${i}`, "2026-01-01", -1, { merchant })),
+    labels: Object.fromEntries(merchants.map((_, i) => [`t${i}`, { category: "Kids", setBy: "user" as const }])),
+    rules: {},
+  };
+
+  it("gives the categories and the user's choices, with merchants marked untrusted", () => {
+    const report = categoriesReport(sources, ["Kids"], {});
+    expect(report.builtIn).toHaveLength(18);
+    expect(report.yours).toEqual(["Kids"]);
+    expect(report.totalMerchants).toBe(201);
+    expect(report.merchants).toHaveLength(200);
+    expect(report.merchants[0]).toEqual({
+      use: "Kids", conflicting: false, rule: null, yourChoices: [{ category: "Kids", count: 1 }],
+      untrusted: { merchant: "M000" },
+    });
+  });
+
+  it("gives one merchant on request", () => {
+    expect(categoriesReport(sources, [], { merchant: "M200" }).merchants.map((m) => m.untrusted.merchant)).toEqual(["M200"]);
+    expect(categoriesReport(sources, [], { merchant: "constructor" })).toMatchObject({ totalMerchants: 0, merchants: [] });
   });
 });

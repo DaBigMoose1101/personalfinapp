@@ -3,7 +3,12 @@ import type { Overview } from "@finapp/shared/overview";
 import { useEffect, useState, type ReactElement } from "react";
 import { AccountsSection } from "./AccountsSection.tsx";
 import { CashFlowSection } from "./CashFlowSection.tsx";
+import { CategoriesSection } from "./CategoriesSection.tsx";
+import { useChanges, type Change } from "./changes.ts";
 import { loadOverview, type LoadState } from "./load.ts";
+import { RulesSection } from "./RulesSection.tsx";
+import { SaveStatus } from "./SaveStatus.tsx";
+import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
 /**
@@ -14,9 +19,21 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  * Otherwise a fragment:
  *   <p className="note">Showing sample data. These accounts and transactions are made up.</p>,
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
- *   <TransactionsSection transactions accounts>, in that order.
+ *   <SpendingSection spending>,
+ *   <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
+ *   <CategoriesSection categories={overview.categories} saving onChange>,
+ *   <TransactionsSection transactions accounts categories={overview.categories} saving onChange>,
+ *   in that order.
  */
-function Dashboard({ overview }: { overview: Overview }): ReactElement {
+function Dashboard({
+  overview,
+  saving,
+  onChange,
+}: {
+  overview: Overview;
+  saving: boolean;
+  onChange: Change;
+}): ReactElement {
   if (overview.accounts.length === 0 && overview.transactions.length === 0) {
     return (
       <section className="empty-state">
@@ -30,7 +47,10 @@ function Dashboard({ overview }: { overview: Overview }): ReactElement {
       <p className="note">Showing sample data. These accounts and transactions are made up.</p>
       <AccountsSection accounts={overview.accounts} />
       <CashFlowSection cashFlow={overview.cashFlow} />
-      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} />
+      <SpendingSection spending={overview.spending} />
+      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
+      <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
+      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} categories={overview.categories} saving={saving} onChange={onChange} />
     </>
   );
 }
@@ -49,46 +69,31 @@ function Dashboard({ overview }: { overview: Overview }): ReactElement {
  *   <p>Couldn't load your finances</p>, <p>{message}</p> and
  *   <button type="button">Try again</button>. The button shows "loading" again and repeats the
  *   request (for example by counting attempts in state that the effect depends on).
- * - "loaded": <Dashboard overview>.
+ * - "loaded": <Dashboard overview saving onChange={change}>, followed by <SaveStatus save>.
+ * `save` and `change` come from useChanges(token, onOverview, onLocked): onOverview sets the state
+ * to { status: "loaded", overview } (the Dashboard stays mounted, so search text, "Show more" and
+ * the chosen month are kept) and onLocked sets { status: "locked" }. `saving` is
+ * save.status === "saving".
  */
 export function App({ token }: { token: string | null }): ReactElement {
-  const [state, setState] = useState<LoadState>(() => {
-    if (token === null) {
-      return { status: "locked" };
-    }
-    return { status: "loading" };
-  });
+  const [state, setState] = useState<LoadState>(() => (token === null ? { status: "locked" } : { status: "loading" }));
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (token === null) {
-      setState({ status: "locked" });
-      return;
-    }
+  const { save, change } = useChanges(token, (overview) => setState({ status: "loaded", overview }), () => setState({ status: "locked" }));
 
+  useEffect(() => {
+    if (token === null) { setState({ status: "locked" }); return; }
     const controller = new AbortController();
     setState({ status: "loading" });
-
     loadOverview(token, controller.signal).then((result) => {
-      if (!controller.signal.aborted) {
-        setState(result);
-      }
+      if (!controller.signal.aborted) setState(result);
     });
-
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [token, attempt]);
-
-  const handleTryAgain = () => {
-    setAttempt((a) => a + 1);
-  };
 
   return (
     <>
-      <header>
-        <h1>{APP_NAME}</h1>
-      </header>
+      <header><h1>{APP_NAME}</h1></header>
       <main>
         {state.status === "locked" || token === null ? (
           <section className="empty-state">
@@ -101,10 +106,13 @@ export function App({ token }: { token: string | null }): ReactElement {
           <div className="empty-state" role="alert">
             <p>Couldn't load your finances</p>
             <p>{state.message}</p>
-            <button type="button" onClick={handleTryAgain}>Try again</button>
+            <button type="button" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
           </div>
         ) : (
-          <Dashboard overview={state.overview} />
+          <>
+            <Dashboard overview={state.overview} saving={save.status === "saving"} onChange={change} />
+            <SaveStatus save={save} />
+          </>
         )}
       </main>
     </>

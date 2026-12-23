@@ -5,30 +5,27 @@
 // balanceCents follows the same rule, so money owed is negative, and posted transactions add
 // up to the change in balance.
 import { z } from "zod";
+import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
 
-export const CATEGORIES = [
-  "income",
-  "housing",
-  "utilities",
-  "insurance",
-  "subscriptions",
-  "groceries",
-  "dining",
-  "transport",
-  "shopping",
-  "health",
-  "entertainment",
-  "travel",
-  "fees",
-  "interest",
-  "transfer",
-  "card_payment",
-  "loan_payment",
-  "other",
-] as const;
+export { CATEGORIES };
 
-export const categorySchema = z.enum(CATEGORIES);
+/** The name of a category the user created, exactly as stored. */
+const customCategorySchema = z.string().refine((value) => normalizeCategoryName(value) === value);
+
+/**
+ * A built-in category or the name of one of the user's own. Whether such a category exists is
+ * checked where it is written, against categories.json.
+ */
+export const categorySchema = z
+  .string()
+  .refine((value) => (CATEGORIES as readonly string[]).includes(value) || normalizeCategoryName(value) === value);
 export type Category = z.infer<typeof categorySchema>;
+
+/** categories.json: the user's own categories, in the order they were created. */
+export const categoriesSchema = z
+  .array(customCategorySchema)
+  .max(MAX_CUSTOM_CATEGORIES)
+  .refine((names) => new Set(names.map((name) => name.toLowerCase())).size === names.length);
 
 const id = z.string().min(1);
 /** A safe integer number of cents. */
@@ -88,3 +85,11 @@ export const labelsSchema = z.record(id, labelSchema);
 
 /** Merchant to category. */
 export const rulesSchema = z.record(z.string().min(1), categorySchema);
+
+/** An agent's suggested merchant rule, waiting in proposals/<uuid>.json for the user. */
+export const ruleProposalSchema = z.strictObject({
+  kind: z.literal("rule"),
+  merchant: z.string().min(1),
+  category: categorySchema,
+});
+export type RuleProposal = z.infer<typeof ruleProposalSchema>;

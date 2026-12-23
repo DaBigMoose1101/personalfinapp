@@ -4,9 +4,12 @@ import { join } from "node:path";
 import type { Account, Category, Label, Liability, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
+  CATEGORIES_FILE,
   dataSetDir,
+  deleteRuleProposal,
   LABELS_FILE,
   LIABILITIES_FILE,
+  listProposalIds,
   listTransactionMonths,
   RULES_FILE,
   writeDataFile,
@@ -665,28 +668,31 @@ export function generateSampleData(today: string): SampleData {
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
  * 1. removes the transactions/<month>.jsonl files already there (the months from
  *    listTransactionMonths) and no other file,
- * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, and RULES_FILE as {} with
+ * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, RULES_FILE as {} and CATEGORIES_FILE as [] with
  *    writeDataFile,
- * 3. writes each month's transactions with writeTransactions.
+ * 3. writes each month's transactions with writeTransactions,
+ * 4. deletes the sample set's waiting proposals: deleteRuleProposal for each id from
+ *    listProposalIds (so damaged ones too, and no other file).
  * Touches nothing outside the sample directory. Resolves to the generated data.
  */
 export async function writeSampleData(dataDir: string, today: string): Promise<SampleData> {
   const data = generateSampleData(today);
   const dir = dataSetDir(dataDir, "sample");
 
-  // Remove old transaction month files in the sample set
+  // 1. Remove old transaction month files in the sample set
   const oldMonths = await listTransactionMonths(dir);
   for (const month of oldMonths) {
     await rm(join(dir, "transactions", month + ".jsonl"));
   }
 
-  // Write data files
+  // 2. Write data files
   await writeDataFile(dir, ACCOUNTS_FILE, data.accounts);
   await writeDataFile(dir, LIABILITIES_FILE, data.liabilities);
   await writeDataFile(dir, LABELS_FILE, data.labels);
   await writeDataFile(dir, RULES_FILE, {});
+  await writeDataFile(dir, CATEGORIES_FILE, []);
 
-  // Group transactions by month
+  // 3. Write each month's transactions
   const monthMap: Record<string, Transaction[]> = {};
   for (const txn of data.transactions) {
     const month = txn.date.slice(0, 7);
@@ -696,9 +702,14 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
     monthMap[month].push(txn);
   }
 
-  // Write each month's transactions
   for (const [month, list] of Object.entries(monthMap)) {
     await writeTransactions(dir, month, list);
+  }
+
+  // 4. Delete the sample set's waiting proposals
+  const proposalIds = await listProposalIds(dir);
+  for (const id of proposalIds) {
+    await deleteRuleProposal(dir, id);
   }
 
   return data;

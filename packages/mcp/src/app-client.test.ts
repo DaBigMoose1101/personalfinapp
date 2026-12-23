@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppError, fetchReport } from "./app-client.ts";
+import { AppError, fetchReport, sendChange } from "./app-client.ts";
 
 const TOKEN = "c3".repeat(32);
 const NOT_RUNNING = "Personal Finance isn't running. Run npm start in the project folder, then try again.";
@@ -180,5 +180,59 @@ describe("fetchReport", () => {
     const second = await running(reply(200, '"second"'), newToken);
     expect(await fetchReport(dir, "accounts", {})).toBe('"second"');
     expect(second.seen[0]!.authorization).toBe(`Bearer ${newToken}`);
+  });
+});
+
+describe("sendChange", () => {
+  async function serve(handler: Handler) {
+    const server = createServer(handler);
+    servers.push(server);
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const { port } = server.address() as { port: number };
+    await writeFile(join(dir, "agent-session.json"), JSON.stringify({ port, token: TOKEN }));
+  }
+  const failure = () => sendChange(dir, "propose-rule", {}).then(() => null, (e: unknown) => e as Error);
+
+  it("posts JSON with the token and returns the reply's text", async () => {
+    let seen: unknown;
+    await serve((req, res) => {
+      let body = "";
+      req.on("data", (chunk) => (body += chunk));
+      req.on("end", () => {
+        seen = [req.method, req.url, req.headers.authorization, req.headers["content-type"], body];
+        res.end('{ "ok" : 1 }');
+      });
+    });
+    expect(await sendChange(dir, "propose-rule", { merchant: "é" })).toBe('{ "ok" : 1 }');
+    expect(seen).toEqual(["POST", "/api/agent/propose-rule", `Bearer ${TOKEN}`, "application/json", '{"merchant":"é"}']);
+  });
+
+  it.each([
+    [401, "Unauthorized", NOT_RUNNING],
+    [400, "Invalid input: merchant", "Invalid input: merchant"],
+    [500, `oh ${TOKEN}`, UNEXPECTED],
+    [413, "Request too large", UNEXPECTED],
+    [200, "not json", UNEXPECTED],
+  ])("turns %d into a safe message", async (status, body, message) => {
+    await serve((_req, res) => res.writeHead(status).end(body));
+    const error = await failure();
+    expect(error).toBeInstanceOf(AppError);
+    expect(error?.message).toBe(message);
+  });
+
+  it("does not follow a redirect", async () => {
+    let requests = 0;
+    await serve((_req, res) => {
+      requests++;
+      res.writeHead(307, { Location: "/elsewhere" }).end();
+    });
+    expect((await failure())?.message).toBe(NOT_RUNNING);
+    expect(requests).toBe(1);
+  });
+
+  it("says the app isn't running without a session, and makes no request", async () => {
+    const spy = vi.spyOn(globalThis, "fetch");
+    expect((await failure())?.message).toBe(NOT_RUNNING);
+    expect(spy).not.toHaveBeenCalled();
   });
 });

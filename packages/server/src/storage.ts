@@ -4,14 +4,17 @@ import { mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   accountsSchema,
+  categoriesSchema,
   labelsSchema,
   liabilitiesSchema,
+  ruleProposalSchema,
   rulesSchema,
   transactionSchema,
   type Account,
   type Category,
   type Label,
   type Liability,
+  type RuleProposal,
   type Transaction,
 } from "@finapp/shared/schemas";
 import type { z } from "zod";
@@ -47,11 +50,20 @@ export const LABELS_FILE: DataFile<Record<string, Label>> = {
   empty: () => ({}),
 };
 
+export const CATEGORIES_FILE: DataFile<Category[]> = {
+  name: "categories.json",
+  schema: categoriesSchema,
+  empty: () => [],
+};
+
 export const RULES_FILE: DataFile<Record<string, Category>> = {
   name: "rules.json",
   schema: rulesSchema,
   empty: () => ({}),
 };
+
+/** A proposal id: a UUID in lowercase. */
+const PROPOSAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A month, 01 to 12. */
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -325,4 +337,90 @@ export async function writeTransactions(
   const finalText = sorted.length > 0 ? text + "\n" : "";
 
   await writeFileAtomic(join(dir, relPath), finalText);
+}
+
+/**
+ * The ids of the waiting proposals in data set directory `dir`, sorted: every entry of
+ * <dir>/proposals named <id>.json where <id> matches PROPOSAL_ID. Every other name is ignored,
+ * and so are directories (read the entries with withFileTypes). Files are not opened, so damaged
+ * ones are listed too. A missing proposals directory (code "ENOENT") resolves to []; other file
+ * system errors pass through.
+ */
+export async function listProposalIds(dir: string): Promise<string[]> {
+  const proposalsDir = join(dir, "proposals");
+  const entries = await readdir(proposalsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/);
+    if (match) {
+      ids.push(match[1]!);
+    }
+  }
+  return ids.sort();
+}
+
+/**
+ * The waiting rule proposals, in listProposalIds order (sorted by id). Each file
+ * proposals/<id>.json is read with readDataFile and a DataFile whose name is
+ * "proposals/<id>.json", whose schema is ruleProposalSchema (or ruleProposalSchema.nullable())
+ * and whose empty() gives null. So a file that disappears after the listing gives null and is
+ * skipped, and a damaged one rejects with DataFileError like other data files. Other errors pass
+ * through.
+ */
+export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
+  const ids = await listProposalIds(dir);
+  const results: { id: string; proposal: RuleProposal }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<RuleProposal | null> = {
+      name: `proposals/${id}.json`,
+      schema: ruleProposalSchema.nullable(),
+      empty: () => null,
+    };
+    const proposal = await readDataFile(dir, file);
+    if (proposal !== null) {
+      results.push({ id, proposal });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Writes <dir>/proposals/<id>.json with writeDataFile (name "proposals/<id>.json", schema
+ * ruleProposalSchema), which validates, creates directories and writes atomically. If `id` does
+ * not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before touching the disk.
+ */
+export async function writeRuleProposal(dir: string, id: string, proposal: RuleProposal): Promise<void> {
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad proposal id");
+  }
+
+  const file: DataFile<RuleProposal> = {
+    name: `proposals/${id}.json`,
+    schema: ruleProposalSchema,
+    empty: () => {
+      throw new Error("unreachable");
+    },
+  };
+  await writeDataFile(dir, file, proposal);
+}
+
+/**
+ * Removes <dir>/proposals/<id>.json. A missing file is fine; other file system errors pass
+ * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before
+ * touching the disk.
+ */
+export async function deleteRuleProposal(dir: string, id: string): Promise<void> {
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad proposal id");
+  }
+
+  const filePath = join(dir, "proposals", `${id}.json`);
+  await rm(filePath, { force: true });
 }

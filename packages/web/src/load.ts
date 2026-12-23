@@ -41,3 +41,34 @@ export async function loadOverview(token: string, signal: AbortSignal): Promise<
     return { status: "error", message: NOT_RUNNING };
   }
 }
+
+/**
+ * Makes one change: POSTs JSON.stringify(body) to `path` (such as "/api/label") with the headers
+ * Authorization: "Bearer <token>" and "Content-Type": "application/json". The result follows
+ * loadOverview's rules: 200 gives { status: "loaded", overview: the reply's JSON }; 401
+ * { status: "locked" }; any other status { status: "error", message: the reply's text }; fetch or
+ * reading the reply failing { status: "error", message: NOT_RUNNING }. Never rejects.
+ */
+export async function postChange(token: string, path: string, body: unknown): Promise<LoadState> {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    if (response.status === 200) {
+      const overview: Overview = await response.json();
+      return { status: "loaded", overview };
+    }
+
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
+}

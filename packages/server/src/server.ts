@@ -3,6 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { readAgentReport } from "./agent-api.ts";
+import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { contentTypeFor, resolveStaticPath } from "./static.ts";
@@ -28,6 +29,9 @@ const SECURITY_HEADERS = {
   "Referrer-Policy": "no-referrer",
   "Cache-Control": "no-cache",
 };
+
+/** The largest request body a change may send. */
+const MAX_BODY_BYTES = 256 * 1024;
 
 const TEXT_PLAIN = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -123,9 +127,122 @@ async function respondToApi(
 }
 
 /**
+ * The request's whole body as UTF-8 text (join the chunks as Buffers before decoding), or null
+ * as soon as more than `limit` bytes have arrived (exactly `limit` is allowed). After that
+ * nothing more is kept: drop what was collected and let the rest flow and be discarded (do not
+ * destroy the request, so that a reply can still be sent). Rejects if the request fails or is
+ * aborted before it ends.
+ */
+function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
+  return new Promise<string | null>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let exceeded = false;
+    let total = 0;
+
+    req.on("data", (chunk: Buffer) => {
+      if (exceeded) {
+        return;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+      if (total > limit) {
+        exceeded = true;
+        chunks.length = 0;
+        resolve(null);
+      }
+    });
+
+    req.on("end", () => {
+      if (exceeded) {
+        // Already resolved null above
+      } else {
+        const combined = Buffer.concat(chunks);
+        resolve(combined.toString("utf-8"));
+      }
+    });
+
+    req.on("error", (err: Error) => {
+      reject(err);
+    });
+
+    req.on("aborted", () => {
+      reject(new Error("Request aborted"));
+    });
+  });
+}
+
+/**
+ * Answers a POST to one of CHANGE_PATHS that has passed the Host, Origin and method checks.
+ * Every reply has the extra header "Cache-Control": "no-store"; errors are TEXT_PLAIN. In order:
+ * - `api` is undefined: 404 "Not found";
+ * - the token, as in respondToApi: if `path` starts with "/api/agent/" and api.agentToken !==
+ *   undefined, req.headers.authorization must pass isAllowedToken with api.agentToken; every
+ *   other case with api.token. Else 401 "Unauthorized";
+ * - an agent path while api.agentToken is undefined: 404 "Not found";
+ * - only now read the body with readBody(req, MAX_BODY_BYTES); null: 413 "Request too large";
+ * - applyChange(api.dir, path, body): reply with its status and body, JSON_TYPE for 200,
+ *   TEXT_PLAIN otherwise;
+ * - a DataFileError: 500 with its message; any other failure (readBody included): 500
+ *   "Internal error".
+ * Never rejects. Logs nothing.
+ */
+async function respondToChange(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  api: ApiOptions | undefined,
+): Promise<void> {
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  const isAgentPath = path.startsWith("/api/agent/") && api.agentToken !== undefined;
+  const tokenToUse = isAgentPath ? api.agentToken! : api.token;
+
+  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (path.startsWith("/api/agent/") && api.agentToken === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let body: string | null;
+  try {
+    body = await readBody(req, MAX_BODY_BYTES);
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (body === null) {
+    respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const result = await applyChange(api.dir, path, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch (err) {
+    if (err instanceof DataFileError) {
+      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
+}
+
+/**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
- * 2. Method other than GET or HEAD: 405 "Method not allowed" with "Allow: GET, HEAD".
+ * 2. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
+ *    405 "Method not allowed" with "Allow: POST"; a POST is answered by
+ *    respondToChange(req, res, path, options.api), and nothing below applies.
+ *    Otherwise a method other than GET or HEAD: 405 "Method not allowed" with "Allow: GET, HEAD".
  * 3. Drop everything from the first "?" in req.url. If that path is "/api" or starts with
  *    "/api/", answer with respondToApi (given req.headers.authorization and options.api) and
  *    never look it up as a file.
@@ -145,32 +262,36 @@ export async function handleRequest(
   options: { port: number; webRoot: string; api?: ApiOptions },
 ): Promise<void> {
   try {
-    // 1. Host and Origin checks
     if (!isAllowedHost(req.headers.host, options.port) || !isAllowedOrigin(req.headers.origin, options.port)) {
       respond(res, 403, TEXT_PLAIN, "Forbidden");
       return;
     }
 
-    // 2. Method check
+    const rawUrl = req.url ?? "";
+    const queryIndex = rawUrl.indexOf("?");
+    const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
+    const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
+
+    if (CHANGE_PATHS.has(pathWithoutQuery)) {
+      if (req.method !== "POST") {
+        respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST" });
+        return;
+      }
+      await respondToChange(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
     const method = req.method;
     if (method !== "GET" && method !== "HEAD") {
       respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD" });
       return;
     }
 
-    // 3. Drop query string
-    const rawUrl = req.url ?? "";
-    const queryIndex = rawUrl.indexOf("?");
-    const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
-    const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
-
-    // Check if this is an /api request
     if (pathWithoutQuery === "/api" || pathWithoutQuery.startsWith("/api/")) {
       await respondToApi(res, pathWithoutQuery, query, req.headers.authorization, options.api);
       return;
     }
 
-    // 4. Resolve static path
     const staticPath = resolveStaticPath(options.webRoot, pathWithoutQuery);
 
     if (staticPath === null) {
@@ -178,7 +299,6 @@ export async function handleRequest(
       return;
     }
 
-    // Check file exists and is a file
     let stats: { isFile: () => boolean };
     try {
       stats = await stat(staticPath);
@@ -200,12 +320,10 @@ export async function handleRequest(
       return;
     }
 
-    // 5. Read and serve the file
     const fileContent = await readFile(staticPath);
     const contentType = contentTypeFor(staticPath);
     respond(res, 200, contentType, fileContent);
   } catch (err) {
-    // Unexpected exception: try to send 500, or destroy if that fails
     try {
       respond(res, 500, TEXT_PLAIN, "Internal error");
     } catch {

@@ -37,7 +37,7 @@ describe("sample-data", () => {
     expect(result.stdout).toMatch(message(dataDir));
     const sample = join(dataDir, "sample");
     expect((await readdir(sample)).sort()).toEqual(
-      ["accounts.json", "labels.json", "liabilities.json", "rules.json", "transactions"],
+      ["accounts.json", "categories.json", "labels.json", "liabilities.json", "rules.json", "transactions"],
     );
     let lines = 0;
     for (const name of await readdir(join(sample, "transactions"))) {

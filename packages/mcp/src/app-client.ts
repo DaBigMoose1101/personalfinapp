@@ -1,7 +1,7 @@
 // The only way the MCP server reaches the running app.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { AGENT_SESSION_NAME, agentSessionSchema } from "@finapp/shared/agent-session";
+import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
 
 /** A failure whose message is safe to show the agent. Never holds the token or a path. */
 export class AppError extends Error {
@@ -14,14 +14,28 @@ const UNEXPECTED = "Personal Finance gave an unexpected answer.";
 const TIMEOUT_MS = 10_000;
 
 /**
- * Asks the running app for one report and resolves to the reply's JSON text, unchanged.
- * On every call, reads <dataDir>/AGENT_SESSION_NAME, parses it as JSON and validates it with
- * agentSessionSchema (nothing is cached, so restarting the app needs no agent restart).
- * Requests http://127.0.0.1:<port>/api/agent/<name>?<query> with fetch, the header
- * "Authorization: Bearer <token>", redirect: "error" and signal: AbortSignal.timeout(TIMEOUT_MS).
- * The query is built with URLSearchParams from `input`, leaving out undefined values.
- * Rejects only with AppError:
- * - session file missing, unreadable or invalid: NOT_RUNNING (no request is made);
+ * Reads <dataDir>/AGENT_SESSION_NAME, parses it as JSON and validates it with
+ * agentSessionSchema. Nothing is cached, so restarting the app needs no agent restart. Missing,
+ * unreadable or invalid: rejects with AppError(NOT_RUNNING).
+ */
+async function readSession(dataDir: string): Promise<AgentSession> {
+  try {
+    const raw = await readFile(join(dataDir, AGENT_SESSION_NAME), "utf-8");
+    const parsed = agentSessionSchema.safeParse(JSON.parse(raw));
+    if (!parsed.success) {
+      throw new AppError(NOT_RUNNING);
+    }
+    return parsed.data;
+  } catch {
+    throw new AppError(NOT_RUNNING);
+  }
+}
+
+/**
+ * One request to http://127.0.0.1:<session.port>/api/agent/<path> (`path` is a name, perhaps with
+ * a query) with fetch, using `init` plus the header "Authorization: Bearer <token>" (keeping
+ * init.headers), redirect: "error" and signal: AbortSignal.timeout(TIMEOUT_MS). Resolves to the
+ * reply's JSON text, unchanged. Rejects only with AppError:
  * - the connection fails (fetch or reading the body rejects): NOT_RUNNING;
  * - that rejection is a timeout (the error's name is "TimeoutError"): TOO_SLOW;
  * - status 401: NOT_RUNNING;
@@ -30,38 +44,17 @@ const TIMEOUT_MS = 10_000;
  * - status 200 whose body is not valid JSON, and any other status: UNEXPECTED.
  * No message ever contains the token or a path of this computer.
  */
-export async function fetchReport(
-  dataDir: string,
-  name: string,
-  input: Record<string, string | number | undefined>,
+async function requestApp(
+  session: AgentSession,
+  path: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string },
 ): Promise<string> {
-  // Read and validate session file — keep this try block narrow.
-  let session;
-  try {
-    const raw = await readFile(join(dataDir, AGENT_SESSION_NAME), "utf-8");
-    const parsed = agentSessionSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success) {
-      throw new AppError(NOT_RUNNING);
-    }
-    session = parsed.data;
-  } catch {
-    throw new AppError(NOT_RUNNING);
-  }
+  const url = `http://127.0.0.1:${session.port}/api/agent/${path}`;
 
-  // Build query string from `input`, skipping undefined values.
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(input)) {
-    if (value !== undefined) {
-      params.set(key, String(value));
-    }
-  }
-
-  const url = `http://127.0.0.1:${session.port}/api/agent/${name}?${params}`;
-
-  // Fetch and handle the response — keep this try block narrow.
   try {
     const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${session.token}` },
+      ...init,
+      headers: { ...init.headers, Authorization: `Bearer ${session.token}` },
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
@@ -90,14 +83,49 @@ export async function fetchReport(
     }
     return text;
   } catch (error: unknown) {
-    // Re-throw AppError instances (from status handling) without wrapping.
     if (error instanceof AppError) {
       throw error;
     }
-    // Timeout → TOO_SLOW; everything else → NOT_RUNNING.
     if (error instanceof Error && error.name === "TimeoutError") {
       throw new AppError(TOO_SLOW);
     }
     throw new AppError(NOT_RUNNING);
   }
+}
+
+/**
+ * Asks the running app for one report: readSession(dataDir), then requestApp(session,
+ * "<name>?<query>", {}). The query is built with URLSearchParams from `input`, leaving out
+ * undefined values. No request is made without a valid session. Rejects only with AppError.
+ */
+export async function fetchReport(
+  dataDir: string,
+  name: string,
+  input: Record<string, string | number | undefined>,
+): Promise<string> {
+  const session = await readSession(dataDir);
+
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined) {
+      params.set(key, String(value));
+    }
+  }
+
+  return requestApp(session, `${name}?${params}`, {});
+}
+
+/**
+ * Asks the running app to change something: readSession(dataDir), then requestApp(session, name,
+ * { method: "POST", headers: { "Content-Type": "application/json" }, body:
+ * JSON.stringify(body) }). Rejects only with AppError.
+ */
+export async function sendChange(dataDir: string, name: string, body: unknown): Promise<string> {
+  const session = await readSession(dataDir);
+
+  return requestApp(session, name, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }

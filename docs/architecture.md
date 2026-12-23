@@ -53,6 +53,7 @@ agent-session.json                # while the app runs: its port and the agent's
   transactions/2026-12.jsonl      # bank records, changed only by sync or import
   labels.json                     # transaction id → category, who set it
   rules.json                      # merchant → category
+  categories.json                 # the user's own categories, in the order created
   budgets.json  goals.json  recurring.json
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
@@ -66,17 +67,39 @@ readable only by the user, so the MCP server can find the running app. Its token
 - Money is integer cents. Outflow is negative, inflow positive; convert Plaid's opposite
   sign at the boundary. Dates are calendar dates, `YYYY-MM-DD`.
 - Writes are atomic: write a temporary file, then rename.
-- Labels live apart from bank records. A user's label always beats the agent's.
+- Categories are the built-in list plus the ones the user creates in the dashboard (1 to 40
+  characters, at most 50, never reusing a built-in name). The user's own count as spending:
+  only the built-in `transfer`, `card_payment` and `loan_payment` are left out of money in
+  and out. The agent can't create categories. A category that doesn't exist is refused when a
+  label, rule or suggestion is written.
+- Labels live apart from bank records. The category of a transaction is the first of: the
+  user's own label, an approved rule for its merchant, the agent's label, none. A user's label
+  always beats the agent's.
+- Rules are applied when data is read and never written into `labels.json`, so removing a rule
+  brings back what was there before. A rule's key is the merchant after the same cleaning the
+  agent sees (control characters removed, long numbers masked, cut to length); it matches the
+  whole text, including letter case. A transaction without a merchant matches no rule.
+- A proposed rule is `proposals/<uuid>.json`, where the lowercase UUID is its id:
+  `{ "kind": "rule", "merchant": "...", "category": "..." }`. Approving it writes the rule to
+  `rules.json` and deletes the file; rejecting it only deletes the file.
 - When a pending transaction posts under a new id, its label carries over.
 
 ## Agent tools
 
 | Kind | Examples |
 |---|---|
-| Read | accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
+| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric, place to cut costs |
 | Export | write CSV or Excel to an exports folder |
+
+**Categorizing:** the agent first reads the categories and what the user chose before for
+each merchant (their own labels and approved rules, never the agent's labels). Code decides
+what that history says: the rule, or else the only category the user has used; if the user
+used several and there is no rule, it is a conflict. The agent follows that answer, labels
+other transactions only when it is sure from what it already knows, and otherwise leaves them
+unlabeled and asks the user in the conversation, grouped by merchant. Nothing is looked up on
+the web, and there is no list of questions in the dashboard.
 
 Results are compact and paged; summaries come before raw rows, to save tokens and limit
 what is shared.
@@ -122,8 +145,8 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can't approve proposals, connect banks, or
-   change settings.
+   needs a per-launch token. The agent's token can read, set labels and suggest rules. It can't
+   approve proposals, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.
