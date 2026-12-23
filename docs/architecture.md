@@ -94,9 +94,11 @@ conversation, grouping questions by merchant. There is no list of questions in t
 
 **Merchant lookup** is the one thing the app sends to a third party besides the bank connection.
 The local server does it, only when `FINAPP_LOOKUP_URL` is set. It accepts only a merchant name
-that is already in the transactions, so the agent can't send text of its own, removes long
-numbers and email addresses, and sends nothing else: no amounts, dates, accounts or
-descriptions. Each name is sent at most once while the app runs. Results are untrusted text:
+that is already in the transactions, so the agent can't send text of its own. It never sends a
+transaction's amount, date, account or description. It also removes email addresses, and
+amounts, dates and account numbers found inside the name; short numbers that look like part of
+a name can remain. A failed lookup is reported to the agent and, as a cause without names or
+addresses, in the app's terminal. Each name is sent at most once while the app runs. Results are untrusted text:
 cleaned, shortened, without links, and marked as data.
 
 Results are compact and paged; summaries come before raw rows, to save tokens and limit

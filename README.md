@@ -81,10 +81,15 @@ The address must use `https`, or `http` only for this computer. Services that ne
 another format aren't supported yet.
 
 For each lookup the app sends the merchant's name, and only one that is in your transactions:
-never amounts, dates, accounts or descriptions. Long numbers and email addresses are removed
-first. Some names your bank reports may still include a person's name, such as payments to
-people. The search service (and, for SearXNG, the engines it asks) sees what is sent. Without
+never your transactions' amounts, dates, accounts or descriptions. Some bank names carry such
+details inside them, so before sending, the app also removes email addresses, amounts with a
+currency sign or decimals, dates, and numbers of three digits or more (or more than three digits
+in all). Short numbers that look like part of a name still go, as in `Forever 21` or `Card 12`,
+and so do numbers written as words and people's names, such as in payments to people. The search service (and, for SearXNG, the engines it asks) sees what is sent. Without
 the setting nothing is sent, and the agent asks you about merchants it isn't sure of.
+
+If a lookup fails, the agent says so, and the terminal where you ran `npm start` shows why,
+for example `HTTP 403` when SearXNG's `json` format is not turned on.
 
 Whatever the tools return is sent to your AI provider. An agent you start in a terminal also has
 whatever access you give it, including to the data files themselves.

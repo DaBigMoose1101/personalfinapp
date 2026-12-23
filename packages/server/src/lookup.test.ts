@@ -14,7 +14,7 @@ describe("lookupQuery", () => {
   it.each([
     ["Corner Market", "Corner Market"],
     ["7-Eleven", "7-Eleven"],
-    ["Store #482 Main", "Store #482 Main"],
+    ["Store #482 Main", "Store Main"],
     ["Shop [number]", "Shop"],
     ["Shop 4821", "Shop"],
     ["Card 12 34 ending", "Card ending"],
@@ -23,6 +23,47 @@ describe("lookupQuery", () => {
     ["[number] 12345", ""],
     ["#-- 12", ""],
     ["Café Ünal", "Café Ünal"],
+    // Amounts.
+    ["PAYPAL *$5.99", "PAYPAL"],
+    ["Shop $5", "Shop"],
+    ["Shop 5.99", "Shop"],
+    ["Shop 1,234", "Shop"],
+    ["Shop $ 25 now", "Shop $ now"],
+    ["Shop USD 25", "Shop USD"],
+    ["Shop 25 eur", "Shop eur"],
+    ["Shop €12", "Shop"],
+    // Dates.
+    ["ACME 12/25/2024", "ACME"],
+    ["ACME 12/25", "ACME"],
+    ["ACME 2024-01-05", "ACME"],
+    ["ACME Dec 25", "ACME Dec"],
+    ["ACME 25 December", "ACME December"],
+    ["ACME 25DEC", "ACME"],
+    ["ACME DEC25", "ACME"],
+    // Account numbers, however they are split.
+    ["Acct 123/456/789", "Acct"],
+    ["123_456_789", ""],
+    ["Acct 12_34_56_78", "Acct"],
+    ["Card 12 [number] 34", "Card"],
+    ["Card 12[number]34", "Card"],
+    ["Card 12 - 34", "Card -"],
+    ["Card 1 2 3 4", "Card"],
+    ["Card 12 ref 34", "Card ref"],
+    ["Acct ending 123", "Acct ending"],
+    ["Acct#12#34", "Acct"],
+    ["Ref AB12CD34", "Ref"],
+    ["Acct １２３４５", "Acct"],
+    ["Acct ١٢٣٤", "Acct"],
+    // Names with digits or symbols stay usable.
+    ["Starbucks#1234", "Starbucks"],
+    ["SQ *COFFEE BAR", "SQ COFFEE BAR"],
+    ["7-ELEVEN 34821", "7-ELEVEN"],
+    ["3M Store", "3M Store"],
+    ["Forever 21", "Forever 21"],
+    ["24 Hour Fitness", "24 Hour Fitness"],
+    ["Pier 1 Imports", "Pier 1 Imports"],
+    ["Ke$ha Merch", "Ke$ha Merch"],
+    ["Market 5", "Market 5"],
   ])("sends %j as %j", (merchant, query) => {
     expect(lookupQuery(merchant)).toBe(query);
   });
@@ -180,12 +221,43 @@ describe("lookupMerchant", () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it("says when the service fails, without its error", async () => {
+  it("says when the service fails, and tells the terminal why without names or errors", async () => {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const reply = await lookupMerchant(dir, "Acme [number]", async () => {
-      throw new Error("SECRETMARKER");
+      throw new Error("SECRETMARKER Acme");
     });
+    const written = write.mock.calls.map(([text]) => String(text));
+    write.mockRestore();
     expect(reply).toEqual({
-      status: "unavailable", message: "The lookup didn't work. If you aren't sure what this merchant is, ask the user.",
+      status: "unavailable",
+      message: "The lookup didn't work. Tell the user, and that the app's terminal shows why. If you aren't sure what this merchant is, ask them.",
     });
+    expect(written).toEqual([
+      "Merchant lookup failed (unexpected reply). Check FINAPP_LOOKUP_URL and that the service allows format=json.\n",
+    ]);
+  });
+
+  it.each([
+    ["HTTP 403", () => replying("Forbidden", 403)],
+    ["unexpected reply", () => replying("<html>")],
+    ["could not connect", async () => new URL("http://127.0.0.1:1/search")],
+    ["timed out", () => serve(() => {})],
+  ])("names the cause %s", async (cause, start) => {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const url = await start();
+    await lookupMerchant(dir, "Acme [number]", (query) => searchService(url, query, 200));
+    const written = write.mock.calls.map(([text]) => String(text));
+    write.mockRestore();
+    expect(written).toEqual([
+      `Merchant lookup failed (${cause}). Check FINAPP_LOOKUP_URL and that the service allows format=json.\n`,
+    ]);
+  });
+
+  it("writes nothing when the lookup works or is off", async () => {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    await lookupMerchant(dir, "Acme [number]", search());
+    await lookupMerchant(dir, "Acme [number]", undefined);
+    expect(write).not.toHaveBeenCalled();
+    write.mockRestore();
   });
 });
