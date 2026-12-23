@@ -121,6 +121,10 @@ tbody th {
   font-variant-numeric: tabular-nums;
 }
 
+.date {
+  white-space: nowrap;
+}
+
 .pending {
   color: var(--muted);
   font-size: 0.875rem;

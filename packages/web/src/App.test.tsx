@@ -197,6 +197,13 @@ describe("App loaded", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
+  it("marks the date cells, which the stylesheet keeps on one line", async () => {
+    await loaded();
+    const cells = within(table("Transactions")).getAllByRole("row").slice(1).map((row) => row.children[0]);
+    expect(cells).toHaveLength(4);
+    for (const cell of cells) expect(cell?.classList.contains("date")).toBe(true);
+  });
+
   const search = (value: string) =>
     fireEvent.change(screen.getByRole("searchbox", { name: "Search transactions" }), { target: { value } });
   const count = () => screen.getByRole("status").textContent;

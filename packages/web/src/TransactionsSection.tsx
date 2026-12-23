@@ -16,7 +16,7 @@ const PAGE_SIZE = 50;
  *     a <thead> row of <th scope="col">: Date, Description, Category, Account, Amount
  *     (Amount has className "amount")
  *     a <tbody> with one <tr> per transaction (key: id) of <td>:
- *     - formatDay(date)
+ *     - formatDay(date), className "date"
  *     - merchant; if null, description; if that is "" too, "No description". For a pending
  *       transaction it is followed by <span className="pending">Pending</span> (preceded by a
  *       space text, {" "})
@@ -53,7 +53,7 @@ function TransactionTable({
             const descriptionText = tx.merchant ?? (tx.description || "No description");
             return (
               <tr key={tx.id}>
-                <td>{formatDay(tx.date)}</td>
+                <td className="date">{formatDay(tx.date)}</td>
                 <td>
                   {descriptionText}
                   {tx.pending && <span className="pending">{" "}Pending</span>}
