@@ -1,4 +1,3 @@
-// FACTORY:BEGIN take-token
 /**
  * The launch token for this page. If location.hash is exactly "#token=" followed by 64
  * lowercase hex characters (nothing else), stores the token in `storage` under "finapp-token",
@@ -17,4 +16,3 @@ export function takeToken(location: Location, history: History, storage: Storage
   }
   return storage.getItem("finapp-token");
 }
-// FACTORY:END take-token

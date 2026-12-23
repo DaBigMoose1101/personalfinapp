@@ -10,7 +10,6 @@ export type LoadState =
 
 export const NOT_RUNNING = "The app isn't running. Start it with npm start.";
 
-// FACTORY:BEGIN load-overview
 /**
  * Requests "/api/overview" once with fetch, passing `signal` and the header
  * Authorization: "Bearer <token>". Resolves to:
@@ -42,4 +41,3 @@ export async function loadOverview(token: string, signal: AbortSignal): Promise<
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END load-overview

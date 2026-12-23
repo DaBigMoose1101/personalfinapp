@@ -10,7 +10,6 @@ import {
   readTransactions,
 } from "./storage.ts";
 
-// FACTORY:BEGIN read-overview
 /**
  * Reads one data set directory (`dir`) through storage.ts and builds the Overview:
  * - accounts: ACCOUNTS_FILE, in file order;
@@ -52,4 +51,3 @@ export async function readOverview(dir: string): Promise<Overview> {
     cashFlow,
   };
 }
-// FACTORY:END read-overview

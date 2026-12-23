@@ -3,7 +3,6 @@ import { formatCents } from "@finapp/shared/money";
 import type { ReactElement } from "react";
 import { formatMonth } from "./format.ts";
 
-// FACTORY:BEGIN cash-flow-section
 /**
  * Money in and out per month, one row per item of `cashFlow`, in the given order:
  * <section aria-labelledby="cash-flow-heading">
@@ -60,4 +59,3 @@ export function CashFlowSection({ cashFlow }: { cashFlow: MonthlyCashFlow[] }): 
     </section>
   );
 }
-// FACTORY:END cash-flow-section

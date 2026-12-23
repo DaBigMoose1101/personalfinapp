@@ -29,7 +29,6 @@ export function isAllowedOrigin(origin: string | undefined, port: number): boole
   return origin === expected1 || origin === expected2;
 }
 
-// FACTORY:BEGIN is-allowed-token
 /**
  * Checks a request's Authorization header. True only if it is exactly "Bearer <token>"
  * (case-sensitive, one space, nothing before or after). Compares the SHA-256 digests of the
@@ -50,4 +49,3 @@ export function isAllowedToken(authorization: string | undefined, token: string)
     return false;
   }
 }
-// FACTORY:END is-allowed-token

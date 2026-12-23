@@ -9,7 +9,6 @@ const TYPE_NAMES: Record<Account["type"], string> = {
   loan: "Loan",
 };
 
-// FACTORY:BEGIN accounts-section
 /**
  * The accounts, in their given order:
  * <section aria-labelledby="accounts-heading">
@@ -50,4 +49,3 @@ export function AccountsSection({ accounts }: { accounts: Account[] }): ReactEle
     </section>
   );
 }
-// FACTORY:END accounts-section

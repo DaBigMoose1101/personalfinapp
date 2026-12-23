@@ -4,7 +4,6 @@ import type { OverviewTransaction } from "@finapp/shared/overview";
 import type { Account } from "@finapp/shared/schemas";
 import { categoryLabel, formatDay } from "./format.ts";
 
-// FACTORY:BEGIN search-transactions
 /**
  * The transactions matching `query`, in their given order. The query is split on whitespace
  * into words. A transaction matches if every word appears, ignoring letter case, in at least
@@ -60,4 +59,3 @@ export function searchTransactions(
     });
   });
 }
-// FACTORY:END search-transactions

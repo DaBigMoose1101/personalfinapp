@@ -8,7 +8,6 @@ import { searchTransactions } from "./search.ts";
 /** How many rows are shown at first, and how many "Show more" adds. */
 const PAGE_SIZE = 50;
 
-// FACTORY:BEGIN transaction-table
 /**
  * The table of the given transactions, all of them, in order:
  * <div className="table-scroll" tabIndex={0}>
@@ -69,9 +68,7 @@ function TransactionTable({
     </div>
   );
 }
-// FACTORY:END transaction-table
 
-// FACTORY:BEGIN transactions-section
 /**
  * The searchable transaction list:
  * <section aria-labelledby="transactions-heading">
@@ -143,4 +140,3 @@ export function TransactionsSection({
     </section>
   );
 }
-// FACTORY:END transactions-section

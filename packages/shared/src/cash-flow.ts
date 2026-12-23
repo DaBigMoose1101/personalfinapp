@@ -10,7 +10,6 @@ export interface MonthlyCashFlow {
   netCents: number;
 }
 
-// FACTORY:BEGIN list-months
 /**
  * Every calendar month from `latest` back to `earliest`, both included, newest first. Both are
  * "YYYY-MM" and earliest <= latest (plain string comparison).
@@ -35,9 +34,7 @@ function listMonths(earliest: string, latest: string): string[] {
 
   return result;
 }
-// FACTORY:END list-months
 
-// FACTORY:BEGIN monthly-cash-flow
 /**
  * Money in and out for every calendar month from the earliest to the latest transaction date,
  * newest first, with zeros for months without activity. Pure: changes none of its inputs. The
@@ -112,4 +109,3 @@ export function monthlyCashFlow(
     };
   });
 }
-// FACTORY:END monthly-cash-flow

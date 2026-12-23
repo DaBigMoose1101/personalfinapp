@@ -1,4 +1,3 @@
-// FACTORY:BEGIN format-cents
 /**
  * Formats whole cents as US dollars: 123456 is "$1,234.56", -5 is "-$0.05", 0 and -0 are
  * "$0.00". The minus sign comes before the "$". Thousands are separated by commas and there are
@@ -23,4 +22,3 @@ export function formatCents(cents: number): string {
   const sign = negative ? "-$" : "$";
   return sign + dollarsStr + "." + centsStr;
 }
-// FACTORY:END format-cents

@@ -5,7 +5,6 @@ import { parsePort, resolveDataDir } from "./config.ts";
 import { startServer } from "./server.ts";
 import { dataSetDir } from "./storage.ts";
 
-// FACTORY:BEGIN main
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
  * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
@@ -50,6 +49,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END main
 
 await main();

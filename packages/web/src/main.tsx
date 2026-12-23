@@ -4,7 +4,6 @@ import { App } from "./App.tsx";
 import { takeToken } from "./session.ts";
 import "./styles.css";
 
-// FACTORY:BEGIN render-app
 /**
  * Takes the token with takeToken(window.location, window.history, window.sessionStorage), then
  * renders into `root`: <StrictMode><App key={token} token={token} /></StrictMode>. The key makes
@@ -14,7 +13,6 @@ function renderApp(root: Root): void {
   const token = takeToken(window.location, window.history, window.sessionStorage);
   root.render(<StrictMode><App key={token ?? ""} token={token} /></StrictMode>);
 }
-// FACTORY:END render-app
 
 const element = document.getElementById("root");
 if (!element) throw new Error("index.html has no #root element");
