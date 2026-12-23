@@ -37,7 +37,9 @@ Plaid ◄──► local server ◄──► data directory (JSON files)
   bank credentials. If the app isn't running, tools say so clearly.
 - **`packages/web`**: the React dashboard.
 - **`agent/`**: the agent's working folder. `AGENTS.md` has the instructions and
-  `CLAUDE.md` imports it, so every agent gets the same ones.
+  `CLAUDE.md` imports it, so every agent gets the same ones. `.claude/settings.json` denies the
+  built-in shell, file, web and subagent tools and turns off hooks, also for a terminal agent
+  started there.
 
 One command starts everything.
 
@@ -117,6 +119,42 @@ what is shared.
 average, count, ratio, change over time). New ones need no code, and they never contain
 executable code.
 
+## Chat
+
+The server holds one conversation in memory and runs Claude with
+`@agentclientprotocol/claude-agent-acp` over ACP, started on the first message. These routes need
+the dashboard's token, and each replies with the conversation:
+
+| Route | Body |
+|---|---|
+| `GET /api/chat` | none |
+| `POST /api/chat/send` | `{ text }`, 1 to 4000 characters |
+| `POST /api/chat/stop` | `{}` |
+| `POST /api/chat/new` | `{}` |
+
+The dashboard polls 500 ms after each reply while Claude is working. The server keeps the newest
+200 messages, at most 100,000 characters each. Agent error details are never shown or logged.
+
+The restrictions, tested against the real adapter in `agent-restrictions.test.ts`:
+
+- The process is `node` running the installed adapter, in `agent/`, in its own process group,
+  with an allowlisted environment (no `PLAID_*`, `FINAPP_*` or `NODE_OPTIONS`). Closing the
+  chat or the app ends the group.
+- The client offers no file or terminal methods. The session has no built-in tools, project
+  settings only, one MCP server, and no saved transcript. The permission mode is set to
+  `default`, because the adapter would otherwise take the user's.
+- Permission requests are allowed only once each, and only for the ten tool names, read from
+  the adapter's metadata and never from the title.
+- All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
+  user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
+- Claude Code attaches files for `@path` and runs `/commands` in user messages, so the server
+  adds a space after `@` (except after a letter or digit) and puts `Message: ` before text
+  starting with `/`.
+- Remote Control is turned off.
+
+There is no operating system sandbox: the process runs as the user, so a flaw in Claude Code
+itself isn't covered.
+
 ## Planning rules
 
 - **Transfers:** moves between the user's own accounts, including credit card payments,
@@ -147,7 +185,7 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 2. **Masking:** tools never return account numbers, tokens, or the account holder's identity.
 3. **No money movement:** never request Plaid's Transfer or Auth products.
 4. **Agent process:** started with a minimal environment without Plaid keys, in `agent/`,
-   with shell, file and web tools turned off in that agent's own settings. The bridge also
+   with no shell, file or web tools (see Chat). The bridge also
    rejects permission requests for anything but our MCP tools. ACP does not require agents to
    ask, so each supported agent needs a test proving it can't read the keys or data
    directory; if one can't be restricted, sandbox it.

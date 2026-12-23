@@ -30,7 +30,40 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
  * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight.
  */
 export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement {
-  throw new Error("not implemented");
+  const logRef = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+
+  const handleScroll = () => {
+    const el = logRef.current;
+    if (!el) return;
+    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 4;
+  };
+
+  useLayoutEffect(() => {
+    if (atEnd.current) {
+      const el = logRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [messages]);
+
+  return (
+    <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0} onScroll={handleScroll} ref={logRef}>
+      {messages.map((msg, i) =>
+        msg.role === "tool" ? (
+          <p className="chat-tool" key={i}>
+            {TOOL_PHRASES[msg.name]}
+          </p>
+        ) : (
+          <div className={`chat-message chat-${msg.role}`} key={i}>
+            <p className="chat-author">{msg.role === "user" ? "You" : "Claude"}</p>
+            <p className="chat-text">{msg.text}</p>
+          </div>
+        )
+      )}
+    </div>
+  );
 }
 // FACTORY:END chat-log
 
@@ -57,6 +90,53 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
  * an Enter during IME composition (event.nativeEvent.isComposing, or keyCode 229) does nothing.
  */
 export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
-  throw new Error("not implemented");
+  const { chat, problem, send, stop, reset } = useChat(token, onLocked);
+  const [text, setText] = useState("");
+
+  const working = chat?.status === "working";
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (working || text.trim() === "") return;
+    const sentText = text;
+    const ok = await send(text);
+    if (ok && text === sentText) {
+      setText("");
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter") {
+      if (e.shiftKey) return;
+      e.preventDefault();
+      const form = e.currentTarget.closest("form");
+      form?.requestSubmit();
+    }
+  };
+
+  return (
+    <section className="chat" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">Ask Claude</h2>
+      <p className="note">Your messages, and any data Claude looks up to answer, are sent to Anthropic.</p>
+      <ChatLog messages={chat?.messages ?? []} />
+      {working && (
+        <div className="chat-working">
+          <p role="status">Claude is working...</p>
+          <button type="button" onClick={stop}>Stop</button>
+        </div>
+      )}
+      {chat?.error && <p role="alert" className="chat-error">{chat.error}</p>}
+      {problem && <p role="alert" className="chat-error">{problem}</p>}
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="chat-input">Your message</label>
+        <textarea id="chat-input" rows={3} maxLength={MAX_CHAT_TEXT} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={handleKeyDown} />
+        <button type="submit" aria-disabled={working || text.trim() === ""}>Send</button>
+      </form>
+      {chat?.messages && chat.messages.length > 0 && (
+        <button type="button" onClick={reset}>New chat</button>
+      )}
+    </section>
+  );
 }
 // FACTORY:END chat-section

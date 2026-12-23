@@ -83,14 +83,21 @@ class ChatSession implements Chat {
    * result never changes this object.
    */
   state(): ChatState {
-    throw new Error("not implemented");
+    return {
+      status: this.turn !== null ? "working" : "idle",
+      messages: this.messages.map((m) => ({ ...m })),
+      error: this.error,
+    };
   }
   // FACTORY:END chat-state
 
   // FACTORY:BEGIN chat-add-message
   /** Appends `message`, then drops the oldest messages so that at most MAX_MESSAGES remain. */
   private addMessage(message: ChatMessage): void {
-    throw new Error("not implemented");
+    this.messages.push(message);
+    while (this.messages.length > MAX_MESSAGES) {
+      this.messages.shift();
+    }
   }
   // FACTORY:END chat-add-message
 
@@ -101,7 +108,13 @@ class ChatSession implements Chat {
    * { role: "agent", text: text.slice(0, MAX_MESSAGE_CHARS) }.
    */
   private addText(text: string): void {
-    throw new Error("not implemented");
+    const truncated = text.slice(0, MAX_MESSAGE_CHARS);
+    const last = this.messages[this.messages.length - 1];
+    if (last && last.role === "agent") {
+      last.text = (last.text + truncated).slice(0, MAX_MESSAGE_CHARS);
+    } else {
+      this.addMessage({ role: "agent", text: truncated });
+    }
   }
   // FACTORY:END chat-add-text
 
@@ -117,7 +130,30 @@ class ChatSession implements Chat {
    *   this.finish(this.turn, this.turn.stopped ? null : UNEXPECTED_EXIT).
    */
   private newSlot(): Slot {
-    throw new Error("not implemented");
+    const slot: Slot = {
+      agent: new Promise<AgentProcess>((resolve) => {
+        const events: ChatEvents = {
+          onText: (text: string) => {
+            if (this.slot !== slot) return;
+            this.addText(text);
+          },
+          onTool: (name: AgentToolName) => {
+            if (this.slot !== slot) return;
+            this.addMessage({ role: "tool", name });
+          },
+          onExit: () => {
+            if (this.slot !== slot) return;
+            this.slot = null;
+            if (this.turn !== null && this.turn.slot === slot) {
+              this.finish(this.turn, this.turn.stopped ? null : UNEXPECTED_EXIT);
+            }
+          },
+        };
+        resolve(this.start(events));
+      }),
+    };
+    slot.agent.catch(() => {});
+    return slot;
   }
   // FACTORY:END chat-new-slot
 
@@ -128,7 +164,15 @@ class ChatSession implements Chat {
    * close is ignored). The promise is kept in this.closing until it settles.
    */
   private discard(slot: Slot): Promise<void> {
-    throw new Error("not implemented");
+    if (this.slot === slot) {
+      this.slot = null;
+    }
+    const p = slot.agent
+      .then((agent) => agent.close())
+      .catch(() => {});
+    this.closing.add(p);
+    p.then(() => this.closing.delete(p));
+    return p;
   }
   // FACTORY:END chat-discard
 
@@ -138,7 +182,12 @@ class ChatSession implements Chat {
    * sets this.turn = null and this.error = error. Otherwise does nothing.
    */
   private finish(turn: Turn, error: string | null): void {
-    throw new Error("not implemented");
+    if (this.turn !== turn) return;
+    if (turn.timer !== undefined) {
+      clearTimeout(turn.timer);
+    }
+    this.turn = null;
+    this.error = error;
   }
   // FACTORY:END chat-finish
 
@@ -156,7 +205,40 @@ class ChatSession implements Chat {
    * The error's own message is never stored or logged.
    */
   private async runTurn(turn: Turn, text: string): Promise<void> {
-    throw new Error("not implemented");
+    // 1. await turn.slot.agent. If it rejects: if this.slot is turn.slot set this.slot = null
+    //    (even when the turn is over, so the next message starts anew); then this.finish(turn,
+    //    turn.stopped ? null : error is a SignInError ? SIGN_IN : NOT_STARTED). Return.
+    let agent: AgentProcess;
+    try {
+      agent = await turn.slot.agent;
+    } catch (error) {
+      if (this.slot === turn.slot) {
+        this.slot = null;
+      }
+      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? SIGN_IN : NOT_STARTED);
+      return;
+    }
+
+    // After await, if this.turn is no longer turn, return.
+    if (this.turn !== turn) return;
+
+    // 2. set turn.prompted = true; const reason = await agent.prompt(text).
+    turn.prompted = true;
+
+    try {
+      const reason = await agent.prompt(text);
+
+      // After await, if this.turn is no longer turn, return.
+      if (this.turn !== turn) return;
+
+      this.finish(turn, turn.stopped || reason === "end_turn" ? null : INCOMPLETE);
+    } catch (error) {
+      // 3. If prompt rejects (and the turn is still current):
+      if (this.turn !== turn) return;
+
+      void this.discard(turn.slot);
+      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? SIGN_IN : UNEXPECTED_EXIT);
+    }
   }
   // FACTORY:END chat-run-turn
 
@@ -171,7 +253,20 @@ class ChatSession implements Chat {
    * - void this.runTurn(this.turn, text); return this.state() (status "working").
    */
   send(text: string): ChatState {
-    throw new Error("not implemented");
+    if (this.closed) {
+      throw new ChatError(CLOSED, 409);
+    }
+    if (this.turn !== null) {
+      throw new ChatError(BUSY, 409);
+    }
+    this.error = null;
+    this.addMessage({ role: "user", text });
+    if (this.slot === null) {
+      this.slot = this.newSlot();
+    }
+    this.turn = { slot: this.slot, prompted: false, stopped: false, timer: undefined };
+    void this.runTurn(this.turn, text);
+    return this.state();
   }
   // FACTORY:END chat-send
 
@@ -186,7 +281,20 @@ class ChatSession implements Chat {
    *   void this.discard(turn.slot) and this.finish(turn, null).
    */
   stop(): ChatState {
-    throw new Error("not implemented");
+    if (this.turn === null || this.turn.stopped) {
+      return this.state();
+    }
+    this.turn.stopped = true;
+    if (!this.turn.prompted) {
+      this.finish(this.turn, null);
+    } else {
+      this.turn.slot.agent.then((a) => a.cancel()).catch(() => {});
+      this.turn.timer = setTimeout(() => {
+        void this.discard(this.turn!.slot);
+        this.finish(this.turn!, null);
+      }, STOP_TIMEOUT_MS);
+    }
+    return this.state();
   }
   // FACTORY:END chat-stop
 
@@ -198,7 +306,25 @@ class ChatSession implements Chat {
    * Then await that closing and resolve to this.state().
    */
   async reset(): Promise<ChatState> {
-    throw new Error("not implemented");
+    // Synchronously: if there is a turn, clearTimeout(its timer) and set this.turn = null;
+    if (this.turn !== null) {
+      if (this.turn.timer !== undefined) {
+        clearTimeout(this.turn.timer);
+      }
+      this.turn = null;
+    }
+    this.messages = [];
+    this.error = null;
+    // if there is a slot, const closing = this.discard(slot)
+    let closing: Promise<void> | undefined;
+    if (this.slot !== null) {
+      closing = this.discard(this.slot);
+    }
+    // Then await that closing and resolve to this.state().
+    if (closing !== undefined) {
+      await closing;
+    }
+    return this.state();
   }
   // FACTORY:END chat-reset
 
@@ -209,7 +335,17 @@ class ChatSession implements Chat {
    * await Promise.all([...this.closing]). Safe to call more than once. Never rejects.
    */
   async close(): Promise<void> {
-    throw new Error("not implemented");
+    this.closed = true;
+    // ends any turn with this.finish(turn, null);
+    if (this.turn !== null) {
+      this.finish(this.turn, null);
+    }
+    // discards the slot if there is one (also an agent still starting);
+    if (this.slot !== null) {
+      this.discard(this.slot);
+    }
+    // then await Promise.all([...this.closing]). Safe to call more than once. Never rejects.
+    await Promise.all([...this.closing]);
   }
   // FACTORY:END chat-close
 }
@@ -217,6 +353,6 @@ class ChatSession implements Chat {
 // FACTORY:BEGIN create-chat
 /** A new, empty chat that starts its agent with `start`: return new ChatSession(start). */
 export function createChat(start: StartAgent): Chat {
-  throw new Error("not implemented");
+  return new ChatSession(start);
 }
 // FACTORY:END create-chat

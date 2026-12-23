@@ -56,6 +56,26 @@ An open dashboard checks every 2 seconds, while it is visible, for changes made 
 app: charts, labels, categories and rule suggestions. They appear without a reload.
 `npm run sample-data` runs outside the app, so reload the page after it.
 
+### Chat in the dashboard
+
+Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
+your first message, with only the app's ten tools (listed below): it has no shell, can't read or
+write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
+ends an answer, and "New chat" starts over.
+
+You need to be signed in to Claude: run `claude` in a terminal and sign in, or set
+`ANTHROPIC_API_KEY` before `npm start` (that key may be billed for each message). Without
+either, the app still runs and the chat says Claude isn't signed in. `ANTHROPIC_BASE_URL` and
+`CLAUDE_CODE_OAUTH_TOKEN` are passed to Claude too; proxy variables aren't. Your own Claude
+settings, hooks, plugins, MCP servers, preferred model and `CLAUDE.md` files are not used.
+
+Your messages, and any data Claude looks up to answer, are sent to Anthropic. Nothing of the
+conversation is saved: it lasts until "New chat" or until you stop the app. If Claude stops
+unexpectedly, the messages stay on screen, but the new Claude doesn't remember them.
+
+A message that starts with "/" is sent as ordinary text rather than run as a command, and
+`@file` doesn't attach a file.
+
 ### Ask an agent about your finances
 
 The app has an MCP server with ten tools. Six only read: the categories and your earlier
@@ -90,7 +110,9 @@ the app and the MCP server (for Claude Code, add `--env FINAPP_DATA_DIR=/your/di
 the `--`).
 
 Whatever the tools return is sent to your AI provider. An agent you start in a terminal also has
-whatever access you give it, including to the data files themselves.
+whatever access you give it, including to the data files themselves. Start it in the `agent/`
+folder, which holds the same instructions the chat uses and settings that turn off the shell,
+file and web tools. Those settings don't replace the chat's other restrictions.
 
 | Package | Purpose |
 |---|---|
@@ -98,3 +120,4 @@ whatever access you give it, including to the data files themselves.
 | `packages/server` | Local server that serves the dashboard and the agent's requests, and writes the data |
 | `packages/mcp` | MCP server with the agent's tools; calls the local server |
 | `packages/web` | React dashboard |
+| `agent` | Instructions and settings for Claude |

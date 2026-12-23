@@ -41,7 +41,10 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
  * Nothing is started until the first message.
  */
 function createAppChat(dataDir: string): Chat {
-  throw new Error("not implemented");
+  const agentDir = fileURLToPath(new URL("../../../agent", import.meta.url));
+  return createChat(async (events) =>
+    startClaude({ env: process.env, dataDir, agentDir, ...events }),
+  );
 }
 // FACTORY:END create-app-chat
 
@@ -51,7 +54,9 @@ function createAppChat(dataDir: string): Chat {
  * chat.close() (ends Claude's processes); await server.close().
  */
 async function stopApp(chat: Chat, server: RunningServer, dataDir: string, agentToken: string): Promise<void> {
-  throw new Error("not implemented");
+  await removeAgentSession(dataDir, agentToken);
+  await chat.close();
+  await server.close();
 }
 // FACTORY:END stop-app
 

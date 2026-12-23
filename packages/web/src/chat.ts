@@ -31,7 +31,26 @@ export type ChatControls = {
  * message: NOT_RUNNING }. Never rejects.
  */
 export async function requestChat(token: string, path: string, body: unknown, signal: AbortSignal): Promise<ChatResult> {
-  throw new Error("not implemented");
+  try {
+    const init: RequestInit = { signal, headers: { Authorization: `Bearer ${token}` } };
+    if (body !== undefined) {
+      init.method = "POST";
+      init.headers = { ...init.headers, "Content-Type": "application/json" };
+      init.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, init);
+    if (response.status === 200) {
+      const chat: ChatState = await response.json();
+      return { status: "ok", chat };
+    }
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END request-chat
 
@@ -55,6 +74,145 @@ export async function requestChat(token: string, path: string, body: unknown, si
  * ignores whatever arrives later. Keep `onLocked` in a ref so a new callback restarts nothing.
  */
 export function useChat(token: string | null, onLocked: () => void): ChatControls {
-  throw new Error("not implemented");
+  const [chat, setChat] = useState<ChatState | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const onLockedRef = useRef(onLocked);
+  onLockedRef.current = onLocked;
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestNumberRef = useRef(0);
+  const appliedRequestNumberRef = useRef(-1);
+  const sendInFlightRef = useRef(false);
+
+  const clearTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const applyResult = (result: ChatResult, requestNumber: number) => {
+    if (requestNumber <= appliedRequestNumberRef.current) {
+      return;
+    }
+    if (result.status === "ok") {
+      appliedRequestNumberRef.current = requestNumber;
+      setChat(result.chat);
+      setProblem(null);
+      if (result.chat.status === "working") {
+        clearTimer();
+        timerRef.current = setTimeout(() => {
+          loadChat();
+        }, CHAT_POLL_MS);
+      }
+    } else if (result.status === "error") {
+      appliedRequestNumberRef.current = requestNumber;
+      setProblem(result.message);
+      clearTimer();
+      timerRef.current = setTimeout(() => {
+        loadChat();
+      }, CHAT_RETRY_MS);
+    } else if (result.status === "locked") {
+      onLockedRef.current();
+    }
+  };
+
+  const loadChat = () => {
+    clearTimer();
+    const requestNumber = ++requestNumberRef.current;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    requestChat(token!, "/api/chat", undefined, signal).then((result) => {
+      applyResult(result, requestNumber);
+    });
+  };
+
+  useEffect(() => {
+    if (!token) {
+      clearTimer();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      abortControllerRef.current = null;
+      return;
+    }
+
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+    appliedRequestNumberRef.current = -1;
+
+    loadChat();
+
+    return () => {
+      clearTimer();
+      abortController.abort();
+    };
+  }, [token]);
+
+  const send = async (text: string): Promise<boolean> => {
+    if (!token) return false;
+    if (sendInFlightRef.current) return false;
+
+    sendInFlightRef.current = true;
+
+    try {
+      const signal = abortControllerRef.current?.signal;
+      if (!signal) {
+        sendInFlightRef.current = false;
+        return false;
+      }
+
+      const result = await requestChat(token, "/api/chat/send", { text }, signal);
+      sendInFlightRef.current = false;
+
+      if (result.status === "ok") {
+        const requestNumber = ++requestNumberRef.current;
+        appliedRequestNumberRef.current = requestNumber;
+        setChat(result.chat);
+        setProblem(null);
+        if (result.chat.status === "working") {
+          clearTimer();
+          timerRef.current = setTimeout(() => {
+            loadChat();
+          }, CHAT_POLL_MS);
+        }
+        return true;
+      } else if (result.status === "error") {
+        setProblem(result.message);
+        return false;
+      } else {
+        onLockedRef.current();
+        return false;
+      }
+    } catch {
+      sendInFlightRef.current = false;
+      return false;
+    }
+  };
+
+  const stop = async () => {
+    if (!token) return;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    const result = await requestChat(token, "/api/chat/stop", {}, signal);
+    const requestNumber = ++requestNumberRef.current;
+    applyResult(result, requestNumber);
+  };
+
+  const reset = async () => {
+    if (!token) return;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    const result = await requestChat(token, "/api/chat/new", {}, signal);
+    const requestNumber = ++requestNumberRef.current;
+    applyResult(result, requestNumber);
+  };
+
+  return { chat, problem, send, stop, reset };
 }
 // FACTORY:END use-chat

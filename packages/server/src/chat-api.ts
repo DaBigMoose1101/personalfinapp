@@ -27,6 +27,46 @@ export const CHAT_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
  * - any other path: 404 "Not found". Other errors are not caught.
  */
 export async function applyChatRequest(chat: Chat, path: string, text: string): Promise<ChatReply> {
-  throw new Error("not implemented");
+  if (path === "/api/chat") {
+    return { status: 200, body: JSON.stringify(chat.state()) };
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  const invalid = (error: { issues: { path: PropertyKey[] }[] }): ChatReply => {
+    const issue = error?.issues[0];
+    const pathStr = issue?.path ? issue.path.join(".") : "";
+    return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+  };
+
+  try {
+    if (path === "/api/chat/send") {
+      const result = chatSendInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      return { status: 200, body: JSON.stringify(chat.send(result.data.text)) };
+    }
+    if (path === "/api/chat/stop") {
+      const result = chatEmptyInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      return { status: 200, body: JSON.stringify(chat.stop()) };
+    }
+    if (path === "/api/chat/new") {
+      const result = chatEmptyInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      return { status: 200, body: JSON.stringify(await chat.reset()) };
+    }
+  } catch (error) {
+    if (error instanceof ChatError) {
+      return { status: error.status, body: error.message };
+    }
+    throw error;
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END apply-chat

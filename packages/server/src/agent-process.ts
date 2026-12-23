@@ -50,7 +50,17 @@ export type StartOptions = {
  * Does not change `source`.
  */
 export function agentEnv(source: NodeJS.ProcessEnv): Record<string, string> {
-  throw new Error("not implemented");
+  const result: Record<string, string> = {};
+  for (const key of ENV_ALLOWED) {
+    const value = source[key];
+    if (typeof value === "string" && value !== "") {
+      result[key] = value;
+    }
+  }
+  for (const [key, value] of Object.entries(ENV_FIXED)) {
+    result[key] = value;
+  }
+  return result;
 }
 // FACTORY:END agent-env
 
@@ -60,7 +70,13 @@ export function agentEnv(source: NodeJS.ProcessEnv): Record<string, string> {
  * AGENT_TOOL_NAMES (case-sensitive, nothing before or after), that name; else undefined.
  */
 export function ourToolName(toolName: string | undefined): AgentToolName | undefined {
-  throw new Error("not implemented");
+  if (typeof toolName !== "string") return undefined;
+  if (!toolName.startsWith(TOOL_PREFIX)) return undefined;
+  const suffix = toolName.slice(TOOL_PREFIX.length);
+  if ((AGENT_TOOL_NAMES as readonly string[]).includes(suffix)) {
+    return suffix as AgentToolName;
+  }
+  return undefined;
 }
 // FACTORY:END our-tool-name
 
@@ -72,7 +88,10 @@ export function ourToolName(toolName: string | undefined): AgentToolName | undef
  * "reject_always" option is never selected.
  */
 export function decidePermission(toolName: string | undefined, options: PermissionOption[]): RequestPermissionOutcome {
-  throw new Error("not implemented");
+  const kind = ourToolName(toolName) !== undefined ? "allow_once" : "reject_once";
+  const found = options.find((o) => o.kind === kind);
+  if (found) return { outcome: "selected", optionId: found.optionId };
+  return { outcome: "cancelled" };
 }
 // FACTORY:END decide-permission
 
@@ -83,7 +102,12 @@ export function decidePermission(toolName: string | undefined, options: Permissi
  * JSON of any shape (null, a string, an array...). Never throws.
  */
 export function toolNameFromMeta(meta: unknown): string | undefined {
-  throw new Error("not implemented");
+  if (meta === null || typeof meta !== "object") return undefined;
+  const cc = (meta as Record<string, unknown>)["claudeCode"];
+  if (cc === null || typeof cc !== "object") return undefined;
+  const tn = (cc as Record<string, unknown>)["toolName"];
+  if (typeof tn === "string") return tn;
+  return undefined;
 }
 // FACTORY:END tool-name-from-meta
 
@@ -99,7 +123,11 @@ export function toolNameFromMeta(meta: unknown): string | undefined {
  *    "Message: " + result.
  */
 export function guardInput(text: string): string {
-  throw new Error("not implemented");
+  let result = text.replace(/(?<![A-Za-z0-9])@/g, "@ ");
+  if (result.trimStart().startsWith("/")) {
+    result = "Message: " + result;
+  }
+  return result;
 }
 // FACTORY:END guard-input
 
@@ -134,7 +162,15 @@ function sessionMeta(instructions: string): Record<string, unknown> {
  * rejection of `promise` is never unhandled.
  */
 export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
-  throw new Error("not implemented");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), ms);
+  });
+  // Catch the original promise to prevent unhandled rejection if it fails after timeout
+  promise.catch(() => {});
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
 }
 // FACTORY:END with-deadline
 
@@ -145,7 +181,14 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
  * Nothing of the original error (message, data, cause) is kept. Never throws.
  */
 export function toChatError(error: unknown): ChatError {
-  throw new Error("not implemented");
+  if (
+    error !== null &&
+    typeof error === "object" &&
+    (error as Record<string, unknown>)["code"] === AUTH_REQUIRED
+  ) {
+    return new SignInError(SIGN_IN);
+  }
+  return new ChatError(NOT_STARTED);
 }
 // FACTORY:END to-chat-error
 
@@ -159,7 +202,21 @@ export function toChatError(error: unknown): ChatError {
  * on child.stdin, so a failed spawn or a closed pipe never crashes the app.
  */
 function spawnAdapter(env: NodeJS.ProcessEnv, agentDir: string): ChildProcess {
-  throw new Error("not implemented");
+  const require = createRequire(import.meta.url);
+  const bin = join(
+    dirname(require.resolve("@agentclientprotocol/claude-agent-acp/package.json")),
+    "dist",
+    "index.js",
+  );
+  const child = spawn(process.execPath, [bin], {
+    cwd: agentDir,
+    env: agentEnv(env),
+    detached: true,
+    stdio: ["pipe", "pipe", "ignore"] as const,
+  });
+  child.on("error", () => {});
+  child.stdin?.on("error", () => {});
+  return child;
 }
 // FACTORY:END spawn-adapter
 
@@ -173,7 +230,43 @@ function spawnAdapter(env: NodeJS.ProcessEnv, agentDir: string): ChildProcess {
  * Every process.kill is in try/catch.
  */
 function killGroup(child: ChildProcess): Promise<void> {
-  throw new Error("not implemented");
+  return new Promise<void>((resolve) => {
+    if (child.pid === undefined) {
+      resolve();
+      return;
+    }
+
+    const pid = child.pid;
+
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+      // ignore
+    }
+
+    const check = setInterval(() => {
+      try {
+        process.kill(-pid, 0);
+      } catch {
+        clearInterval(check);
+        resolve();
+        return;
+      }
+    }, 50);
+
+    setTimeout(() => {
+      clearInterval(check);
+      try {
+        process.kill(-pid, "SIGKILL");
+      } catch {
+        resolve();
+        return;
+      }
+      setTimeout(() => {
+        resolve();
+      }, 1000);
+    }, KILL_AFTER_MS);
+  });
 }
 // FACTORY:END kill-group
 
@@ -194,7 +287,51 @@ function killGroup(child: ChildProcess): Promise<void> {
  *   names.get(params.toolCall.toolCallId), params.options) })). The title is never used.
  */
 export function connectClient(child: ChildProcess, events: Pick<StartOptions, "onText" | "onTool">): acp.ClientConnection {
-  throw new Error("not implemented");
+  const names = new Map<string, string>();
+  const reported = new Set<string>();
+
+  const app = acp
+    .client()
+    .onNotification(acp.methods.client.session.update, ({ params }) => {
+      const update = params.update;
+      if (update.sessionUpdate === "agent_message_chunk") {
+        const content = update.content;
+        if (content !== null && typeof content === "object" && "type" in content) {
+          if ((content as Record<string, unknown>).type === "text") {
+            const text = (content as Record<string, unknown>).text;
+            if (typeof text === "string") {
+              events.onText(text);
+            }
+          }
+        }
+      } else if (
+        update.sessionUpdate === "tool_call" ||
+        update.sessionUpdate === "tool_call_update"
+      ) {
+        const name = toolNameFromMeta(update._meta);
+        if (typeof name === "string") {
+          names.set(update.toolCallId, name);
+          const thatName = ourToolName(name);
+          if (thatName !== undefined && !reported.has(update.toolCallId)) {
+            reported.add(update.toolCallId);
+            events.onTool(thatName);
+          }
+        }
+      }
+    })
+    .onRequest(acp.methods.client.session.requestPermission, ({ params }) => ({
+      outcome: decidePermission(
+        toolNameFromMeta(params.toolCall._meta) ?? names.get(params.toolCall.toolCallId),
+        params.options,
+      ),
+    }));
+
+  return app.connect(
+    acp.ndJsonStream(
+      Writable.toWeb(child.stdin!),
+      Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>,
+    ),
+  );
 }
 // FACTORY:END connect-client
 
@@ -211,7 +348,27 @@ export function connectClient(child: ChildProcess, events: Pick<StartOptions, "o
  * Rejects if any step does.
  */
 async function openSession(connection: acp.ClientConnection, agentDir: string, dataDir: string): Promise<string> {
-  throw new Error("not implemented");
+  await connection.agent.request(acp.methods.agent.initialize, {
+    protocolVersion: acp.PROTOCOL_VERSION,
+    clientCapabilities: {},
+  });
+  const { sessionId } = await connection.agent.request(acp.methods.agent.session.new, {
+    cwd: agentDir,
+    mcpServers: [
+      {
+        name: SERVER_NAME,
+        command: process.execPath,
+        args: [MCP_MAIN],
+        env: [{ name: "FINAPP_DATA_DIR", value: dataDir }],
+      },
+    ],
+    _meta: sessionMeta(await readFile(join(agentDir, "AGENTS.md"), "utf8")),
+  });
+  await connection.agent.request(acp.methods.agent.session.setMode, {
+    sessionId,
+    modeId: "default",
+  });
+  return sessionId;
 }
 // FACTORY:END open-session
 
@@ -237,6 +394,81 @@ async function openSession(connection: acp.ClientConnection, agentDir: string, d
  *   returns that promise. Never rejects.
  */
 export async function startClaude(options: StartOptions): Promise<AgentProcess> {
-  throw new Error("not implemented");
+  let child: ChildProcess | undefined;
+  let closed = false;
+  let closePromise: Promise<void> | undefined;
+  let exitedResolved = false;
+  let onExitCalled = false;
+
+  try {
+    child = spawnAdapter(options.env, options.agentDir);
+
+    const exited = new Promise<never>((_resolve, reject) => {
+      const handler = () => {
+        exitedResolved = true;
+        reject(new Error("child exited"));
+      };
+      child!.on("exit", handler);
+      child!.on("error", handler);
+    });
+    exited.catch(() => {});
+
+    const connection = connectClient(child, options);
+
+    const sessionId = await withDeadline(
+      Promise.race([openSession(connection, options.agentDir, options.dataDir), exited]),
+      STARTUP_TIMEOUT_MS,
+    );
+
+    if (exitedResolved) {
+      await killGroup(child!);
+      throw toChatError(new Error("child exited during startup"));
+    }
+
+    const agentProcess: AgentProcess = {
+      prompt: async (text: string) => {
+        try {
+          const result = await connection.agent.request(acp.methods.agent.session.prompt, {
+            sessionId,
+            prompt: [{ type: "text", text: guardInput(text) }],
+          });
+          return result.stopReason;
+        } catch (error) {
+          throw toChatError(error);
+        }
+      },
+      cancel: async () => {
+        try {
+          await connection.agent.notify(acp.methods.agent.session.cancel, { sessionId });
+        } catch {
+          // failures are ignored
+        }
+      },
+      close: () => {
+        if (closed) return closePromise!;
+        closed = true;
+        closePromise = killGroup(child!);
+        return closePromise;
+      },
+    };
+
+    const onExitHandler = () => {
+      if (closed) return;
+      if (onExitCalled) return;
+      onExitCalled = true;
+      options.onExit();
+      void killGroup(child!);
+    };
+
+    child.on("exit", onExitHandler);
+    child.on("error", onExitHandler);
+
+    return agentProcess;
+  } catch (error) {
+    if (child) {
+      await killGroup(child);
+    }
+    throw toChatError(error);
+  }
 }
 // FACTORY:END start-claude
