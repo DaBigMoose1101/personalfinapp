@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { readDataSet, readLabelSources, readOverview } from "./overview.ts";
 import {
-  ACCOUNTS_FILE, CATEGORIES_FILE, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeRuleProposal,
+  ACCOUNTS_FILE, CATEGORIES_FILE, DataFileError, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeRuleProposal,
   writeTransactions,
 } from "./storage.ts";
 
@@ -309,5 +309,28 @@ describe("the user's own categories", () => {
     await refusal(proposeRule(dir, { merchant: "Shop", category: "Kids" }), 400, NO_CATEGORY);
     expect(await text("labels.json")).toBe(before);
     expect(await listRuleProposals(dir)).toEqual([]);
+  });
+});
+
+describe("a damaged categories.json", () => {
+  const damaged = '["Kids","Hobbies","Pets",]';
+
+  it.each([
+    ["addCategory", () => addCategory(dir, "Gifts")],
+    ["setUserLabel", () => setUserLabel(dir, { transactionId: "bare", category: "fees" })],
+    ["labelTransactions", () => labelTransactions(dir, { labels: [{ transactionId: "bare", category: "fees" }] })],
+    ["proposeRule", () => proposeRule(dir, { merchant: "Shop", category: "fees" })],
+  ])("makes %s fail and write nothing", async (_name, change) => {
+    await writeFile(join(dir, "categories.json"), damaged);
+    const before = await text("labels.json");
+    await expect(change()).rejects.toThrow(new DataFileError("categories.json is damaged: not valid JSON"));
+    expect(await text("categories.json")).toBe(damaged);
+    expect(await text("labels.json")).toBe(before);
+    expect(await listRuleProposals(dir)).toEqual([]);
+  });
+
+  it("passes other read errors through", async () => {
+    await mkdir(join(dir, "categories.json"));
+    await expect(addCategory(dir, "Gifts")).rejects.toMatchObject({ code: "EISDIR" });
   });
 });

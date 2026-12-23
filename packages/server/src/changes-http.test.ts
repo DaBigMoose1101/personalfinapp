@@ -230,6 +230,15 @@ describe("refusals", () => {
     expect(reply.headers["cache-control"]).toBe("no-store");
   });
 
+  it.each(["/api/categories/add", "/api/label", "/api/agent/label-transactions", "/api/agent/propose-rule"])(
+    "%s answers 500 for a damaged categories.json and writes nothing", async (path) => {
+      await writeFile(join(dir, "categories.json"), '["SECRETMARKER",]');
+      const before = await snapshot();
+      const { body, token } = route(path);
+      expectError(await send(path, JSON.stringify(body), token), 500, "categories.json is damaged: not valid JSON");
+      expect(await snapshot()).toEqual(before);
+    });
+
   it("answers a bare 500 for any other failure", async () => {
     await mkdir(join(dir, "labels.json"));
     expectError(await post("/api/label", route("/api/label").body), 500, "Internal error");

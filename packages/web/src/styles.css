@@ -281,3 +281,8 @@ select {
   flex-direction: column;
   gap: 0.25rem;
 }
+
+/* Every row lists every category, so one long name must not widen the whole column. */
+select.category {
+  max-width: 12rem;
+}

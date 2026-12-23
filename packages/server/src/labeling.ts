@@ -75,7 +75,7 @@ export function labelTransactions(
 ): Promise<{ labeled: number; keptUserChoice: string[]; unknownIds: string[] }> {
   return enqueue(async () => {
     // First: validate all categories
-    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE);
     const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
 
     for (const item of input.labels) {
@@ -147,7 +147,7 @@ export function proposeRule(
 }> {
   return enqueue(async () => {
     // First: validate category
-    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE);
     const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
     if (!allCategories.includes(input.category)) {
       throw new ChangeError(400, NO_CATEGORY);
@@ -214,7 +214,7 @@ export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
     }
 
     // Validate category
-    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE);
     const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
     if (!allCategories.includes(input.category)) {
       throw new ChangeError(400, NO_CATEGORY);
@@ -314,7 +314,7 @@ export function addCategory(dir: string, raw: string): Promise<void> {
       throw new ChangeError(400, BAD_NAME);
     }
 
-    const existingCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const existingCategories = await readDataFile(dir, CATEGORIES_FILE);
 
     // Check for case-insensitive duplicate
     if (existingCategories.some((c) => c.toLowerCase() === normalized.toLowerCase())) {
