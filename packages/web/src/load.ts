@@ -81,6 +81,27 @@ export async function postChange(token: string, path: string, body: unknown): Pr
  * (also when aborted): null. Never rejects.
  */
 export async function loadRevision(token: string, signal: AbortSignal): Promise<number | "locked" | null> {
-  throw new Error("not implemented");
+  try {
+    const response = await fetch("/api/revision", {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+
+    if (response.status === 200) {
+      const data = await response.json();
+      if (typeof data.revision === "number") {
+        return data.revision;
+      }
+      return null;
+    }
+
+    if (response.status === 401) {
+      return "locked";
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
 }
 // FACTORY:END load-revision

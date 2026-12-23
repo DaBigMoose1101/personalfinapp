@@ -74,7 +74,19 @@ export async function chartsReport(dir: string): Promise<{
     untrusted: { title: string; merchant: string | null };
   }[];
 }> {
-  throw new Error("not implemented");
+  const charts = await listCharts(dir);
+  const sorted = sortCharts(charts);
+  return {
+    charts: sorted.map((c) => ({
+      id: c.id,
+      type: c.spec.type,
+      show: c.spec.show,
+      groupBy: c.spec.groupBy,
+      months: c.spec.months,
+      category: c.spec.category ?? null,
+      untrusted: { title: c.spec.title, merchant: c.spec.merchant ?? null },
+    })),
+  };
 }
 // FACTORY:END charts-report
 
@@ -99,6 +111,90 @@ export async function chartsReport(dir: string): Promise<{
  * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  throw new Error("not implemented");
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts") {
+    return { status: 404, body: "Not found" };
+  }
+
+  const parsed = parseQuery(query);
+  if (parsed === null) {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  const invalid = (error: { issues: { path: PropertyKey[] }[] }): AgentReply => {
+    const path = error.issues[0]?.path.join(".") ?? "";
+    return { status: 400, body: path ? `Invalid input: ${path}` : "Invalid input" };
+  };
+
+  if (name === "categories") {
+    const result = categoriesInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    const sources = await readLabelSources(dir);
+    const categoriesData = await readDataFile(dir, CATEGORIES_FILE);
+    try {
+      return { status: 200, body: JSON.stringify(categoriesReport(sources, categoriesData, result.data)) };
+    } catch (err) {
+      if (err instanceof ReportInputError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (name === "accounts") {
+    const result = accountsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    const data = await readDataSet(dir);
+    return { status: 200, body: JSON.stringify(accountsReport(data)) };
+  }
+
+  if (name === "transactions") {
+    const result = transactionsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    const data = await readDataSet(dir);
+    try {
+      return { status: 200, body: JSON.stringify(transactionsReport(data, result.data)) };
+    } catch (err) {
+      if (err instanceof ReportInputError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (name === "cash-flow") {
+    const result = cashFlowInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    const data = await readDataSet(dir);
+    try {
+      return { status: 200, body: JSON.stringify(cashFlowReport(data, result.data)) };
+    } catch (err) {
+      if (err instanceof ReportInputError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (name === "money-flow") {
+    const result = moneyFlowInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    const data = await readDataSet(dir);
+    try {
+      return { status: 200, body: JSON.stringify(moneyFlowReport(data, result.data)) };
+    } catch (err) {
+      if (err instanceof ReportInputError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+
+  if (name === "charts") {
+    const result = listChartsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(await chartsReport(dir)) };
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END read-agent-report

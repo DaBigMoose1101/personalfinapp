@@ -29,7 +29,7 @@ The server listens only on this computer, at `http://127.0.0.1:4827` by default.
 Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAPP_DATA_DIR` to
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
-transaction months, and clears suggestions waiting for approval.
+transaction months, clears suggestions waiting for approval, and removes your charts.
 
 ### Label your spending
 
@@ -42,16 +42,32 @@ You can add your own categories, such as "Kids" or "Hobbies", under "Your catego
 built-in ones stay, and everything in a category of your own counts as spending. A category
 can't be renamed or removed yet.
 
+### Charts
+
+Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
+description of the chart, the app computes every number, and the chart appears under "Charts".
+Charts are bars or lines by month, or a ranked list by category or merchant, over the newest 1
+to 36 months of data. There can be up to 20, sorted by title. Remove one with its "Remove"
+button.
+
+### Live updates
+
+An open dashboard checks every 2 seconds, while it is visible, for changes made through the
+app: charts, labels, categories and rule suggestions. They appear without a reload.
+`npm run sample-data` runs outside the app, so reload the page after it.
+
 ### Ask an agent about your finances
 
-The app has an MCP server with seven tools. Five only read: the categories and your earlier
-choices, account balances, transactions, monthly cash flow, and where money comes from and
-goes. Two change things:
+The app has an MCP server with ten tools. Six only read: the categories and your earlier
+choices, account balances, transactions, monthly cash flow, where money comes from and
+goes, and your saved charts (`list_charts`). Four change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
 - `propose_merchant_rule` suggests a rule for a merchant. It does nothing until you approve it
   in the dashboard.
+- `save_chart` creates a chart, or replaces one. It appears at once.
+- `remove_chart` removes a chart. The agent is told to do so only when you ask.
 
 The agent is told to follow what you chose before for a merchant, and otherwise to label only
 what it is sure of from what it already knows. When it is unsure, or your earlier choices for

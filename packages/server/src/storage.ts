@@ -435,7 +435,21 @@ export async function deleteRuleProposal(dir: string, id: string): Promise<void>
  * directory gives [], other file system errors pass through.
  */
 export async function listChartIds(dir: string): Promise<string[]> {
-  throw new Error("not implemented");
+  const chartsDir = join(dir, "charts");
+  const entries = await readdir(chartsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/);
+    if (match) {
+      ids.push(match[1]!);
+    }
+  }
+  return ids.sort();
 }
 // FACTORY:END list-chart-ids
 
@@ -447,7 +461,22 @@ export async function listChartIds(dir: string): Promise<string[]> {
  * rejects with DataFileError. Like listRuleProposals.
  */
 export async function listCharts(dir: string): Promise<{ id: string; spec: ChartSpec }[]> {
-  throw new Error("not implemented");
+  const ids = await listChartIds(dir);
+  const results: { id: string; spec: ChartSpec }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<ChartSpec | null> = {
+      name: `charts/${id}.json`,
+      schema: chartSpecSchema.nullable(),
+      empty: () => null,
+    };
+    const spec = await readDataFile(dir, file);
+    if (spec !== null) {
+      results.push({ id, spec });
+    }
+  }
+
+  return results;
 }
 // FACTORY:END list-charts
 
@@ -458,7 +487,18 @@ export async function listCharts(dir: string): Promise<{ id: string; spec: Chart
  * before touching the disk.
  */
 export async function writeChart(dir: string, id: string, spec: ChartSpec): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad chart id");
+  }
+
+  const file: DataFile<ChartSpec> = {
+    name: `charts/${id}.json`,
+    schema: chartSpecSchema,
+    empty: () => {
+      throw new Error("unreachable");
+    },
+  };
+  await writeDataFile(dir, file, spec);
 }
 // FACTORY:END write-chart
 
@@ -469,6 +509,11 @@ export async function writeChart(dir: string, id: string, spec: ChartSpec): Prom
  * touching the disk.
  */
 export async function deleteChart(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad chart id");
+  }
+
+  const filePath = join(dir, "charts", `${id}.json`);
+  await rm(filePath, { force: true });
 }
 // FACTORY:END delete-chart

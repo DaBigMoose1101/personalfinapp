@@ -20,7 +20,23 @@ const TOO_MANY_CHARTS = `There are already ${MAX_CHARTS} charts, which is the mo
  * order.
  */
 export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
-  throw new Error("not implemented");
+  function arraysEqual(x: unknown[], y: unknown[]): boolean {
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) {
+      if (x[i] !== y[i]) return false;
+    }
+    return true;
+  }
+
+  return (
+    a.title === b.title &&
+    a.type === b.type &&
+    a.groupBy === b.groupBy &&
+    a.months === b.months &&
+    a.category === b.category &&
+    a.merchant === b.merchant &&
+    arraysEqual(a.show, b.show)
+  );
 }
 // FACTORY:END same-chart-spec
 
@@ -41,7 +57,61 @@ export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
  * hasData: whether any cents value in chartData(data, spec).points is not 0.
  */
 export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId: string; hasData: boolean }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const { chartId, ...spec } = input;
+
+    // Check 1: chartId validation
+    if (chartId !== undefined && !(await listChartIds(dir)).includes(chartId)) {
+      throw new ChangeError(400, NO_CHART);
+    }
+
+    // Check 2: category validation
+    if (spec.category !== undefined) {
+      const customCategories = await readDataFile(dir, CATEGORIES_FILE);
+      const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
+      if (!allCategories.includes(spec.category)) {
+        throw new ChangeError(400, NO_CATEGORY);
+      }
+    }
+
+    // Check 3: merchant validation
+    if (spec.merchant !== undefined) {
+      const data = await readDataSet(dir);
+      const matches = data.transactions.some(t => cleanMerchant(t.merchant) === spec.merchant);
+      if (!matches) {
+        throw new ChangeError(400, NO_MATCH);
+      }
+    }
+
+    if (chartId !== undefined) {
+      // Replace existing chart
+      await writeChart(dir, chartId, spec);
+      const chartDataResult = chartData(await readDataSet(dir), spec);
+      const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
+      return { chartId, hasData };
+    }
+
+    // Without chartId: check for existing chart with same spec
+    const existingCharts = await listCharts(dir);
+    const existingChart = existingCharts.find(c => sameChartSpec(c.spec, spec));
+    if (existingChart) {
+      const chartDataResult = chartData(await readDataSet(dir), spec);
+      const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
+      return { chartId: existingChart.id, hasData };
+    }
+
+    // Check MAX_CHARTS limit
+    if ((await listChartIds(dir)).length >= MAX_CHARTS) {
+      throw new ChangeError(400, TOO_MANY_CHARTS);
+    }
+
+    // Create new chart
+    const newId = randomUUID();
+    await writeChart(dir, newId, spec);
+    const chartDataResult = chartData(await readDataSet(dir), spec);
+    const hasData = chartDataResult.points.some(p => p.cents.some(c => c !== 0));
+    return { chartId: newId, hasData };
+  });
 }
 // FACTORY:END save-chart
 
@@ -51,6 +121,11 @@ export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId
  * form, such as "../rules") throws ChangeError 400 NO_CHART and touches nothing.
  */
 export function removeChart(dir: string, chartId: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    if (!(await listChartIds(dir)).includes(chartId)) {
+      throw new ChangeError(400, NO_CHART);
+    }
+    await deleteChart(dir, chartId);
+  });
 }
 // FACTORY:END remove-chart

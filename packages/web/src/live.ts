@@ -28,6 +28,72 @@ export function useLiveUpdates(
   onOverview: (overview: Overview) => void,
   onLocked: () => void,
 ): void {
-  throw new Error("not implemented");
+  const revisionRef = useRef(revision);
+  const onOverviewRef = useRef(onOverview);
+  const onLockedRef = useRef(onLocked);
+
+  revisionRef.current = revision;
+  onOverviewRef.current = onOverview;
+  onLockedRef.current = onLocked;
+
+  useEffect(() => {
+    if (!token || revision === null) return;
+
+    const abortController = new AbortController();
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let running = true;
+
+    const scheduleNext = () => {
+      if (!running) return;
+      timerId = setTimeout(check, POLL_MS);
+    };
+
+    const check = async () => {
+      if (!running) return;
+
+      if (document.hidden) {
+        scheduleNext();
+        return;
+      }
+
+      const revisionResult = await loadRevision(token, abortController.signal);
+
+      if (!running) return;
+
+      if (revisionResult === "locked") {
+        onLockedRef.current();
+        running = false;
+        return;
+      }
+
+      if (typeof revisionResult === "number" && revisionResult !== revisionRef.current) {
+        const loadResult = await loadOverview(token, abortController.signal);
+
+        if (!running) return;
+
+        if (loadResult.status === "locked") {
+          onLockedRef.current();
+          running = false;
+          return;
+        }
+
+        if (loadResult.status === "loaded") {
+          onOverviewRef.current(loadResult.overview);
+        }
+      }
+
+      scheduleNext();
+    };
+
+    timerId = setTimeout(check, POLL_MS);
+
+    return () => {
+      running = false;
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+      abortController.abort();
+    };
+  }, [token, revision === null]);
 }
 // FACTORY:END use-live-updates

@@ -2,7 +2,7 @@
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
 import { cleanMerchant } from "./labels.ts";
 import type { DataSet } from "./reports.ts";
-import type { ChartSpec, Transaction } from "./schemas.ts";
+import type { Account, ChartSpec, Transaction } from "./schemas.ts";
 
 /** The most charts that can be saved. */
 export const MAX_CHARTS = 20;
@@ -27,7 +27,21 @@ export type ChartData = {
  * cleanMerchant(merchant) equals it exactly. Changes none of its inputs.
  */
 export function chartTransactions(data: DataSet, spec: ChartSpec, from: string, to: string): Transaction[] {
-  throw new Error("not implemented");
+  return data.transactions.filter((tx) => {
+    const month = tx.date.slice(0, 7);
+    if (month < from || month > to) return false;
+
+    if (spec.category !== undefined) {
+      const label = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id] : undefined;
+      if (label?.category !== spec.category) return false;
+    }
+
+    if (spec.merchant !== undefined) {
+      if (cleanMerchant(tx.merchant) !== spec.merchant) return false;
+    }
+
+    return true;
+  });
 }
 // FACTORY:END chart-used-transactions
 
@@ -37,7 +51,17 @@ export function chartTransactions(data: DataSet, spec: ChartSpec, from: string, 
  * inCents - outCents. No value is ever -0.
  */
 export function shownCents(show: ChartSpec["show"], inCents: number, outCents: number): number[] {
-  throw new Error("not implemented");
+  return show.map((s) => {
+    let value: number;
+    if (s === "in") {
+      value = inCents;
+    } else if (s === "out") {
+      value = outCents;
+    } else {
+      value = inCents - outCents;
+    }
+    return value === 0 ? 0 : value;
+  });
 }
 // FACTORY:END chart-shown-cents
 
@@ -50,7 +74,30 @@ export function shownCents(show: ChartSpec["show"], inCents: number, outCents: n
  * data.labels[id], looked up only with Object.hasOwn. No -0. Changes none of its inputs.
  */
 export function monthPoints(data: DataSet, spec: ChartSpec, months: string[], used: Transaction[]): ChartPoint[] {
-  throw new Error("not implemented");
+  const accountTypes = new Map<string, Account["type"]>();
+  for (const acc of data.accounts) accountTypes.set(acc.id, acc.type);
+
+  return months.map((month) => {
+    let inSum = 0;
+    let outSum = 0;
+
+    for (const tx of used) {
+      if (tx.date.slice(0, 7) !== month) continue;
+
+      const accountType = accountTypes.get(tx.accountId);
+      const label = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id] : undefined;
+      const category = label?.category ?? null;
+
+      const flow = flowOf(accountType, tx.amountCents, category);
+      inSum += flow.inCents;
+      outSum += flow.outCents;
+    }
+
+    return {
+      name: month,
+      cents: shownCents(spec.show, inSum, outSum),
+    };
+  });
 }
 // FACTORY:END chart-month-points
 
@@ -68,7 +115,62 @@ export function monthPoints(data: DataSet, spec: ChartSpec, months: string[], us
  * inputs.
  */
 export function groupPoints(data: DataSet, spec: ChartSpec, used: Transaction[]): Pick<ChartData, "points" | "rest"> {
-  throw new Error("not implemented");
+  const accountTypes = new Map<string, Account["type"]>();
+  for (const acc of data.accounts) accountTypes.set(acc.id, acc.type);
+
+  const groups = new Map<string | null, number>();
+
+  for (const tx of used) {
+    let key: string | null;
+    if (spec.groupBy === "category") {
+      const label = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id] : undefined;
+      key = label?.category ?? null;
+    } else {
+      key = cleanMerchant(tx.merchant);
+    }
+
+    const accountType = accountTypes.get(tx.accountId);
+    const label = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id] : undefined;
+    const category = label?.category ?? null;
+
+    const flow = flowOf(accountType, tx.amountCents, category);
+    const shown = shownCents(spec.show, flow.inCents, flow.outCents);
+    const contribution = shown[0]!;
+
+    if (contribution === 0) continue;
+
+    const current = groups.get(key) ?? 0;
+    groups.set(key, current + contribution);
+  }
+
+  const sorted = [...groups.entries()].sort((a, b) => {
+    const centsDiff = b[1] - a[1];
+    if (centsDiff !== 0) return centsDiff;
+
+    const x = a[0];
+    const y = b[0];
+    if (x === null && y === null) return 0;
+    if (x === null) return 1;
+    if (y === null) return -1;
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+
+  const top = sorted.slice(0, MAX_CHART_GROUPS);
+  const restEntries = sorted.slice(MAX_CHART_GROUPS);
+
+  const points: ChartPoint[] = top.map(([name, cents]) => ({
+    name,
+    cents: [cents === 0 ? 0 : cents],
+  }));
+
+  const rest = restEntries.length > 0
+    ? {
+        groups: restEntries.length,
+        cents: restEntries.reduce((sum, [, cents]) => sum + cents, 0),
+      }
+    : null;
+
+  return { points, rest };
 }
 // FACTORY:END chart-group-points
 
@@ -83,6 +185,30 @@ export function groupPoints(data: DataSet, spec: ChartSpec, used: Transaction[])
  * rest come from groupPoints(data, spec, used). Changes none of its inputs.
  */
 export function chartData(data: DataSet, spec: ChartSpec): ChartData {
-  throw new Error("not implemented");
+  const allFlow = monthlyCashFlow(data.accounts, data.transactions, data.labels);
+
+  if (allFlow.length === 0) {
+    return { months: null, points: [], rest: null };
+  }
+
+  // Take the newest spec.months entries (allFlow is newest first)
+  const flowSlice = allFlow.slice(0, spec.months);
+  const from = flowSlice[flowSlice.length - 1]!.month;
+  const to = flowSlice[0]!.month;
+
+  const used = chartTransactions(data, spec, from, to);
+
+  if (spec.groupBy === "month") {
+    // months oldest first for monthPoints
+    const monthsOldestFirst = [...flowSlice].reverse().map((f) => f.month);
+    return {
+      months: { from, to },
+      points: monthPoints(data, spec, monthsOldestFirst, used),
+      rest: null,
+    };
+  }
+
+  const { points, rest } = groupPoints(data, spec, used);
+  return { months: { from, to }, points, rest };
 }
 // FACTORY:END chart-data

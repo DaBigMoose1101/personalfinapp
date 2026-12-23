@@ -23,14 +23,33 @@ type SeriesProps = { show: ChartSpec["show"]; points: ChartPoint[]; scale: Chart
  * there are none), y returns `height` for any argument, never NaN.
  */
 export function chartScale(values: number[], height: number): ChartScale {
-  throw new Error("not implemented");
+  let min = 0;
+  let max = 0;
+  for (const v of values) {
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  if (max === min) {
+    return { min, max, y: () => height };
+  }
+  return {
+    min,
+    max,
+    y: (cents: number) => (max - cents) / (max - min) * height,
+  };
 }
 // FACTORY:END chart-scale
 
 // FACTORY:BEGIN chart-month-label
 /** "2026-01" gives "Jan 2026" (en-US, short month), computed in UTC. */
 export function shortMonth(month: string): string {
-  throw new Error("not implemented");
+  const [year, mo] = month.split("-");
+  const d = new Date(Date.UTC(Number(year), Number(mo) - 1, 1));
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    year: "numeric",
+  });
 }
 // FACTORY:END chart-month-label
 
@@ -45,7 +64,35 @@ export function shortMonth(month: string): string {
  * as "series-out". `cents` of a point is in `show` order. Unique keys.
  */
 export function ChartBars({ show, points, scale }: SeriesProps): ReactElement {
-  throw new Error("not implemented");
+  const slots = points.length;
+  const slotWidth = PLOT.width / slots;
+  const barGroupWidth = slotWidth * 0.8;
+  const barWidth = barGroupWidth / show.length;
+  const zeroY = PLOT.top + scale.y(0);
+
+  return (
+    <>
+      {points.map((point, i) =>
+        show.map((value, s) => {
+          const cents = point.cents[s] ?? 0;
+          const valueY = PLOT.top + scale.y(cents);
+          const barX = PLOT.left + i * slotWidth + slotWidth * 0.1 + s * barWidth;
+          const barY = Math.min(zeroY, valueY);
+          const barHeight = Math.abs(zeroY - valueY);
+          return (
+            <rect
+              key={`${i}-${value}`}
+              x={barX}
+              y={barY}
+              width={barWidth}
+              height={barHeight}
+              className={`series-${value}`}
+            />
+          );
+        })
+      )}
+    </>
+  );
 }
 // FACTORY:END chart-bars
 
@@ -58,7 +105,29 @@ export function ChartBars({ show, points, scale }: SeriesProps): ReactElement {
  * PLOT.top + scale.y(cents). The styles make net lines dashed.
  */
 export function ChartLines({ show, points, scale }: SeriesProps): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      {show.map((value, idx) => {
+        const pointCoords = points.map((point, i) => {
+          const x = PLOT.left + (i + 0.5) * PLOT.width / points.length;
+          const y = PLOT.top + scale.y(point.cents[idx] ?? 0);
+          return { x, y };
+        });
+        const pts = pointCoords.map(({ x, y }) => `${x},${y}`);
+        return (
+          <g key={value} className={`series-${value}`}>
+            <polyline
+              className="line"
+              points={pts.join(" ")}
+            />
+            {pointCoords.map(({ x, y }, i) => (
+              <circle key={i} cx={x} cy={y} r={3} />
+            ))}
+          </g>
+        );
+      })}
+    </>
+  );
 }
 // FACTORY:END chart-lines
 
@@ -87,6 +156,58 @@ export function Chart({
   show: ChartSpec["show"];
   points: ChartPoint[];
 }): ReactElement {
-  throw new Error("not implemented");
+  const allValues: number[] = [];
+  for (const point of points) {
+    for (const c of point.cents) {
+      allValues.push(c);
+    }
+  }
+  const scale = chartScale(allValues, PLOT.height);
+  const zeroY = PLOT.top + scale.y(0);
+
+  const maxVal = Math.max(...allValues);
+  const minVal = Math.min(...allValues);
+  const distinctValues = new Set<number>();
+  distinctValues.add(maxVal);
+  distinctValues.add(0);
+  if (minVal < 0) distinctValues.add(minVal);
+  const sortedValues = [...distinctValues].sort((a, b) => b - a);
+
+  const labelStep = Math.ceil(points.length / 6);
+
+  return (
+    <svg className="chart" role="img" aria-label={title} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
+      <line className="zero" x1={PLOT.left} y1={zeroY} x2={PLOT.left + PLOT.width} y2={zeroY} />
+      {type === "bar" ? (
+        <ChartBars show={show} points={points} scale={scale} />
+      ) : (
+        <ChartLines show={show} points={points} scale={scale} />
+      )}
+      {sortedValues.map((value) => (
+        <text
+          key={value}
+          className="value-label"
+          x={PLOT.left - 6}
+          textAnchor="end"
+          y={PLOT.top + scale.y(value)}
+        >
+          {formatCents(value)}
+        </text>
+      ))}
+      {points.map((point, i) =>
+        i % labelStep === 0 ? (
+          <text
+            key={i}
+            className="month-label"
+            textAnchor="middle"
+            x={PLOT.left + (i + 0.5) * PLOT.width / points.length}
+            y={HEIGHT - 8}
+          >
+            {shortMonth(point.name ?? "")}
+          </text>
+        ) : null
+      )}
+    </svg>
+  );
 }
 // FACTORY:END chart

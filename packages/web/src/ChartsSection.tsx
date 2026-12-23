@@ -18,7 +18,22 @@ type Props = { charts: OverviewChart[]; saving: boolean; onChange: Change };
  * - spec.merchant: "Merchant: <merchant>".
  */
 export function chartNote({ spec, data }: OverviewChart): string {
-  throw new Error("not implemented");
+  const parts: string[] = [];
+
+  if (data.months !== null) {
+    const { from, to } = data.months;
+    parts.push(from === to ? formatMonth(from) : `${formatMonth(from)} to ${formatMonth(to)}`);
+  }
+
+  if (spec.category !== undefined && spec.category !== null) {
+    parts.push(`Category: ${categoryLabel(spec.category)}`);
+  }
+
+  if (spec.merchant !== undefined && spec.merchant !== null) {
+    parts.push(`Merchant: ${spec.merchant}`);
+  }
+
+  return parts.join(", ");
 }
 // FACTORY:END chart-note
 
@@ -34,7 +49,37 @@ export function chartNote({ spec, data }: OverviewChart): string {
  *       </th>, then <td className="amount">{formatCents(cents)}</td> per value.
  */
 export function ChartNumbers({ spec, data }: OverviewChart): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <details>
+      <summary>Show the numbers</summary>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label={`Numbers for ${spec.title}`}>
+          <thead>
+            <tr>
+              <th scope="col">Month</th>
+              {spec.show.map((value) => (
+                <th key={value} scope="col" className="amount">
+                  {SERIES_NAMES[value]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.points.map((point) => (
+              <tr key={point.name ?? ""}>
+                <th scope="row">{formatMonth(point.name ?? "")}</th>
+                {spec.show.map((value, idx) => (
+                  <td key={value} className="amount">
+                    {formatCents(point.cents[idx] ?? 0)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
 }
 // FACTORY:END chart-numbers
 
@@ -57,7 +102,55 @@ export function ChartNumbers({ spec, data }: OverviewChart): ReactElement {
  * attribute. Unique keys, also for a merchant named like the rest row or "No merchant".
  */
 export function GroupTable({ spec, data }: OverviewChart): ReactElement {
-  throw new Error("not implemented");
+  const headerLabel = spec.groupBy === "merchant" ? "Merchant" : "Category";
+
+  // Compute all rows with their cents to find the largest absolute value
+  const allRows: { name: string; cents: number; key: string }[] = data.points.map((point) => {
+    let name: string;
+    if (spec.groupBy === "category") {
+      name = categoryLabel(point.name);
+    } else {
+      // merchant
+      name = point.name ?? "No merchant";
+    }
+    return { name, cents: point.cents[0] ?? 0, key: point.name ?? "" };
+  });
+
+  if (data.rest !== null) {
+    allRows.push({ name: `All others (${data.rest.groups})`, cents: data.rest.cents, key: "__rest__" });
+  }
+
+  const largest = allRows.reduce((max, row) => Math.max(max, Math.abs(row.cents)), 0);
+
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label={spec.title}>
+        <thead>
+          <tr>
+            <th scope="col">{headerLabel}</th>
+            <th scope="col">Size</th>
+            <th scope="col" className="amount">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {allRows.map((row) => {
+            const w = largest === 0 ? 0 : Math.abs(row.cents) / largest * 100;
+            return (
+              <tr key={row.key}>
+                <th scope="row">{row.name}</th>
+                <td>
+                  <svg className="size-bar" aria-hidden="true" viewBox="0 0 100 8" preserveAspectRatio="none">
+                    <rect className={`series-${spec.show[0]}`} width={w} height={8} />
+                  </svg>
+                </td>
+                <td className="amount">{formatCents(row.cents)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 // FACTORY:END group-table
 
@@ -87,7 +180,45 @@ export function ChartFigure({
   saving: boolean;
   onChange: Change;
 }): ReactElement {
-  throw new Error("not implemented");
+  const note = chartNote(chart);
+
+  return (
+    <figure className="chart-card">
+      <figcaption>
+        <strong>{chart.spec.title}</strong>
+        {note !== "" && <p className="note">{note}</p>}
+      </figcaption>
+      {chart.data.points.length === 0 ? (
+        <p>Nothing to show for this period.</p>
+      ) : chart.spec.groupBy === "month" ? (
+        <>
+          <div className="table-scroll" tabIndex={0}>
+            <Chart title={chart.spec.title} type={chart.spec.type} show={chart.spec.show} points={chart.data.points} />
+          </div>
+          {chart.spec.show.length > 1 && (
+            <ul className="legend">
+              {chart.spec.show.map((value) => (
+                <li key={value} className={`series-${value}`}>
+                  {SERIES_NAMES[value]}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ChartNumbers {...chart} />
+        </>
+      ) : (
+        <GroupTable {...chart} />
+      )}
+      <button
+        type="button"
+        aria-label={`Remove chart ${chart.spec.title}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={saving ? undefined : () => onChange("/api/charts/remove", { chartId: chart.id })}
+      >
+        Remove
+      </button>
+    </figure>
+  );
 }
 // FACTORY:END chart-figure
 
@@ -99,6 +230,17 @@ export function ChartFigure({
  * <ChartFigure key={chart.id}> per chart, in order.
  */
 export function ChartsSection({ charts, saving, onChange }: Props): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section aria-labelledby="charts-heading">
+      <h2 id="charts-heading">Charts</h2>
+      {charts.length === 0 ? (
+        <p className="note">No charts yet. Ask your agent for one, such as "chart my dining spending by month".</p>
+      ) : (
+        charts.map((chart) => (
+          <ChartFigure key={chart.id} chart={chart} saving={saving} onChange={onChange} />
+        ))
+      )}
+    </section>
+  );
 }
 // FACTORY:END charts-section

@@ -62,7 +62,13 @@ export async function readDataSet(dir: string): Promise<DataSet> {
  * localeCompare). Does not change its input.
  */
 export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: readonly T[]): T[] {
-  throw new Error("not implemented");
+  return [...charts].sort((a, b) => {
+    if (a.spec.title < b.spec.title) return -1;
+    if (a.spec.title > b.spec.title) return 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
 }
 // FACTORY:END sort-charts
 
@@ -91,6 +97,84 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
  *   transactions: the sorted transactions, labels: effective }, spec) }.
  */
 export async function readOverview(dir: string): Promise<Overview> {
-  throw new Error("not implemented");
+  const revision = currentRevision();
+
+  const sources = await readLabelSources(dir);
+  const effective = effectiveLabels(sources);
+
+  // Sort transactions by date then id, both descending
+  const sortedTransactions = [...sources.transactions].sort((a, b) => {
+    if (a.date < b.date) return 1;
+    if (a.date > b.date) return -1;
+    if (a.id < b.id) return 1;
+    if (a.id > b.id) return -1;
+    return 0;
+  });
+
+  // Build overview transactions with category from effective labels
+  const overviewTransactions: OverviewTransaction[] = sortedTransactions.map((tx) => ({
+    ...tx,
+    category: Object.hasOwn(effective, tx.id) ? effective[tx.id]!.category : null,
+  }));
+
+  // Read categories from CATEGORIES_FILE
+  const categories = await readDataFile(dir, CATEGORIES_FILE);
+
+  // Cash flow and spending
+  const cashFlow = monthlyCashFlow(sources.accounts, sortedTransactions, effective);
+  const spending = spendingByMonth({
+    accounts: sources.accounts,
+    transactions: sortedTransactions,
+    labels: effective,
+  });
+
+  // Rules: one per entry of sources.rules, sorted by merchant
+  const rules: Overview["rules"] = Object.entries(sources.rules)
+    .map(([merchant, category]) => ({
+      merchant,
+      category,
+      matching: ruleEffect(sources, merchant, category).matching,
+    }))
+    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
+
+  // Rule proposals: one per waiting proposal, sorted by merchant
+  const proposals = await listRuleProposals(dir);
+  const ruleProposals: Overview["ruleProposals"] = proposals
+    .map(({ id, proposal }) => {
+      const { matching, changing } = ruleEffect(sources, proposal.merchant, proposal.category);
+      return {
+        id,
+        merchant: proposal.merchant,
+        category: proposal.category,
+        matching,
+        changing,
+      };
+    })
+    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
+
+  // Charts: listCharts(dir) in sortCharts order
+  const chartsList = await listCharts(dir);
+  const sortedCharts = sortCharts(chartsList);
+  const charts: Overview["charts"] = sortedCharts.map((chart) => ({
+    id: chart.id,
+    spec: chart.spec,
+    data: chartData({
+      accounts: sources.accounts,
+      transactions: sortedTransactions,
+      labels: effective,
+    }, chart.spec),
+  }));
+
+  return {
+    revision,
+    accounts: sources.accounts,
+    transactions: overviewTransactions,
+    cashFlow,
+    categories,
+    spending,
+    rules,
+    ruleProposals,
+    charts,
+  };
 }
 // FACTORY:END read-overview

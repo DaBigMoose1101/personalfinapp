@@ -64,6 +64,15 @@ agent-session.json                # while the app runs: its port and the agent's
 readable only by the user, so the MCP server can find the running app. Its token opens only
 `/api/agent/`. The app removes it on exit, unless a later launch has replaced it.
 
+- A chart is `charts/<uuid>.json` (at most 20), holding only what to draw:
+  `{ "title", "type": "bar"|"line", "show": ["in"|"out"|"net"], "groupBy": "month"|"category"|"merchant",
+  "months": 1-36, "category"?, "merchant"? }`. A line chart is by month; a category chart shows
+  `out`; a merchant chart shows `in` or `out`. The numbers are computed from the data each time
+  it is read, over the newest `months` months that have data.
+- The app keeps a revision number in memory, starting at 1, that goes up after every queued
+  change. The dashboard polls `GET /api/revision` every 2 seconds while visible and reloads the
+  overview when the number differs; an older overview than the one shown is ignored. Changes
+  made by another process (`npm run sample-data`) don't raise it.
 - Money is integer cents. Outflow is negative, inflow positive; convert Plaid's opposite
   sign at the boundary. Dates are calendar dates, `YYYY-MM-DD`.
 - Writes are atomic: write a temporary file, then rename.
@@ -145,8 +154,8 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can read, set labels and suggest rules. It can't
-   approve proposals, connect banks, or change settings.
+   needs a per-launch token. The agent's token can read, set labels, suggest rules, and save and
+   remove charts. It can't approve proposals, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.

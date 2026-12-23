@@ -15,13 +15,24 @@ let revision = 1;
  * No rejection is left unhandled.
  */
 export function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  throw new Error("not implemented");
+  const p = queue.then(async () => {
+    const result = await task();
+    revision++;
+    return result;
+  }).catch((e) => {
+    revision++;
+    throw e;
+  });
+
+  queue = p.catch(() => {});
+
+  return p;
 }
 // FACTORY:END enqueue
 
 // FACTORY:BEGIN current-revision
 /** The current revision: 1 at start, plus 1 for every queued task that has settled. */
 export function currentRevision(): number {
-  throw new Error("not implemented");
+  return revision;
 }
 // FACTORY:END current-revision

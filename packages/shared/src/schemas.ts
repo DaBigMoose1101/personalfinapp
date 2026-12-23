@@ -136,7 +136,28 @@ export type ChartShape = {
  * with any `show`. Each message says the rule in words.
  */
 export function checkChartFields(value: ChartShape, ctx: z.RefinementCtx): void {
-  throw new Error("not implemented");
+  // type "line" requires groupBy "month"
+  if (value.type === "line" && value.groupBy !== "month") {
+    ctx.addIssue({ code: "custom", path: ["type"], message: '"line" type requires groupBy "month"' });
+  }
+
+  // groupBy "category" requires show exactly ["out"]
+  if (value.groupBy === "category") {
+    const valid = value.show.length === 1 && value.show[0] === "out";
+    if (!valid) {
+      ctx.addIssue({ code: "custom", path: ["show"], message: '"category" groupBy requires show exactly ["out"]' });
+    }
+  }
+
+  // groupBy "merchant" requires show exactly ["in"] or exactly ["out"]
+  if (value.groupBy === "merchant") {
+    const valid =
+      (value.show.length === 1 && value.show[0] === "in") ||
+      (value.show.length === 1 && value.show[0] === "out");
+    if (!valid) {
+      ctx.addIssue({ code: "custom", path: ["show"], message: '"merchant" groupBy requires show exactly ["in"] or exactly ["out"]' });
+    }
+  }
 }
 // FACTORY:END check-chart-fields
 

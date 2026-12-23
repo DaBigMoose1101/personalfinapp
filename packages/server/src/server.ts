@@ -89,7 +89,48 @@ async function respondToApi(
   authorization: string | undefined,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  throw new Error("not implemented");
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  const isAgentPath = path.startsWith("/api/agent/") && api.agentToken !== undefined;
+  const tokenToUse = isAgentPath && api.agentToken !== undefined ? api.agentToken : api.token;
+
+  if (!isAllowedToken(authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (isAgentPath) {
+    const reportName = path.slice("/api/agent/".length);
+    try {
+      const result = await readAgentReport(api.dir, reportName, query);
+      const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+      respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+    } catch (err) {
+      if (err instanceof DataFileError) {
+        respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+      } else {
+        respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+      }
+    }
+  } else if (path === "/api/revision") {
+    respond(res, 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), { "Cache-Control": "no-store" });
+  } else if (path !== "/api/overview") {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+  } else {
+    try {
+      const overview = await readOverview(api.dir);
+      respond(res, 200, JSON_TYPE, JSON.stringify(overview), { "Cache-Control": "no-store" });
+    } catch (err) {
+      if (err instanceof DataFileError) {
+        respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+      } else {
+        respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+      }
+    }
+  }
 }
 // FACTORY:END respond-to-api
 
