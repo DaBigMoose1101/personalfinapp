@@ -1,0 +1,286 @@
+{
+ "functions": [
+  {
+   "id": "read-session",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "request-app",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "fetch-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "send-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "dashboard",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "app",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "apply-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "use-changes",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "change-error",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "enqueue",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "label-transactions",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "propose-rule",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "set-user-label",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "approve-rule",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "reject-rule",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "remove-rule",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "clean-merchant",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "effective-labels",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "rule-effect",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "post-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "run-tool",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "create-mcp-server",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-label-sources",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-data-set",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-overview",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "spending-by-month",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "rules-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "write-sample-data",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "save-status",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "read-body",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "respond-to-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "handle-request",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "spending-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "list-proposal-ids",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "list-rule-proposals",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "write-rule-proposal",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "delete-rule-proposal",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "category-select",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "transaction-table",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "transactions-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "normalize-category-name",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "merchant-choices",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "categories-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "add-category",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "read-agent-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "category-label",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "categories-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  }
+ ]
+}

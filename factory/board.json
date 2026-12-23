@@ -63,6 +63,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "005-expense-labeling",
+      "title": "Expense labeling",
+      "branch": "factory/005-expense-labeling",
+      "builder": "a2ee2f62f54c534ae",
+      "stage": "merged",
+      "round": 6,
+      "maxRound": 6,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
