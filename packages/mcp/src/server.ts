@@ -3,9 +3,12 @@ import {
   accountsInput,
   cashFlowInput,
   categoriesInput,
+  chartIdInput,
   labelTransactionsInput,
+  listChartsInput,
   moneyFlowInput,
   proposeRuleInput,
+  saveChartInput,
   transactionsInput,
 } from "@finapp/shared/agent-inputs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -31,6 +34,10 @@ const CATEGORY_WARNING =
 
 /** What both changing tools are: they write, but never destroy, and repeating them changes nothing. */
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
+
+/** save_chart and remove_chart replace or delete what is there; only saving is safe to repeat. */
+const SAVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
+const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
 /** How to categorize: sent as the server's instructions, which every agent gets. */
 export const INSTRUCTIONS =
@@ -69,6 +76,18 @@ const DESCRIPTIONS = {
     "Suggests always labeling a merchant with one category. A rule does nothing until the user approves it in " +
     "the dashboard. `merchant` must be copied exactly from list_transactions. " +
     CATEGORY_WARNING,
+  save_chart:
+    "Creates a chart, or changes one. It appears in the open dashboard at once, and the app computes the " +
+    "numbers, so don't send any. Pass `chartId` (from list_charts) to change a chart instead of adding " +
+    "another. Copy category and merchant names exactly. A \"line\" chart needs `groupBy: \"month\"`; " +
+    "`groupBy: \"category\"` needs `show: [\"out\"]`; `groupBy: \"merchant\"` needs `show` to be " +
+    "[\"in\"] or [\"out\"]. `hasData: false` in the reply means the chart has nothing to draw.",
+  remove_chart:
+    "Removes a chart from the dashboard at once. Remove a chart only when the user asks. Get its `chartId` " +
+    "from list_charts.",
+  list_charts:
+    "The saved charts with their ids and settings, not their numbers. Use it to find the `chartId` of a chart " +
+    "to change or remove.",
 };
 
 /**
@@ -89,6 +108,7 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
   }
 }
 
+// FACTORY:BEGIN create-mcp-server
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seven
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
@@ -105,22 +125,12 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
  * The SDK validates the arguments first. Does not read anything or contact the app while being
  * created.
+ * Ten tools in all; three more, registered the same way:
+ * - list_charts: listChartsInput, annotations { readOnlyHint: true }, fetchReport name "charts"
+ * - save_chart: saveChartInput, annotations SAVES, sendChange name "save-chart"
+ * - remove_chart: chartIdInput, annotations REMOVES, sendChange name "remove-chart"
  */
 export function createMcpServer(dataDir: string): McpServer {
-  const server = new McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS });
-  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true } },
-    (args) => runTool(() => fetchReport(dataDir, "categories", args)));
-  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
-    (args) => runTool(() => fetchReport(dataDir, "accounts", args)));
-  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
-    (args) => runTool(() => fetchReport(dataDir, "transactions", args)));
-  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
-    (args) => runTool(() => fetchReport(dataDir, "cash-flow", args)));
-  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
-    (args) => runTool(() => fetchReport(dataDir, "money-flow", args)));
-  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES },
-    (args) => runTool(() => sendChange(dataDir, "label-transactions", args)));
-  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES },
-    (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
-  return server;
+  throw new Error("not implemented");
 }
+// FACTORY:END create-mcp-server

@@ -6,6 +6,7 @@ import { readAgentReport } from "./agent-api.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
+import { currentRevision } from "./queue.ts";
 import { contentTypeFor, resolveStaticPath } from "./static.ts";
 import { DataFileError } from "./storage.ts";
 
@@ -59,6 +60,7 @@ function respond(
   res.end(body);
 }
 
+// FACTORY:BEGIN respond-to-api
 /**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`
  * is the request path without its query: "/api" or starting with "/api/". `query` is the text
@@ -76,6 +78,9 @@ function respond(
  * The data is read on every call. Errors are TEXT_PLAIN. Every reply is sent with respond() and
  * the extra header "Cache-Control": "no-store" (which replaces the one in SECURITY_HEADERS).
  * Never rejects. Logs nothing.
+ * One more case, after the agent paths and before the overview: `path` exactly "/api/revision":
+ * 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), with no-store like every reply.
+ * It reads no data, so it works when a data file is damaged.
  */
 async function respondToApi(
   res: ServerResponse,
@@ -84,47 +89,9 @@ async function respondToApi(
   authorization: string | undefined,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  if (api === undefined) {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  const isAgentPath = path.startsWith("/api/agent/") && api.agentToken !== undefined;
-  const tokenToUse = isAgentPath && api.agentToken !== undefined ? api.agentToken : api.token;
-
-  if (!isAllowedToken(authorization, tokenToUse)) {
-    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  if (isAgentPath) {
-    const reportName = path.slice("/api/agent/".length);
-    try {
-      const result = await readAgentReport(api.dir, reportName, query);
-      const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
-      respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
-    } catch (err) {
-      if (err instanceof DataFileError) {
-        respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
-      } else {
-        respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
-      }
-    }
-  } else if (path !== "/api/overview") {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-  } else {
-    try {
-      const overview = await readOverview(api.dir);
-      respond(res, 200, JSON_TYPE, JSON.stringify(overview), { "Cache-Control": "no-store" });
-    } catch (err) {
-      if (err instanceof DataFileError) {
-        respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
-      } else {
-        respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
-      }
-    }
-  }
+  throw new Error("not implemented");
 }
+// FACTORY:END respond-to-api
 
 /**
  * The request's whole body as UTF-8 text (join the chunks as Buffers before decoding), or null

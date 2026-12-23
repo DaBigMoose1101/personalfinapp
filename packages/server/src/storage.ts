@@ -7,6 +7,7 @@ import {
   categoriesSchema,
   labelsSchema,
   liabilitiesSchema,
+  chartSpecSchema,
   ruleProposalSchema,
   rulesSchema,
   transactionSchema,
@@ -16,6 +17,7 @@ import {
   type Liability,
   type RuleProposal,
   type Transaction,
+  type ChartSpec,
 } from "@finapp/shared/schemas";
 import type { z } from "zod";
 
@@ -424,3 +426,49 @@ export async function deleteRuleProposal(dir: string, id: string): Promise<void>
   const filePath = join(dir, "proposals", `${id}.json`);
   await rm(filePath, { force: true });
 }
+
+// FACTORY:BEGIN list-chart-ids
+/**
+ * The ids of the saved charts in data set directory `dir`, sorted: every entry of <dir>/charts
+ * named <id>.json where <id> matches PROPOSAL_ID (a lowercase UUID). Exactly the rules of
+ * listProposalIds: other names and directories are ignored, files are not opened, a missing
+ * directory gives [], other file system errors pass through.
+ */
+export async function listChartIds(dir: string): Promise<string[]> {
+  throw new Error("not implemented");
+}
+// FACTORY:END list-chart-ids
+
+// FACTORY:BEGIN list-charts
+/**
+ * The saved charts, in listChartIds order. Each charts/<id>.json is read with readDataFile and
+ * a DataFile named "charts/<id>.json" whose schema is chartSpecSchema.nullable() and whose
+ * empty() gives null, so a file that disappears after the listing is skipped and a damaged one
+ * rejects with DataFileError. Like listRuleProposals.
+ */
+export async function listCharts(dir: string): Promise<{ id: string; spec: ChartSpec }[]> {
+  throw new Error("not implemented");
+}
+// FACTORY:END list-charts
+
+// FACTORY:BEGIN write-chart
+/**
+ * Writes <dir>/charts/<id>.json with writeDataFile (name "charts/<id>.json", schema
+ * chartSpecSchema). If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad chart id")
+ * before touching the disk.
+ */
+export async function writeChart(dir: string, id: string, spec: ChartSpec): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END write-chart
+
+// FACTORY:BEGIN delete-chart
+/**
+ * Removes <dir>/charts/<id>.json. A missing file is fine; other file system errors pass
+ * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad chart id") before
+ * touching the disk.
+ */
+export async function deleteChart(dir: string, id: string): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END delete-chart

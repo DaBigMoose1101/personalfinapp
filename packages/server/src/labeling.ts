@@ -5,6 +5,7 @@ import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "@finap
 import { effectiveLabels, ruleEffect } from "@finapp/shared/labels";
 import type { Category, Label } from "@finapp/shared/schemas";
 import { readLabelSources } from "./overview.ts";
+import { enqueue } from "./queue.ts";
 import {
   CATEGORIES_FILE,
   deleteRuleProposal,
@@ -16,12 +17,12 @@ import {
   writeRuleProposal,
 } from "./storage.ts";
 
-const NO_MATCH = "No transaction has that merchant. Copy it exactly from list_transactions.";
+export const NO_MATCH = "No transaction has that merchant. Copy it exactly from list_transactions.";
 const RULE_EXISTS = "That rule already exists.";
 const NO_TRANSACTION = "That transaction no longer exists.";
 const NO_PROPOSAL = "That suggestion is no longer waiting.";
 const NO_RULE = "That rule no longer exists.";
-const NO_CATEGORY = "No category has that name. Copy it exactly from get_categories.";
+export const NO_CATEGORY = "No category has that name. Copy it exactly from get_categories.";
 const BAD_NAME = "A category needs 1 to 40 characters with a letter or number, and can't reuse a built-in name.";
 const CATEGORY_EXISTS = "You already have that category.";
 const TOO_MANY = "You already have 50 categories, which is the most allowed.";
@@ -37,20 +38,6 @@ constructor(status: 400 | 404, message: string) {
   super(message);
   this.status = status;
 }
-}
-
-/** Settles when the last queued change has finished; never rejects. */
-let queue: Promise<unknown> = Promise.resolve();
-
-/**
- * Runs `task` after every task queued before it has settled, one at a time, and resolves or
- * rejects exactly as `task` does. A rejected task does not stop later ones: set `queue` to a
- * promise that never rejects (for example result.catch(() => {})).
- */
-function enqueue<T>(task: () => Promise<T>): Promise<T> {
-  const result = queue.then(task);
-  queue = result.catch(() => {});
-  return result;
 }
 
 /**

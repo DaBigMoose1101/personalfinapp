@@ -1,19 +1,22 @@
 // Reading a data set: the data behind the dashboard, the reports and the changes.
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
+import { chartData } from "@finapp/shared/charts";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
-import type { Account, Transaction } from "@finapp/shared/schemas";
+import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
   CATEGORIES_FILE,
   LABELS_FILE,
+  listCharts,
   listRuleProposals,
   listTransactionMonths,
   readDataFile,
   readTransactions,
   RULES_FILE,
 } from "./storage.ts";
+import { currentRevision } from "./queue.ts";
 
 /**
  * The raw stored data of one data set directory (`dir`), read through storage.ts: accounts
@@ -53,6 +56,17 @@ export async function readDataSet(dir: string): Promise<DataSet> {
   };
 }
 
+// FACTORY:BEGIN sort-charts
+/**
+ * A new array with the charts sorted by spec.title, then id, both ascending with plain < (not
+ * localeCompare). Does not change its input.
+ */
+export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: readonly T[]): T[] {
+  throw new Error("not implemented");
+}
+// FACTORY:END sort-charts
+
+// FACTORY:BEGIN read-overview
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
@@ -70,68 +84,13 @@ export async function readDataSet(dir: string): Promise<DataSet> {
  * rules and ruleProposals are sorted by merchant with plain < (not localeCompare).
  * Missing files or a missing directory give empty arrays. Writes and creates nothing. Storage
  * errors pass through unchanged.
+ * Also:
+ * - revision: currentRevision(), read BEFORE any file (the first statement), so a change made
+ *   during the read causes one more refresh instead of being missed;
+ * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
+ *   transactions: the sorted transactions, labels: effective }, spec) }.
  */
 export async function readOverview(dir: string): Promise<Overview> {
-  const sources = await readLabelSources(dir);
-  const effective = effectiveLabels(sources);
-
-  // Sort transactions by date then id, both descending
-  const sortedTransactions = [...sources.transactions].sort((a, b) => {
-    if (a.date < b.date) return 1;
-    if (a.date > b.date) return -1;
-    if (a.id < b.id) return 1;
-    if (a.id > b.id) return -1;
-    return 0;
-  });
-
-  // Build overview transactions with category from effective labels
-  const overviewTransactions: OverviewTransaction[] = sortedTransactions.map((tx) => ({
-    ...tx,
-    category: Object.hasOwn(effective, tx.id) ? effective[tx.id]!.category : null,
-  }));
-
-  // Read categories from CATEGORIES_FILE
-  const categories = await readDataFile(dir, CATEGORIES_FILE);
-
-  // Cash flow and spending
-  const cashFlow = monthlyCashFlow(sources.accounts, sortedTransactions, effective);
-  const spending = spendingByMonth({
-    accounts: sources.accounts,
-    transactions: sortedTransactions,
-    labels: effective,
-  });
-
-  // Rules: one per entry of sources.rules, sorted by merchant
-  const rules: Overview["rules"] = Object.entries(sources.rules)
-    .map(([merchant, category]) => ({
-      merchant,
-      category,
-      matching: ruleEffect(sources, merchant, category).matching,
-    }))
-    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
-
-  // Rule proposals: one per waiting proposal, sorted by merchant
-  const proposals = await listRuleProposals(dir);
-  const ruleProposals: Overview["ruleProposals"] = proposals
-    .map(({ id, proposal }) => {
-      const { matching, changing } = ruleEffect(sources, proposal.merchant, proposal.category);
-      return {
-        id,
-        merchant: proposal.merchant,
-        category: proposal.category,
-        matching,
-        changing,
-      };
-    })
-    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
-
-  return {
-    accounts: sources.accounts,
-    transactions: overviewTransactions,
-    cashFlow,
-    categories,
-    spending,
-    rules,
-    ruleProposals,
-  };
+  throw new Error("not implemented");
 }
+// FACTORY:END read-overview

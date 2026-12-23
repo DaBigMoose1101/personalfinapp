@@ -1,7 +1,8 @@
 // What GET /api/overview replies with. Types only.
 import type { MonthlyCashFlow } from "./cash-flow.ts";
+import type { ChartData } from "./charts.ts";
 import type { MonthlySpending } from "./reports.ts";
-import type { Account, Category, Transaction } from "./schemas.ts";
+import type { Account, Category, ChartSpec, Transaction } from "./schemas.ts";
 
 export type OverviewTransaction = Transaction & { category: Category | null };
 
@@ -11,7 +12,12 @@ export type OverviewRule = { merchant: string; category: Category; matching: num
 /** A suggested rule waiting for the user; `matching` and `changing` are ruleEffect's counts. */
 export type OverviewRuleProposal = OverviewRule & { id: string; changing: number };
 
+/** A saved chart with its numbers. */
+export type OverviewChart = { id: string; spec: ChartSpec; data: ChartData };
+
 export interface Overview {
+  /** Goes up with every change the app makes; see GET /api/revision. */
+  revision: number;
   accounts: Account[];
   transactions: OverviewTransaction[];
   cashFlow: MonthlyCashFlow[];
@@ -22,4 +28,6 @@ export interface Overview {
   rules: OverviewRule[];
   /** Sorted by merchant (plain <). */
   ruleProposals: OverviewRuleProposal[];
+  /** Sorted by title, then id (plain <). */
+  charts: OverviewChart[];
 }

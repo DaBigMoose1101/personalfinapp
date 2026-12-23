@@ -5,6 +5,7 @@
 // balanceCents follows the same rule, so money owed is negative, and posted transactions add
 // up to the change in balance.
 import { z } from "zod";
+import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
 
 export { CATEGORIES };
@@ -93,3 +94,52 @@ export const ruleProposalSchema = z.strictObject({
   category: categorySchema,
 });
 export type RuleProposal = z.infer<typeof ruleProposalSchema>;
+
+/** What a chart can show: money in, money out, or in minus out. */
+const chartValue = z.enum(["in", "out", "net"]);
+/** Categories that are never money in or out, so a chart of one would always be empty. */
+const NEVER_IN_OR_OUT = ["transfer", "card_payment", "loan_payment"];
+
+/**
+ * The fields of a chart spec, shared by chartSpecSchema and the save_chart tool's input (which
+ * adds a default and a chartId). Use them with checkChartFields.
+ */
+export const chartFields = {
+  title: z.string().min(1).max(80).refine((value) => cleanBankText(value) === value),
+  type: z.enum(["bar", "line"]),
+  show: z
+    .array(chartValue)
+    .min(1)
+    .max(3)
+    .refine((values) => new Set(values).size === values.length),
+  groupBy: z.enum(["month", "category", "merchant"]),
+  months: z.int().min(1).max(36),
+  category: categorySchema.refine((value) => !NEVER_IN_OR_OUT.includes(value)).optional(),
+  merchant: z.string().min(1).max(240).refine((value) => value !== "__proto__").optional(),
+};
+
+/** The fields that limit one another. */
+export type ChartShape = {
+  type: "bar" | "line";
+  show: ("in" | "out" | "net")[];
+  groupBy: "month" | "category" | "merchant";
+};
+
+// FACTORY:BEGIN check-chart-fields
+/**
+ * The rules between a chart's fields, for superRefine. Adds one issue per broken rule with
+ * ctx.addIssue({ code: "custom", path: [...], message }), and never throws:
+ * - type "line" with a groupBy other than "month": path ["type"];
+ * - groupBy "category" with a `show` other than exactly ["out"]: path ["show"];
+ * - groupBy "merchant" with a `show` other than exactly ["in"] or exactly ["out"]: path ["show"].
+ * These are about groupBy, not about the optional category and merchant filters, which may go
+ * with any `show`. Each message says the rule in words.
+ */
+export function checkChartFields(value: ChartShape, ctx: z.RefinementCtx): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END check-chart-fields
+
+/** charts/<uuid>.json: what one chart shows. The numbers are computed when it is read. */
+export const chartSpecSchema = z.strictObject(chartFields).superRefine(checkChartFields);
+export type ChartSpec = z.infer<typeof chartSpecSchema>;

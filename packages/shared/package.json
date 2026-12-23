@@ -15,7 +15,8 @@
     "./agent-inputs": "./src/agent-inputs.ts",
     "./reports": "./src/reports.ts",
     "./categories": "./src/categories.ts",
-    "./labels": "./src/labels.ts"
+    "./labels": "./src/labels.ts",
+    "./charts": "./src/charts.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

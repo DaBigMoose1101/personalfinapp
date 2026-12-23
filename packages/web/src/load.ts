@@ -72,3 +72,15 @@ export async function postChange(token: string, path: string, body: unknown): Pr
     return { status: "error", message: NOT_RUNNING };
   }
 }
+
+// FACTORY:BEGIN load-revision
+/**
+ * Requests "/api/revision" once with fetch, passing `signal` and the header
+ * Authorization: "Bearer <token>". Status 200: the `revision` of the reply's JSON (null if it is
+ * not a number). Status 401: "locked". Any other status, or fetch or reading the reply failing
+ * (also when aborted): null. Never rejects.
+ */
+export async function loadRevision(token: string, signal: AbortSignal): Promise<number | "locked" | null> {
+  throw new Error("not implemented");
+}
+// FACTORY:END load-revision

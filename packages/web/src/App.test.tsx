@@ -17,6 +17,8 @@ const tx = (n: number, fields: Partial<OverviewTransaction> = {}): OverviewTrans
 });
 
 const OVERVIEW: Overview = {
+  revision: 1,
+  charts: [],
   accounts: [
     account("chk", "Everyday", "checking", 123456),
     account("sav", "Rainy", "savings", 600000),
@@ -153,7 +155,7 @@ describe("App states", () => {
   });
 
   it("says there are no accounts yet", async () => {
-    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [] }));
+    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: 1, charts: [] }));
     render(<App token={TOKEN} />);
     await screen.findByRole("heading", { level: 2, name: "No accounts yet" });
     expect(screen.getByText("Run npm run sample-data in the project folder, then reload this page.")).toBeTruthy();
@@ -167,7 +169,7 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Accounts", "Money in and out", "Spending by category", "Your categories", "Transactions",
+      "Accounts", "Money in and out", "Spending by category", "Charts", "Your categories", "Transactions",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });

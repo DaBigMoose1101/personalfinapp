@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, listChartsInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -8,8 +8,8 @@ import {
   ReportInputError,
   transactionsReport,
 } from "@finapp/shared/reports";
-import { readDataSet, readLabelSources } from "./overview.ts";
-import { CATEGORIES_FILE, readDataFile } from "./storage.ts";
+import { readDataSet, readLabelSources, sortCharts } from "./overview.ts";
+import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
 
 export type AgentReply = { status: 200 | 400 | 404; body: string };
 
@@ -57,6 +57,28 @@ function parseQuery(query: string): Record<string, unknown> | null {
   return Object.fromEntries(pairs);
 }
 
+// FACTORY:BEGIN charts-report
+/**
+ * The saved charts for the agent: listCharts(dir) in sortCharts order, each as { id, type,
+ * show, groupBy, months, category, untrusted: { title, merchant } }, with category and
+ * merchant null when the spec has none. Exactly these keys.
+ */
+export async function chartsReport(dir: string): Promise<{
+  charts: {
+    id: string;
+    type: string;
+    show: string[];
+    groupBy: string;
+    months: number;
+    category: string | null;
+    untrusted: { title: string; merchant: string | null };
+  }[];
+}> {
+  throw new Error("not implemented");
+}
+// FACTORY:END charts-report
+
+// FACTORY:BEGIN read-agent-report
 /**
  * Answers one agent request. `name` is "categories", "accounts", "transactions", "cash-flow" or
  * "money-flow". "categories" uses categoriesInput and categoriesReport(await
@@ -73,85 +95,10 @@ function parseQuery(query: string): Record<string, unknown> | null {
  * - the report throws ReportInputError: 400 with that error's message;
  * - success: 200, JSON.stringify of the report.
  * Storage errors (DataFileError and others) are not caught; they pass through.
+ * Also `name` "charts": the schema is listChartsInput (checked like the others), and success is
+ * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow") {
-    return { status: 404, body: "Not found" };
-  }
-
-  const parsed = parseQuery(query);
-  if (parsed === null) {
-    return { status: 400, body: "Invalid input" };
-  }
-
-  const invalid = (error: { issues: { path: PropertyKey[] }[] }): AgentReply => {
-    const path = error.issues[0]?.path.join(".") ?? "";
-    return { status: 400, body: path ? `Invalid input: ${path}` : "Invalid input" };
-  };
-
-  if (name === "categories") {
-    const result = categoriesInput.safeParse(parsed);
-    if (!result.success) return invalid(result.error);
-    const sources = await readLabelSources(dir);
-    const categoriesData = await readDataFile(dir, CATEGORIES_FILE);
-    try {
-      return { status: 200, body: JSON.stringify(categoriesReport(sources, categoriesData, result.data)) };
-    } catch (err) {
-      if (err instanceof ReportInputError) {
-        return { status: 400, body: err.message };
-      }
-      throw err;
-    }
-  }
-
-  if (name === "accounts") {
-    const result = accountsInput.safeParse(parsed);
-    if (!result.success) return invalid(result.error);
-    const data = await readDataSet(dir);
-    return { status: 200, body: JSON.stringify(accountsReport(data)) };
-  }
-
-  if (name === "transactions") {
-    const result = transactionsInput.safeParse(parsed);
-    if (!result.success) return invalid(result.error);
-    const data = await readDataSet(dir);
-    try {
-      return { status: 200, body: JSON.stringify(transactionsReport(data, result.data)) };
-    } catch (err) {
-      if (err instanceof ReportInputError) {
-        return { status: 400, body: err.message };
-      }
-      throw err;
-    }
-  }
-
-  if (name === "cash-flow") {
-    const result = cashFlowInput.safeParse(parsed);
-    if (!result.success) return invalid(result.error);
-    const data = await readDataSet(dir);
-    try {
-      return { status: 200, body: JSON.stringify(cashFlowReport(data, result.data)) };
-    } catch (err) {
-      if (err instanceof ReportInputError) {
-        return { status: 400, body: err.message };
-      }
-      throw err;
-    }
-  }
-
-  if (name === "money-flow") {
-    const result = moneyFlowInput.safeParse(parsed);
-    if (!result.success) return invalid(result.error);
-    const data = await readDataSet(dir);
-    try {
-      return { status: 200, body: JSON.stringify(moneyFlowReport(data, result.data)) };
-    } catch (err) {
-      if (err instanceof ReportInputError) {
-        return { status: 400, body: err.message };
-      }
-      throw err;
-    }
-  }
-
-  return { status: 404, body: "Not found" };
+  throw new Error("not implemented");
 }
+// FACTORY:END read-agent-report
