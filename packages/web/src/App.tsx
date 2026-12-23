@@ -11,6 +11,18 @@ import type { ReactElement } from "react";
  * No buttons, links or inline styles.
  */
 export function App(): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <header>
+        <h1>{APP_NAME}</h1>
+      </header>
+      <main>
+        <section className="empty-state">
+          <h2>No accounts yet</h2>
+          <p>Your accounts, transactions and charts will appear here.</p>
+        </section>
+      </main>
+    </>
+  );
 }
 // FACTORY:END app

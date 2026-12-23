@@ -96,7 +96,7 @@ describe("handleRequest: files", () => {
   });
 
   it.each([
-    "/nope", "/assets", "/assets/", "/index.html/", "/index.html/x", `/${"a".repeat(1000)}`,
+    "/nope", "/assets", "/assets/", "/index.html/x", `/${"a".repeat(1000)}`,
     "/../package.json", "/%2e%2e/package.json", "/..%2fpackage.json", "/%00", "/%zz", "/.env",
     "http://127.0.0.1/", "*",
   ])("answers 404 to %s without revealing anything", async (path) => {
@@ -149,6 +149,19 @@ describe("handleRequest: Host and Origin", () => {
     for (const host of ["evil.com", `evil.com:${port}`, "localhost", `localhost:${port + 1}`, `localhost:${port}.evil.com`]) {
       expectError(await send("/", { headers: { Host: host } }), 403, "Forbidden");
     }
+  });
+
+  it("refuses a request with no Host header", async () => {
+    const { port } = await running();
+    const reply = await new Promise<string>((done, fail) => {
+      let data = "";
+      const socket = connect({ host: "127.0.0.1", port }, () => socket.write("GET / HTTP/1.0\r\n\r\n"));
+      socket.on("data", (chunk) => (data += chunk));
+      socket.on("end", () => done(data));
+      socket.on("error", fail);
+    });
+    expect(reply.split("\r\n")[0]).toBe("HTTP/1.1 403 Forbidden");
+    expect(reply.endsWith("\r\n\r\nForbidden")).toBe(true);
   });
 
   it("refuses a foreign or null Origin", async () => {

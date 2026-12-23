@@ -10,7 +10,34 @@ import { extname, resolve, sep } from "node:path";
  * starting with ".", or would resolve outside `root`.
  */
 export function resolveStaticPath(root: string, urlPath: string): string | null {
-  throw new Error("not implemented");
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+
+  if (!decoded.startsWith("/")) return null;
+  if (decoded.includes("\0")) return null;
+  if (decoded.includes("\\")) return null;
+
+  // Check each segment for starting with "."
+  const segments = decoded.split("/");
+  for (const seg of segments) {
+    if (seg.startsWith(".")) return null;
+  }
+
+  // "/" maps to index.html
+  const filePath = decoded === "/" ? "/index.html" : decoded;
+  const resolved = resolve(root, "." + filePath);
+
+  // Ensure it stays within root
+  const resolvedRoot = resolve(root, ".");
+  if (!resolved.startsWith(resolvedRoot + sep) && resolved !== resolvedRoot) {
+    return null;
+  }
+
+  return resolved;
 }
 // FACTORY:END resolve-static-path
 
@@ -23,6 +50,16 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
  * is "application/octet-stream". Never throws.
  */
 export function contentTypeFor(filePath: string): string {
-  throw new Error("not implemented");
+  const ext = extname(filePath).toLowerCase();
+  switch (ext) {
+    case ".html": return "text/html; charset=utf-8";
+    case ".css": return "text/css; charset=utf-8";
+    case ".js": return "text/javascript; charset=utf-8";
+    case ".svg": return "image/svg+xml";
+    case ".png": return "image/png";
+    case ".ico": return "image/x-icon";
+    case ".woff2": return "font/woff2";
+    default: return "application/octet-stream";
+  }
 }
 // FACTORY:END content-type-for

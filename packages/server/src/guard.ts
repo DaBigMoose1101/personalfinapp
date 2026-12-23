@@ -5,7 +5,13 @@
  * wrong port, surrounding spaces, or lookalikes such as "localhost:4827.evil.com".
  */
 export function isAllowedHost(host: string | undefined, port: number): boolean {
-  throw new Error("not implemented");
+  if (typeof host !== "string") return false;
+
+  const lower = host.toLowerCase();
+  const expected1 = "127.0.0.1:" + port;
+  const expected2 = "localhost:" + port;
+
+  return lower === expected1 || lower === expected2;
 }
 // FACTORY:END is-allowed-host
 
@@ -16,6 +22,11 @@ export function isAllowedHost(host: string | undefined, port: number): boolean {
  * "http://localhost:<port>" (case-sensitive). "null", "" and https: origins are false.
  */
 export function isAllowedOrigin(origin: string | undefined, port: number): boolean {
-  throw new Error("not implemented");
+  if (origin === undefined) return true;
+
+  const expected1 = "http://127.0.0.1:" + port;
+  const expected2 = "http://localhost:" + port;
+
+  return origin === expected1 || origin === expected2;
 }
 // FACTORY:END is-allowed-origin
