@@ -31,6 +31,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "003-dashboard-sample-data",
+      "title": "Dashboard with sample data",
+      "branch": "factory/003-dashboard-sample-data",
+      "builder": "a4a12a7a736966840",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
