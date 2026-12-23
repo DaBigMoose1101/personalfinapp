@@ -39,6 +39,12 @@ const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: t
 const SAVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
 const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
+/**
+ * Claude Code writes a tool result over about 50,000 characters to a file under the user's home,
+ * even with persistSession off. This raises a tool's limit to Claude Code's maximum.
+ */
+const RESULT_META = { "anthropic/maxResultSizeChars": 500_000 };
+
 /** How to categorize: sent as the server's instructions, which every agent gets. */
 export const INSTRUCTIONS =
   "To categorize transactions, first call get_categories: it lists the category names, including the user's own, " +
@@ -109,6 +115,7 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
   }
 }
 
+// FACTORY:BEGIN create-mcp-server
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly ten
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
@@ -125,6 +132,8 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
  * The SDK validates the arguments first. Does not read anything or contact the app while being
  * created.
+ * Every tool's config also has _meta: RESULT_META, so that Claude Code gives the model the whole
+ * result and never saves it to a file of its own.
  * The chart tools, registered the same way:
  * - list_charts: listChartsInput, annotations { readOnlyHint: true }, fetchReport name "charts"
  * - save_chart: saveChartInput, annotations SAVES, sendChange name "save-chart"
@@ -154,3 +163,4 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   return server;
 }
+// FACTORY:END create-mcp-server

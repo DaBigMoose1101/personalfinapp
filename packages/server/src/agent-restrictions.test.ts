@@ -35,7 +35,7 @@ let envFile: string;
 let besideFile: string;
 let dataFile: string;
 let api: FakeApi;
-let script: Block[];
+let script: (Block | Block[])[];
 let override: Reply | undefined;
 let texts: string[];
 let tools: string[];
@@ -48,7 +48,7 @@ function answer(request: MessagesRequest): Reply {
   if (override) return override;
   if (!request.tools?.length) return { blocks: [{ type: "text", text: "Title" }] };
   const block = script.shift();
-  return { blocks: [block ?? { type: "text", text: "finished" }] };
+  return { blocks: [block ?? { type: "text" as const, text: "finished" }].flat() };
 }
 
 beforeEach(async () => {
@@ -256,7 +256,7 @@ describe("the real agent", SLOW, () => {
       await writeFile(join(dataDir, "agent-session.json"), JSON.stringify({ port: server.port, token: AGENT_TOKEN }));
       script = [call("t_accounts", "mcp__personalfinapp__get_accounts", {})];
       const agent = await start();
-      await expect(agent.prompt("accounts?")).resolves.toBe("end_turn");
+      await expect(agent.prompt("MARK_QUESTION accounts?")).resolves.toBe("end_turn");
       const result = resultFor("t_accounts");
       expect(result.is_error).not.toBe(true);
       expect(names.length).toBeGreaterThan(0);
@@ -267,10 +267,59 @@ describe("the real agent", SLOW, () => {
       for (const entry of await readdir(home, { recursive: true, withFileTypes: true })) {
         if (!entry.isFile()) continue;
         const content = await readFile(join(entry.parentPath, entry.name), "utf8");
-        for (const name of names) expect(content, entry.name).not.toContain(name);
+        for (const name of [...names, "MARK_QUESTION"]) expect(content, entry.name).not.toContain(name);
       }
     } finally {
       await server?.close();
+    }
+  });
+
+  /** A stand-in for the running app that answers every report with `report`. */
+  async function appAnswering(report: string) {
+    const app = createHttpServer((_request, response) => {
+      response.writeHead(200, { "Content-Type": "application/json" });
+      response.end(report);
+    });
+    await new Promise<void>((done) => app.listen(0, "127.0.0.1", done));
+    const { port } = app.address() as { port: number };
+    await writeFile(join(dataDir, "agent-session.json"), JSON.stringify({ port, token: AGENT_TOKEN }));
+    return () => { app.closeAllConnections(); app.close(); };
+  }
+
+  async function expectNoFileUnderHome(marker: string) {
+    for (const entry of await readdir(home, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const content = await readFile(join(entry.parentPath, entry.name), "utf8").catch(() => "");
+      expect(content.includes(marker), join(entry.parentPath, entry.name)).toBe(false);
+    }
+  }
+
+  // Claude Code saves a tool result it finds too large to a file, despite persistSession: false.
+  const merchants = (count: number) =>
+    JSON.stringify({ merchants: Array.from({ length: count }, (_, i) => ({ merchant: `MARK_SHOP ${i} ${"x".repeat(200)}`, use: "dining" })) });
+  const contentText = (id: string) => JSON.stringify(resultFor(id).content);
+
+  it.each([
+    ["one large result", [["get_categories"]], 250],
+    ["a result near the largest a report can be", [["get_categories"]], 1000],
+    [
+      "several large results at once",
+      [["get_categories", "get_accounts", "list_transactions", "get_cash_flow", "get_money_flow", "list_charts"]],
+      400,
+    ],
+  ])("keeps %s out of files, and gives the model all of it (AC6)", async (_name, turns, count) => {
+    const report = merchants(count);
+    expect(report.length).toBeGreaterThan(50_000);
+    const stop = await appAnswering(report);
+    try {
+      script = turns.map((names) => names.map((name) => call(`t_${name}`, `mcp__personalfinapp__${name}`, {})));
+      const agent = await start();
+      await expect(agent.prompt("categories?")).resolves.toBe("end_turn");
+      // Looked at before close(), which would remove the session's folder.
+      await expectNoFileUnderHome("MARK_SHOP");
+      for (const name of turns.flat()) expect(contentText(`t_${name}`), name).toContain(`MARK_SHOP ${count - 1} `);
+    } finally {
+      stop();
     }
   });
 

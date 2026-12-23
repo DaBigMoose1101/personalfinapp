@@ -227,9 +227,10 @@ function spawnAdapter(env: NodeJS.ProcessEnv, agentDir: string): ChildProcess {
  * process.kill(-pid, "SIGTERM"), then check every 50 ms with process.kill(-pid, 0) until it
  * throws (the group is gone) — then resolve. If the group is still there after KILL_AFTER_MS,
  * process.kill(-pid, "SIGKILL") and resolve once it is gone (or after one more second).
- * Every process.kill is in try/catch.
+ * Every process.kill is in try/catch. Once it resolves, no timer or interval is left: the group
+ * id may be reused, so nothing may signal it later.
  */
-function killGroup(child: ChildProcess): Promise<void> {
+export function killGroup(child: ChildProcess): Promise<void> {
   return new Promise<void>((resolve) => {
     if (child.pid === undefined) {
       resolve();

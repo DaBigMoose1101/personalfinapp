@@ -1,5 +1,5 @@
 import { PassThrough, Readable, Writable } from "node:stream";
-import type { ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
@@ -7,7 +7,7 @@ import type { PermissionOption, SessionUpdate } from "@agentclientprotocol/sdk";
 import { AGENT_TOOL_NAMES } from "@finapp/shared/agent-tools";
 import { describe, expect, it, vi } from "vitest";
 import {
-  agentEnv, connectClient, decidePermission, guardInput, ourToolName, toChatError, toolNameFromMeta, withDeadline,
+  agentEnv, connectClient, decidePermission, guardInput, KILL_AFTER_MS, killGroup, ourToolName, toChatError, toolNameFromMeta, withDeadline,
 } from "./agent-process.ts";
 import { ChatError, NOT_STARTED, SIGN_IN, SignInError } from "./chat.ts";
 
@@ -218,6 +218,22 @@ describe("connectClient", () => {
     await expect(fake.agent.client.request(acp.methods.client.fs.writeTextFile, { sessionId: "s", path: "/tmp/x", content: "" })).rejects.toMatchObject(notFound);
     await expect(fake.agent.client.request(acp.methods.client.terminal.create, { sessionId: "s", command: "ls" })).rejects.toMatchObject(notFound);
     fake.close();
+  });
+});
+
+describe("killGroup", () => {
+  it("never signals the group again once it is gone", { timeout: 10_000 }, async () => {
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+    const kill = vi.spyOn(process, "kill");
+    try {
+      await killGroup(child);
+      const calls = kill.mock.calls.length;
+      await new Promise((done) => setTimeout(done, KILL_AFTER_MS + 300));
+      expect(kill.mock.calls.length).toBe(calls);
+    } finally {
+      kill.mockRestore();
+      child.kill("SIGKILL");
+    }
   });
 });
 

@@ -13,6 +13,7 @@ describe("tool names", () => {
     await client.connect(clientSide);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([...AGENT_TOOL_NAMES].sort());
+    for (const tool of tools) expect(tool._meta, tool.name).toEqual({ "anthropic/maxResultSizeChars": 500_000 });
     await client.close();
   });
 });

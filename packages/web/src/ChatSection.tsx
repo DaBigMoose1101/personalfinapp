@@ -1,7 +1,7 @@
 // The "Ask Claude" section: the conversation and the message box.
 import type { AgentToolName } from "@finapp/shared/agent-tools";
 import { MAX_CHAT_TEXT, type ChatMessage } from "@finapp/shared/chat";
-import { useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { useChat } from "./chat.ts";
 
 /** The line shown when Claude used a tool. */
@@ -27,7 +27,8 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
  * - a "tool" message: <p className="chat-tool">{TOOL_PHRASES[name]}</p>.
  * The box follows new text only if it was already scrolled to the end: keep a ref `atEnd`
  * (initially true), set in onScroll to scrollHeight - scrollTop - clientHeight <= 4; in a
- * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight.
+ * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight. An empty
+ * `messages` (a new chat) sets atEnd back to true.
  */
 export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement {
   const logRef = useRef<HTMLDivElement>(null);
@@ -88,6 +89,12 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
  * and clears the box only if that resolved true (and the box still holds what was sent).
  * In the textarea, Enter without Shift does preventDefault and submits; Shift+Enter adds a line;
  * an Enter during IME composition (event.nativeEvent.isComposing, or keyCode 229) does nothing.
+ * The box is cleared with a functional update, setText((current) => current === sent ? "" :
+ * current), so what was typed while the send was in flight is kept.
+ * Focus is never lost to the page body: clicking Stop or New chat also focuses the textarea (a
+ * ref). And the Stop button, which also disappears by itself when the answer ends, has a stable
+ * callback ref (useCallback with [] deps, never inline) that returns a cleanup: if
+ * document.activeElement is that button when the ref is detached, focus the textarea.
  */
 export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
   const { chat, problem, send, stop, reset } = useChat(token, onLocked);

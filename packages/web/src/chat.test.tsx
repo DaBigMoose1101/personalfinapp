@@ -165,6 +165,172 @@ describe("useChat", () => {
   });
 });
 
+/** A reply the test gives later. */
+function held() {
+  let reply!: (value: Response) => void;
+  const promise = new Promise<Response>((done) => (reply = done));
+  return { promise, reply };
+}
+
+describe("useChat: replies and timers", () => {
+  /** A request that never answers, and fails when it is aborted, as fetch does. */
+  const pending = (init: RequestInit) =>
+    new Promise<Response>((_done, fail) => init.signal!.addEventListener("abort", () => fail(new DOMException("aborted", "AbortError"))));
+
+  it.each(["load", "send", "stop", "reset"] as const)("makes nothing more after unmount with a %s in flight", async (what) => {
+    if (what === "load") fetchMock.mockImplementation((_url, init) => pending(init));
+    const hook = renderHook(() => useChat(TOKEN, () => {}));
+    await pass();
+    if (what !== "load") {
+      fetchMock.mockImplementation((_url, init) => pending(init));
+      act(() => {
+        if (what === "send") void hook.result.current.send("q");
+        else hook.result.current[what]();
+      });
+    }
+    hook.unmount();
+    await pass();
+    const made = fetchMock.mock.calls.length;
+    await pass(20_000);
+    expect(fetchMock.mock.calls.length).toBe(made);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not retry a load that was aborted by unmounting", async () => {
+    fetchMock.mockImplementation((_url, init) => pending(init));
+    const hook = renderHook(() => useChat(TOKEN, () => {}));
+    await pass();
+    hook.unmount();
+    await pass(20_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(["send", "stop", "reset"] as const)("ignores a %s reply that is older than an applied poll", async (what) => {
+    const path = { send: "/api/chat/send", stop: "/api/chat/stop", reset: "/api/chat/new" }[what];
+    replies["/api/chat"] = () => json(working);
+    const hook = renderHook(() => useChat(TOKEN, () => {}));
+    await pass();
+    const earlierPoll = held();
+    replies["/api/chat"] = () => earlierPoll.promise;
+    await pass(CHAT_POLL_MS);
+    const post = held();
+    replies[path] = () => post.promise;
+    let sent: Promise<boolean> | undefined;
+    act(() => {
+      if (what === "send") sent = hook.result.current.send("q");
+      else hook.result.current[what]();
+    });
+    const newest = state({ messages: [{ role: "agent", text: "newest" }] });
+    replies["/api/chat"] = () => json(newest);
+    await act(async () => { earlierPoll.reply(json(working)); });
+    await pass(CHAT_POLL_MS);
+    expect(hook.result.current.chat).toEqual(newest);
+    await act(async () => { post.reply(json(working)); });
+    await pass();
+    expect(hook.result.current.chat).toEqual(newest);
+    if (sent) await expect(sent).resolves.toBe(true);
+  });
+
+  it("retries 2 seconds after a failed send, also when idle", async () => {
+    replies["/api/chat/send"] = () => new Response("busy", { status: 409 });
+    const hook = renderHook(() => useChat(TOKEN, () => {}));
+    await pass();
+    await act(async () => { await expect(hook.result.current.send("q")).resolves.toBe(false); });
+    expect(hook.result.current.problem).toBe("busy");
+    await pass(CHAT_RETRY_MS - 1);
+    expect(calls("/api/chat")).toHaveLength(1);
+    await pass(1);
+    expect(calls("/api/chat")).toHaveLength(2);
+    expect(hook.result.current.problem).toBeNull();
+    await pass(20_000);
+    expect(calls("/api/chat")).toHaveLength(2);
+  });
+
+  it("drops a pending retry once an idle reply is applied", async () => {
+    replies["/api/chat/send"] = () => new Response("busy", { status: 409 });
+    replies["/api/chat/stop"] = () => json(state());
+    const hook = renderHook(() => useChat(TOKEN, () => {}));
+    await pass();
+    await act(async () => { await hook.result.current.send("q"); });
+    act(() => hook.result.current.stop());
+    await pass();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("ChatSection: typing and focus", () => {
+  it("shows Stop after a send is refused because another tab is working", async () => {
+    replies["/api/chat/send"] = () => new Response("Claude is still answering. Wait, or press Stop.", { status: 409 });
+    await open();
+    replies["/api/chat"] = () => json(working);
+    type("q");
+    await press();
+    await pass(CHAT_RETRY_MS);
+    expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(box().value).toBe("q");
+  });
+
+  it("keeps what was typed while the send was in flight", async () => {
+    const post = held();
+    replies["/api/chat/send"] = () => post.promise;
+    await open();
+    type("first");
+    await press();
+    type("first and more");
+    await act(async () => { post.reply(json(state())); });
+    await pass();
+    expect(box().value).toBe("first and more");
+  });
+
+  it.each(["Stop", "New chat"])("moves focus to the box after %s", async (name) => {
+    replies["/api/chat"] = () => json(working);
+    replies["/api/chat/stop"] = () => json(state({ messages: working.messages }));
+    replies["/api/chat/new"] = () => json(state());
+    await open();
+    const button = screen.getByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(box());
+    await pass();
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("moves focus to the box when Stop goes away while focused", async () => {
+    replies["/api/chat"] = () => json(working);
+    await open();
+    screen.getByRole("button", { name: "Stop" }).focus();
+    replies["/api/chat"] = () => json(state({ status: "working", messages: [...working.messages, { role: "agent", text: "more" }] }));
+    await pass(CHAT_POLL_MS);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Stop" }));
+    replies["/api/chat"] = () => json(state({ messages: working.messages }));
+    await pass(CHAT_POLL_MS);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("leaves focus alone when an answer ends and Stop was not focused", async () => {
+    replies["/api/chat"] = () => json(working);
+    await open();
+    screen.getByRole("button", { name: "New chat" }).focus();
+    replies["/api/chat"] = () => json(state({ messages: working.messages }));
+    await pass(CHAT_POLL_MS);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New chat" }));
+  });
+
+  it("follows the new conversation after New chat, wherever the old one was scrolled", () => {
+    const view = render(<ChatLog messages={[{ role: "agent", text: "old" }]} />);
+    const log = screen.getByRole("log");
+    Object.defineProperty(log, "scrollHeight", { get: () => 500 });
+    Object.defineProperty(log, "clientHeight", { get: () => 100 });
+    log.scrollTop = 0;
+    fireEvent.scroll(log);
+    view.rerender(<ChatLog messages={[]} />);
+    view.rerender(<ChatLog messages={[{ role: "agent", text: "new" }]} />);
+    expect(log.scrollTop).toBe(500);
+  });
+});
+
 describe("ChatLog", () => {
   it("shows every message as plain text, marked You or Claude, with a phrase per tool", () => {
     const hostile = "<img src=x>\nsecond **line**";
