@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f6f7f6, #151817); --card: light-dark(#fff, #1f2422);
+    --ink: light-dark(#1b211e, #e6ebe8); --muted: light-dark(#5e6963, #98a59e);
+    --line: light-dark(#dce1de, #323a36);
+    --pass: light-dark(#17693f, #7fd6a5); --pass-bg: light-dark(#dff2e7, #1b3a2a);
+    --warn: light-dark(#8f4700, #ffb870); --warn-bg: light-dark(#ffecd6, #44290f);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 system-ui, sans-serif; }
+  header { display: flex; align-items: baseline; gap: 12px; padding: 20px 24px 12px; }
+  h1 { font-size: 18px; margin: 0; }
+  #status { color: var(--muted); }
+  #board { display: grid; grid-template-columns: repeat(6, minmax(190px, 1fr)); gap: 12px; padding: 0 24px 24px; overflow-x: auto; }
+  .col h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 8px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
+  .col.alert h2 { color: var(--warn); border-color: var(--warn); }
+  .card { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 8px; }
+  .card:hover { border-color: var(--muted); }
+  :focus-visible { outline: 2px solid var(--pass); outline-offset: 2px; }
+  .card.needs-human { background: var(--warn-bg); border-color: var(--warn); }
+  .card strong, .card small { display: block; overflow-wrap: anywhere; }
+  .card small { color: var(--muted); }
+  .card .note { margin: 8px 0 0; color: var(--warn); }
+  .round { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; align-items: center; }
+  .round > span:first-child { color: var(--muted); font-size: 12px; width: 100%; }
+  .chip { font-size: 12px; padding: 1px 7px; border-radius: 5px; border: 1px dashed var(--line); color: var(--muted); }
+  .chip.PASS { background: var(--pass-bg); color: var(--pass); border: 1px solid transparent; }
+  .chip.CHANGES { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+  dialog { width: min(860px, 94vw); height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  .top { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
+  .top div:first-child { display: flex; justify-content: space-between; align-items: center; }
+  .top h2 { margin: 0; font-size: 16px; }
+  .top button { font: inherit; font-size: 13px; cursor: pointer; color: inherit; background: none; border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; }
+  .top button[aria-pressed=true] { background: var(--ink); color: var(--card); }
+  #tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  #doc { padding: 8px 24px 32px; overflow-wrap: anywhere; }
+  #doc h1 { font-size: 20px; } #doc h2 { font-size: 16px; } #doc h3, #doc h4 { font-size: 14px; }
+  #doc pre { background: var(--bg); padding: 12px; border-radius: 6px; overflow-x: auto; }
+  #doc code { font: 13px ui-monospace, monospace; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+  #doc pre code { padding: 0; }
+  #doc li.sub { margin-left: 20px; }
+</style>
+</head>
+<body>
+<header><h1>Factory</h1><span id="status" role="status">Loading…</span></header>
+<main id="board"></main>
+<dialog id="dialog" aria-labelledby="dtitle">
+  <div class="top">
+    <div><h2 id="dtitle"></h2><button id="close">Close</button></div>
+    <div id="tabs"></div>
+  </div>
+  <div id="doc"></div>
+</dialog>
+<script>
+const STAGES = [["spec", "Spec"], ["build", "Build"], ["review", "Review"], ["approve", "Approval"], ["needs-human", "Needs human"], ["merged", "Merged"]];
+const REVIEWERS = ["security", "ux", "ui", "code"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const path = (id, file) => `jobs/${encodeURIComponent(id)}/${file}`;
+const read = async url => { const r = await fetch(url, { cache: "no-store" }); return r.ok ? r.text() : null; };
+
+// board.json holds the current round; earlier rounds come from their review files.
+const past = {};
+async function verdicts(job, n) {
+  if (n === job.round) return job.reviews || {};
+  const key = `${job.id}/${n}`;
+  if (!past[key]) {
+    const found = {};
+    for (const r of REVIEWERS) {
+      const text = await read(path(job.id, `round-${n}/review-${r}.md`));
+      found[r] = text?.match(/^VERDICT: (PASS|CHANGES)/)?.[1];
+    }
+    past[key] = found;
+  }
+  return past[key];
+}
+
+async function card(job) {
+  let rounds = "";
+  for (let n = 1; n <= (job.round || 0); n++) {
+    const v = await verdicts(job, n);
+    rounds += `<span class="round"><span>Round ${n}</span>` + REVIEWERS.map(r => {
+      const s = ["PASS", "CHANGES"].includes(v[r]) ? v[r] : "pending";
+      const mark = { PASS: "✓", CHANGES: "✗", pending: "…" }[s];
+      return `<span class="chip ${s}" title="${r}: ${s}">${r} ${mark}</span>`;
+    }).join("") + `</span>`;
+  }
+  return `<button class="card ${esc(job.stage)}" data-id="${esc(job.id)}">
+    <strong>${esc(job.title || job.id)}</strong><small>${esc(job.id)}</small>${rounds}
+    ${job.note ? `<span class="note" style="display:block">${esc(job.note)}</span>` : ""}</button>`;
+}
+
+let jobs = [], last = "";
+async function refresh() {
+  try {
+    const text = await read("board.json");
+    if (text === null) throw new Error("board.json not found");
+    if (text !== last) {
+      const next = JSON.parse(text).jobs;
+      const cols = await Promise.all(STAGES.map(async ([key, label]) => {
+        const mine = next.filter(j => j.stage === key);
+        const cards = await Promise.all(mine.map(card));
+        return `<section class="col ${key === "needs-human" && mine.length ? "alert" : ""}">
+          <h2>${label}${mine.length ? ` (${mine.length})` : ""}</h2>${cards.join("")}</section>`;
+      }));
+      const focused = document.activeElement?.dataset?.id;
+      $("board").innerHTML = cols.join("");
+      if (focused) document.querySelector(`.card[data-id="${CSS.escape(focused)}"]`)?.focus();
+      jobs = next; last = text;
+    }
+    const waiting = jobs.filter(j => j.stage === "needs-human").length;
+    $("status").textContent = !jobs.length ? "No jobs yet. Start one with /factory <feature>"
+      : `${jobs.length} job${jobs.length > 1 ? "s" : ""}` + (waiting ? `, ${waiting} waiting for you` : "");
+  } catch (e) {
+    $("status").textContent = location.protocol === "file:"
+      ? "Serve this folder with python3 -m http.server, then open it over http"
+      : `Can't read the board (${e.message}). Retrying…`;
+  }
+  setTimeout(refresh, 2000);
+}
+
+// Small markdown subset. Everything is escaped before any tags are added.
+function markdown(src) {
+  const inline = s => esc(s).split(/(`[^`]+`)/).map(p => p.startsWith("`") && p.length > 1
+    ? `<code>${p.slice(1, -1)}</code>` : p.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")).join("");
+  let html = "", list = "", para = [], code = null;
+  const flush = () => { if (para.length) html += `<p>${inline(para.join(" "))}</p>`; para = []; };
+  const endList = () => { if (list) html += `</${list}>`; list = ""; };
+  for (const line of src.split(/\r?\n/)) {
+    let m;
+    if (/^\s*```/.test(line)) {
+      if (code === null) { flush(); endList(); code = []; }
+      else { html += `<pre><code>${esc(code.join("\n"))}</code></pre>`; code = null; }
+    } else if (code !== null) code.push(line);
+    else if (!line.trim()) flush();
+    else if (m = line.match(/^(#{1,4})\s+(.*)/)) { flush(); endList(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; }
+    else if (m = line.match(/^(\s*)([-*]|(\d+)[.)])\s+(.*)/)) {
+      flush();
+      const type = m[3] ? "ol" : "ul", sub = m[1].length > 1;
+      if (!list || (!sub && list !== type)) { endList(); list = type; html += `<${type}>`; }
+      html += `<li${sub ? ' class="sub"' : ""}${m[3] ? ` value="${m[3]}"` : ""}>${inline(m[4])}</li>`;
+    } else if (list && /^\s+/.test(line) && !para.length) html = html.replace(/<\/li>$/, ` ${inline(line.trim())}</li>`);
+    else { endList(); para.push(line.trim()); }
+  }
+  if (code !== null) html += `<pre><code>${esc(code.join("\n"))}</code></pre>`;
+  flush(); endList();
+  return html;
+}
+
+async function show(job) {
+  $("dtitle").textContent = job.title || job.id;
+  $("tabs").innerHTML = ""; $("doc").innerHTML = "<p>Loading…</p>";
+  $("dialog").showModal();
+  const names = ["spec.md", "build.md"];
+  for (let n = 1; n <= (job.round || 0); n++) names.push(...REVIEWERS.map(r => `round-${n}/review-${r}.md`));
+  names.push("rework.md", "decision.md");
+  const files = (await Promise.all(names.map(async name => [name, await read(path(job.id, name))]))).filter(f => f[1] !== null);
+  if (!files.length) { $("doc").innerHTML = "<p>No files yet.</p>"; return; }
+  const open = i => {
+    [...$("tabs").children].forEach((b, k) => b.setAttribute("aria-pressed", k === i));
+    $("doc").innerHTML = markdown(files[i][1]);
+  };
+  $("tabs").replaceChildren(...files.map(([name], i) => {
+    const b = document.createElement("button");
+    b.textContent = name.replace(/^round-(\d+)\/review-(.*)\.md$/, "R$1 $2").replace(".md", "");
+    b.onclick = () => open(i);
+    return b;
+  }));
+  open(0);
+}
+$("board").onclick = e => {
+  const job = jobs.find(j => j.id === e.target.closest(".card")?.dataset.id);
+  if (job) show(job);
+};
+$("close").onclick = () => $("dialog").close();
+refresh();
+</script>
+</body>
+</html>

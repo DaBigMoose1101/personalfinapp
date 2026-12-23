@@ -1,0 +1,35 @@
+# Backlog
+
+One feature per line, as a markdown checkbox. `/factory next` takes the first
+unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
+
+## Foundation
+- [ ] Project skeleton per docs/architecture.md: TypeScript workspaces (shared, server, mcp, web), one start command, one test command, and a localhost-only server showing an empty React dashboard
+- [ ] File storage and schemas per docs/architecture.md, with realistic generated sample data covering income, bills, card payments, transfers and debts
+- [ ] Dashboard showing accounts, a searchable transaction list, and monthly money in and out, using sample data
+
+## Agent
+- [ ] MCP server with read tools for accounts, transactions, cash flow, and where money comes from and goes, with all math in shared code
+- [ ] Expense labeling: MCP tools to label transactions and propose merchant rules, user corrections in the dashboard, and spending by category
+- [ ] Chart specs: MCP tools to save and remove charts, drawn by the dashboard and updated live
+- [ ] Dashboard chat that starts Claude through ACP in agent/, with the process restrictions in the Security section and tests proving it can't read keys or the data directory
+
+## Bank data
+- [ ] Plaid sandbox: connect a bank, sync transactions and liabilities at launch, and a Sync button
+
+## Planner
+- [ ] Proposals: the agent suggests budgets and goals, and the user approves, edits or rejects them in the dashboard
+- [ ] Recurring income and bill detection, and a cash flow forecast with visible assumptions
+- [ ] Daily and weekly spending limits, showing the numbers behind them
+- [ ] Debt payoff plans comparing highest rate first with smallest balance first
+- [ ] Cost-cutting recommendations with estimated monthly savings, based on labeled spending
+- [ ] Custom metrics from definition files, proposed by the agent or added by the user, without new code
+
+## Data in and out
+- [ ] Export any data set to CSV or Excel, from the dashboard and through an MCP tool
+- [ ] Import transactions from CSV, then PDF statements, for banks Plaid can't reach
+
+## Real use
+- [ ] Production Plaid: separate real data, connection-slot warnings, 730 days of history, and a full security check before the first real bank
+- [ ] Add Codex, Gemini and Grok as selectable chat agents, each passing the same restriction tests as Claude
+- [ ] Explore a local model through an ACP-compatible agent
