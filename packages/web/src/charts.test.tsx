@@ -97,6 +97,9 @@ describe("Chart", () => {
     ["the review's case", [300000, -10000]],
     ["a small positive beside a large negative", [10000, -500000]],
     ["all negative, one near zero", [-2000, -500000]],
+    ["all negative and close together", [-490000, -500000]],
+    ["all negative over three close months", [-200000, -205000, -210000]],
+    ["all negative and a cent apart", [-499999, -500000]],
   ])("keeps value labels apart and inside the drawing: %s", (_name, values) => {
     const container = draw("bar", ["net"], months(...values.map((value) => [value])));
     const labels = [...container.querySelectorAll("text.value-label")];

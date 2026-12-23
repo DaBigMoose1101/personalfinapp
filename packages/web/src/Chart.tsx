@@ -145,7 +145,11 @@ export function ChartLines({ show, points, scale }: SeriesProps): ReactElement {
  *   of: the highest of all values, 0, and the lowest if it is negative. So they never overlap,
  *   the label for 0 stays on the zero line, and a non-zero label whose y would be less than
  *   LABEL_GAP from the zero line's goes exactly LABEL_GAP from it instead: above for a positive
- *   value, below for a negative one;
+ *   value, below for a negative one. Then, when all values are negative, the highest's label
+ *   can still be close to the lowest's (both far from zero): if the highest value is negative,
+ *   differs from the lowest, and its label's y is less than LABEL_GAP from the lowest's, the
+ *   highest's label goes to (the lowest's y - LABEL_GAP). The lowest's label never moves for
+ *   this;
  * - month labels, <text className="month-label" textAnchor="middle"> below the plot (y =
  *   HEIGHT - 8) at the middle of the slot, with shortMonth(point.name ?? ""), for every point
  *   whose index i has i % Math.ceil(points.length / 6) === 0.
@@ -180,6 +184,7 @@ export function Chart({
   const sortedValues = [...distinctValues].sort((a, b) => b - a);
 
   const labelStep = Math.ceil(points.length / 6);
+  const lowestY = PLOT.top + scale.y(minVal);
 
   return (
     <svg className="chart" role="img" aria-label={title} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>
@@ -191,12 +196,18 @@ export function Chart({
       )}
       {sortedValues.map((value) => {
         const y = PLOT.top + scale.y(value);
-        const adjustedY =
-          value !== 0 && Math.abs(y - zeroY) < LABEL_GAP
-            ? value > 0
-              ? zeroY - LABEL_GAP
-              : zeroY + LABEL_GAP
-            : y;
+        let adjustedY = y;
+        if (value !== 0 && Math.abs(y - zeroY) < LABEL_GAP) {
+          adjustedY = value > 0 ? zeroY - LABEL_GAP : zeroY + LABEL_GAP;
+        }
+        if (
+          value === maxVal &&
+          maxVal < 0 &&
+          maxVal !== minVal &&
+          Math.abs(y - lowestY) < LABEL_GAP
+        ) {
+          adjustedY = lowestY - LABEL_GAP;
+        }
         return (
           <text
             key={value}
