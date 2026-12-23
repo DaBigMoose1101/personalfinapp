@@ -72,3 +72,34 @@ export async function postChange(token: string, path: string, body: unknown): Pr
     return { status: "error", message: NOT_RUNNING };
   }
 }
+
+/**
+ * Requests "/api/revision" once with fetch, passing `signal` and the header
+ * Authorization: "Bearer <token>". Status 200: the `revision` of the reply's JSON (null if it is
+ * not a number). Status 401: "locked". Any other status, or fetch or reading the reply failing
+ * (also when aborted): null. Never rejects.
+ */
+export async function loadRevision(token: string, signal: AbortSignal): Promise<number | "locked" | null> {
+  try {
+    const response = await fetch("/api/revision", {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+
+    if (response.status === 200) {
+      const data = await response.json();
+      if (typeof data.revision === "number") {
+        return data.revision;
+      }
+      return null;
+    }
+
+    if (response.status === 401) {
+      return "locked";
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}

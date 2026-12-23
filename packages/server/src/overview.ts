@@ -1,19 +1,22 @@
 // Reading a data set: the data behind the dashboard, the reports and the changes.
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
+import { chartData } from "@finapp/shared/charts";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
-import type { Account, Transaction } from "@finapp/shared/schemas";
+import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
   CATEGORIES_FILE,
   LABELS_FILE,
+  listCharts,
   listRuleProposals,
   listTransactionMonths,
   readDataFile,
   readTransactions,
   RULES_FILE,
 } from "./storage.ts";
+import { currentRevision } from "./queue.ts";
 
 /**
  * The raw stored data of one data set directory (`dir`), read through storage.ts: accounts
@@ -54,6 +57,20 @@ export async function readDataSet(dir: string): Promise<DataSet> {
 }
 
 /**
+ * A new array with the charts sorted by spec.title, then id, both ascending with plain < (not
+ * localeCompare). Does not change its input.
+ */
+export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: readonly T[]): T[] {
+  return [...charts].sort((a, b) => {
+    if (a.spec.title < b.spec.title) return -1;
+    if (a.spec.title > b.spec.title) return 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
+}
+
+/**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
  * - accounts: in file order;
@@ -70,8 +87,15 @@ export async function readDataSet(dir: string): Promise<DataSet> {
  * rules and ruleProposals are sorted by merchant with plain < (not localeCompare).
  * Missing files or a missing directory give empty arrays. Writes and creates nothing. Storage
  * errors pass through unchanged.
+ * Also:
+ * - revision: currentRevision(), read BEFORE any file (the first statement), so a change made
+ *   during the read causes one more refresh instead of being missed;
+ * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
+ *   transactions: the sorted transactions, labels: effective }, spec) }.
  */
 export async function readOverview(dir: string): Promise<Overview> {
+  const revision = currentRevision();
+
   const sources = await readLabelSources(dir);
   const effective = effectiveLabels(sources);
 
@@ -125,7 +149,21 @@ export async function readOverview(dir: string): Promise<Overview> {
     })
     .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
 
+  // Charts: listCharts(dir) in sortCharts order
+  const chartsList = await listCharts(dir);
+  const sortedCharts = sortCharts(chartsList);
+  const charts: Overview["charts"] = sortedCharts.map((chart) => ({
+    id: chart.id,
+    spec: chart.spec,
+    data: chartData({
+      accounts: sources.accounts,
+      transactions: sortedTransactions,
+      labels: effective,
+    }, chart.spec),
+  }));
+
   return {
+    revision,
     accounts: sources.accounts,
     transactions: overviewTransactions,
     cashFlow,
@@ -133,5 +171,6 @@ export async function readOverview(dir: string): Promise<Overview> {
     spending,
     rules,
     ruleProposals,
+    charts,
   };
 }

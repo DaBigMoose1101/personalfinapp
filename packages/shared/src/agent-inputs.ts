@@ -1,7 +1,7 @@
 // The inputs of the tools and of the dashboard's changes. The MCP server and the local server
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
-import { categorySchema } from "./schemas.ts";
+import { categorySchema, chartFields, checkChartFields } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -64,6 +64,29 @@ export const addCategoryInput = z.strictObject({ name: z.string().min(1).max(200
 export const proposalIdInput = z.strictObject({ id: z.uuid() });
 export const removeRuleInput = z.strictObject({ merchant });
 
+const chartId = z.uuid().describe("A chart id from list_charts");
+
+export const saveChartInput = z
+  .strictObject({
+    chartId: chartId.optional().describe("A chart id from list_charts, to change that chart instead of adding one"),
+    title: chartFields.title.describe("The chart's heading, 1 to 80 characters of plain text"),
+    type: chartFields.type.describe('"line" needs groupBy "month"'),
+    show: chartFields.show.describe(
+      'What to draw: money "in", "out" or "net". groupBy "category" needs exactly ["out"]; groupBy "merchant" needs exactly ["in"] or ["out"]',
+    ),
+    groupBy: chartFields.groupBy.describe('"month" for change over time; "category" or "merchant" to compare groups'),
+    months: chartFields.months.default(12).describe("How many of the newest months of data to cover"),
+    category: chartFields.category.describe(
+      "Only this category, a name from get_categories; not transfer, card_payment or loan_payment",
+    ),
+    merchant: chartFields.merchant.describe("Only this merchant, copied exactly from list_transactions"),
+  })
+  .superRefine(checkChartFields);
+export const chartIdInput = z.strictObject({ chartId });
+export const listChartsInput = z.strictObject({});
+
+export type SaveChartInput = z.output<typeof saveChartInput>;
+export type ChartIdInput = z.output<typeof chartIdInput>;
 export type LabelTransactionsInput = z.output<typeof labelTransactionsInput>;
 export type ProposeRuleInput = z.output<typeof proposeRuleInput>;
 export type SetLabelInput = z.output<typeof setLabelInput>;

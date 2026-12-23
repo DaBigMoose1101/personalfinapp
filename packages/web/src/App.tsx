@@ -5,6 +5,8 @@ import { AccountsSection } from "./AccountsSection.tsx";
 import { CashFlowSection } from "./CashFlowSection.tsx";
 import { CategoriesSection } from "./CategoriesSection.tsx";
 import { useChanges, type Change } from "./changes.ts";
+import { ChartsSection } from "./ChartsSection.tsx";
+import { useLiveUpdates } from "./live.ts";
 import { loadOverview, type LoadState } from "./load.ts";
 import { RulesSection } from "./RulesSection.tsx";
 import { SaveStatus } from "./SaveStatus.tsx";
@@ -20,6 +22,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *   <p className="note">Showing sample data. These accounts and transactions are made up.</p>,
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
  *   <SpendingSection spending>,
+ *   <ChartsSection charts={overview.charts} saving onChange>,
  *   <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
  *   <CategoriesSection categories={overview.categories} saving onChange>,
  *   <TransactionsSection transactions accounts categories={overview.categories} saving onChange>,
@@ -48,6 +51,7 @@ function Dashboard({
       <AccountsSection accounts={overview.accounts} />
       <CashFlowSection cashFlow={overview.cashFlow} />
       <SpendingSection spending={overview.spending} />
+      <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
       <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
       <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
       <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} categories={overview.categories} saving={saving} onChange={onChange} />
@@ -74,12 +78,34 @@ function Dashboard({
  * to { status: "loaded", overview } (the Dashboard stays mounted, so search text, "Show more" and
  * the chosen month are kept) and onLocked sets { status: "locked" }. `saving` is
  * save.status === "saving".
+ * Live updates: useLiveUpdates(token, the shown overview's revision when loaded else null,
+ * onOverview, onLocked), with the same two callbacks as useChanges. onOverview must ignore an
+ * overview whose `revision` is lower than the one shown, so a slow refresh can't undo a save: use
+ * the functional form, setState((shown) => shown.status === "loaded" && overview.revision <
+ * shown.overview.revision ? shown : { status: "loaded", overview }). Call the hooks
+ * unconditionally.
  */
 export function App({ token }: { token: string | null }): ReactElement {
   const [state, setState] = useState<LoadState>(() => (token === null ? { status: "locked" } : { status: "loading" }));
   const [attempt, setAttempt] = useState(0);
 
-  const { save, change } = useChanges(token, (overview) => setState({ status: "loaded", overview }), () => setState({ status: "locked" }));
+  const showOverview = (overview: Overview) => {
+    setState((shown) =>
+      shown.status === "loaded" && overview.revision < shown.overview.revision
+        ? shown
+        : { status: "loaded", overview }
+    );
+  };
+
+  const lock = () => {
+    setState({ status: "locked" });
+  };
+
+  const { save, change } = useChanges(token, showOverview, lock);
+
+  const revision = state.status === "loaded" ? state.overview.revision : null;
+
+  useLiveUpdates(token, revision, showOverview, lock);
 
   useEffect(() => {
     if (token === null) { setState({ status: "locked" }); return; }

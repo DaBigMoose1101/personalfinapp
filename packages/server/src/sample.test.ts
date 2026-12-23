@@ -399,6 +399,16 @@ describe("writeSampleData", () => {
     expect((await readdir(join(dataDir, "sample/proposals"))).sort()).toEqual([`${id}.txt`, "notes.json"]);
   });
 
+  it("removes the sample set's charts, even damaged ones, and nothing else", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const keep = ["sample/charts/notes.json", `sample/charts/${id}.txt`, `production/charts/${id}.json`];
+    for (const name of keep) await put(name, "keep");
+    await put(`sample/charts/${id}.json`, "damaged");
+    await writeSampleData(dataDir, "2026-12-22");
+    for (const name of keep) expect(await readFile(join(dataDir, name), "utf8"), name).toBe("keep");
+    expect((await readdir(join(dataDir, "sample/charts"))).sort()).toEqual([`${id}.txt`, "notes.json"]);
+  });
+
   it("empties the user's categories", async () => {
     await put("sample/categories.json", '["Kids"]');
     await writeSampleData(dataDir, "2026-12-22");

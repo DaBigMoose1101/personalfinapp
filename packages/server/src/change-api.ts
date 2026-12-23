@@ -1,12 +1,15 @@
-// The POST routes: the agent's two changes and the dashboard's five.
+// The POST routes: the agent's four changes and the dashboard's six.
 import {
   addCategoryInput,
+  chartIdInput,
   labelTransactionsInput,
   proposalIdInput,
   proposeRuleInput,
   removeRuleInput,
+  saveChartInput,
   setLabelInput,
 } from "@finapp/shared/agent-inputs";
+import { removeChart, saveChart } from "./charts.ts";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { readOverview } from "./overview.ts";
 
@@ -16,11 +19,14 @@ export type ChangeReply = { status: 200 | 400 | 404; body: string };
 export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/agent/label-transactions",
   "/api/agent/propose-rule",
+  "/api/agent/save-chart",
+  "/api/agent/remove-chart",
   "/api/label",
   "/api/categories/add",
   "/api/rules/approve",
   "/api/rules/reject",
   "/api/rules/remove",
+  "/api/charts/remove",
 ]);
 
 /**
@@ -38,9 +44,13 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
  *     /api/rules/approve             proposalIdInput         approveRule(dir, data.id)
  *     /api/rules/reject              proposalIdInput         rejectRule(dir, data.id)
  *     /api/rules/remove              removeRuleInput         removeRule(dir, data.merchant)
+ *     /api/agent/save-chart          saveChartInput          saveChart(dir, data)
+ *     /api/agent/remove-chart        chartIdInput            removeChart(dir, data.chartId)
+ *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
  * - a ChangeError: its status, and its message as the body;
- * - success: 200. For the two agent paths the body is JSON.stringify of the function's result;
- *   for the other five it is JSON.stringify of await readOverview(dir).
+ * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
+ *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
+ *   readOverview(dir).
  * Any other error (DataFileError and file system errors) is not caught.
  */
 export async function applyChange(dir: string, path: string, text: string): Promise<ChangeReply> {
@@ -106,6 +116,25 @@ export async function applyChange(dir: string, path: string, text: string): Prom
       const result = removeRuleInput.safeParse(data);
       if (!result.success) return invalid(result.error);
       await removeRule(dir, result.data.merchant);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+    if (path === "/api/agent/save-chart") {
+      const result = saveChartInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      const reply = await saveChart(dir, result.data);
+      return { status: 200, body: JSON.stringify(reply) };
+    }
+    if (path === "/api/agent/remove-chart") {
+      const result = chartIdInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await removeChart(dir, result.data.chartId);
+      return { status: 200, body: JSON.stringify({ removed: true }) };
+    }
+    if (path === "/api/charts/remove") {
+      const result = chartIdInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await removeChart(dir, result.data.chartId);
       const overview = await readOverview(dir);
       return { status: 200, body: JSON.stringify(overview) };
     }

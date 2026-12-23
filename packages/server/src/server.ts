@@ -6,6 +6,7 @@ import { readAgentReport } from "./agent-api.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
+import { currentRevision } from "./queue.ts";
 import { contentTypeFor, resolveStaticPath } from "./static.ts";
 import { DataFileError } from "./storage.ts";
 
@@ -76,6 +77,9 @@ function respond(
  * The data is read on every call. Errors are TEXT_PLAIN. Every reply is sent with respond() and
  * the extra header "Cache-Control": "no-store" (which replaces the one in SECURITY_HEADERS).
  * Never rejects. Logs nothing.
+ * One more case, after the agent paths and before the overview: `path` exactly "/api/revision":
+ * 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), with no-store like every reply.
+ * It reads no data, so it works when a data file is damaged.
  */
 async function respondToApi(
   res: ServerResponse,
@@ -110,6 +114,8 @@ async function respondToApi(
         respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
       }
     }
+  } else if (path === "/api/revision") {
+    respond(res, 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), { "Cache-Control": "no-store" });
   } else if (path !== "/api/overview") {
     respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
   } else {

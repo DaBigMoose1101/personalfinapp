@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, listChartsInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -8,8 +8,8 @@ import {
   ReportInputError,
   transactionsReport,
 } from "@finapp/shared/reports";
-import { readDataSet, readLabelSources } from "./overview.ts";
-import { CATEGORIES_FILE, readDataFile } from "./storage.ts";
+import { readDataSet, readLabelSources, sortCharts } from "./overview.ts";
+import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
 
 export type AgentReply = { status: 200 | 400 | 404; body: string };
 
@@ -58,6 +58,37 @@ function parseQuery(query: string): Record<string, unknown> | null {
 }
 
 /**
+ * The saved charts for the agent: listCharts(dir) in sortCharts order, each as { id, type,
+ * show, groupBy, months, category, untrusted: { title, merchant } }, with category and
+ * merchant null when the spec has none. Exactly these keys.
+ */
+export async function chartsReport(dir: string): Promise<{
+  charts: {
+    id: string;
+    type: string;
+    show: string[];
+    groupBy: string;
+    months: number;
+    category: string | null;
+    untrusted: { title: string; merchant: string | null };
+  }[];
+}> {
+  const charts = await listCharts(dir);
+  const sorted = sortCharts(charts);
+  return {
+    charts: sorted.map((c) => ({
+      id: c.id,
+      type: c.spec.type,
+      show: c.spec.show,
+      groupBy: c.spec.groupBy,
+      months: c.spec.months,
+      category: c.spec.category ?? null,
+      untrusted: { title: c.spec.title, merchant: c.spec.merchant ?? null },
+    })),
+  };
+}
+
+/**
  * Answers one agent request. `name` is "categories", "accounts", "transactions", "cash-flow" or
  * "money-flow". "categories" uses categoriesInput and categoriesReport(await
  * readLabelSources(dir), await readDataFile(dir, CATEGORIES_FILE), input). The others are
@@ -73,9 +104,11 @@ function parseQuery(query: string): Record<string, unknown> | null {
  * - the report throws ReportInputError: 400 with that error's message;
  * - success: 200, JSON.stringify of the report.
  * Storage errors (DataFileError and others) are not caught; they pass through.
+ * Also `name` "charts": the schema is listChartsInput (checked like the others), and success is
+ * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts") {
     return { status: 404, body: "Not found" };
   }
 
@@ -151,6 +184,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
       }
       throw err;
     }
+  }
+
+  if (name === "charts") {
+    const result = listChartsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(await chartsReport(dir)) };
   }
 
   return { status: 404, body: "Not found" };
