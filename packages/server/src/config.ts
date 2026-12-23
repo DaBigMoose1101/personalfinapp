@@ -35,6 +35,14 @@ export function parsePort(value: string | undefined): number {
  * never expanded.
  */
 export function resolveDataDir(value: string | undefined, home: string): string {
-  throw new Error("not implemented");
+  if (value === undefined || value === "") {
+    return join(home, ".local/share/personalfinapp");
+  }
+
+  if (!isAbsolute(value)) {
+    throw new RangeError("FINAPP_DATA_DIR must be an absolute path");
+  }
+
+  return resolve(value);
 }
 // FACTORY:END resolve-data-dir

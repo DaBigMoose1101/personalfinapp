@@ -143,36 +143,33 @@ describe.each([
   });
 
   it("has the fixed bills, transfers and payments on every due day", () => {
-    const bills: [number, string, string, number, number, string, string | null][] = [
-      [1, "checking", "ACH BIRCHWOOD", -165000, -165000, "housing", "Birchwood Apartments"],
-      [8, "checking", "ACH VALLEY POWER", -16000, -8500, "utilities", "Valley Power Co"],
-      [10, "checking", "ACH CLEARWATER", -4000, -4000, "utilities", "Clearwater Utility"],
-      [14, "checking", "ACH FIBERNOOK", -6500, -6500, "utilities", "Fibernook Internet"],
-      [18, "checking", "ACH SKYLARK", -4500, -4500, "utilities", "Skylark Mobile"],
-      [9, "checking", "ACH HARBOR", -12800, -12800, "insurance", "Harbor Mutual Insurance"],
-      [16, "checking", "ONLINE TRANSFER TO SAVINGS", -40000, -40000, "transfer", null],
-      [16, "savings", "ONLINE TRANSFER TO SAVINGS", 40000, 40000, "transfer", null],
-      [15, "checking", "ONLINE CARD PAYMENT", -140000, -140000, "card_payment", null],
-      [15, "card", "ONLINE CARD PAYMENT", 140000, 140000, "card_payment", null],
-      [5, "checking", "AUTO LOAN PAYMENT", -32500, -32500, "loan_payment", null],
-      [5, "auto-loan", "AUTO LOAN PAYMENT", 32500, 32500, "loan_payment", null],
-      [12, "checking", "STUDENT LOAN PAYMENT", -11000, -11000, "loan_payment", null],
-      [12, "student-loan", "STUDENT LOAN PAYMENT", 11000, 11000, "loan_payment", null],
-      [3, "card", "RECURRING STREAMHAVEN", -1599, -1599, "subscriptions", "Streamhaven"],
-      [11, "card", "RECURRING TUNEVALE", -1099, -1099, "subscriptions", "Tunevale"],
-      [2, "card", "RECURRING IRONWORKS", -3500, -3500, "subscriptions", "Ironworks Gym"],
-      [6, "card", "POS PURCHASE BRIGHTFIELD", -12000, -2500, "shopping", "Brightfield Outfitters"],
-      [17, "card", "POS PURCHASE BRIGHTFIELD", -12000, -2500, "shopping", "Brightfield Outfitters"],
-      [24, "card", "POS PURCHASE BRIGHTFIELD", -12000, -2500, "shopping", "Brightfield Outfitters"],
-      [13, "card", "POS PURCHASE WILLOW", -4800, -1200, "health", "Willow Pharmacy"],
-      [7, "card", "POS PURCHASE LUMEN", -5000, -2000, "entertainment", "Lumen Cinema"],
-      [21, "card", "POS PURCHASE LUMEN", -5000, -2000, "entertainment", "Lumen Cinema"],
+    const bills: [number[], string, string, number, number, string, string | null][] = [
+      [[1], "checking", "ACH BIRCHWOOD", -165000, -165000, "housing", "Birchwood Apartments"],
+      [[8], "checking", "ACH VALLEY POWER", -16000, -8500, "utilities", "Valley Power Co"],
+      [[10], "checking", "ACH CLEARWATER", -4000, -4000, "utilities", "Clearwater Utility"],
+      [[14], "checking", "ACH FIBERNOOK", -6500, -6500, "utilities", "Fibernook Internet"],
+      [[18], "checking", "ACH SKYLARK", -4500, -4500, "utilities", "Skylark Mobile"],
+      [[9], "checking", "ACH HARBOR", -12800, -12800, "insurance", "Harbor Mutual Insurance"],
+      [[16], "checking", "ONLINE TRANSFER TO SAVINGS", -40000, -40000, "transfer", null],
+      [[16], "savings", "ONLINE TRANSFER TO SAVINGS", 40000, 40000, "transfer", null],
+      [[15], "checking", "ONLINE CARD PAYMENT", -140000, -140000, "card_payment", null],
+      [[15], "card", "ONLINE CARD PAYMENT", 140000, 140000, "card_payment", null],
+      [[5], "checking", "AUTO LOAN PAYMENT", -32500, -32500, "loan_payment", null],
+      [[5], "auto-loan", "AUTO LOAN PAYMENT", 32500, 32500, "loan_payment", null],
+      [[12], "checking", "STUDENT LOAN PAYMENT", -11000, -11000, "loan_payment", null],
+      [[12], "student-loan", "STUDENT LOAN PAYMENT", 11000, 11000, "loan_payment", null],
+      [[3], "card", "RECURRING STREAMHAVEN", -1599, -1599, "subscriptions", "Streamhaven"],
+      [[11], "card", "RECURRING TUNEVALE", -1099, -1099, "subscriptions", "Tunevale"],
+      [[2], "card", "RECURRING IRONWORKS", -3500, -3500, "subscriptions", "Ironworks Gym"],
+      [[6, 17, 24], "card", "POS PURCHASE BRIGHTFIELD", -12000, -2500, "shopping", "Brightfield Outfitters"],
+      [[13], "card", "POS PURCHASE WILLOW", -4800, -1200, "health", "Willow Pharmacy"],
+      [[7, 21], "card", "POS PURCHASE LUMEN", -5000, -2000, "entertainment", "Lumen Cinema"],
     ];
     const { labels } = get();
     for (const date of days) {
-      for (const [day, account, text, min, max, category, merchant] of bills) {
+      for (const [due, account, text, min, max, category, merchant] of bills) {
         const found = on(date, account, text);
-        if (Number(date.slice(8)) !== day) {
+        if (!due.includes(Number(date.slice(8)))) {
           expect(found, `${text} ${date}`).toHaveLength(0);
           continue;
         }

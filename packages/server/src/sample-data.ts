@@ -14,7 +14,20 @@ import { dataSetDir } from "./storage.ts";
  * and sets process.exitCode to 1.
  */
 async function main(): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
+    const today = localDate(new Date());
+    const data = await writeSampleData(dataDir, today);
+    const dir = dataSetDir(dataDir, "sample");
+    console.log(`Wrote ${data.transactions.length} sample transactions to ${dir}`);
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error(error.message);
+    } else {
+      console.error(String(error));
+    }
+    process.exitCode = 1;
+  }
 }
 // FACTORY:END sample-data-main
 

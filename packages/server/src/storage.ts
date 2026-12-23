@@ -61,7 +61,7 @@ const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
  * The directory of one data set: <dataDir>/<set> (use path.join).
  */
 export function dataSetDir(dataDir: string, set: DataSet): string {
-  throw new Error("not implemented");
+  return join(dataDir, set);
 }
 // FACTORY:END data-set-dir
 
@@ -72,7 +72,11 @@ export function dataSetDir(dataDir: string, set: DataSet): string {
  * "<prefix>: invalid value". Uses nothing else from the error (never its message or input).
  */
 function invalidValueMessage(prefix: string, error: z.ZodError): string {
-  throw new Error("not implemented");
+  const path = error.issues[0]?.path.join(".") ?? "";
+  if (path === "") {
+    return `${prefix}: invalid value`;
+  }
+  return `${prefix}: invalid value at ${path}`;
 }
 // FACTORY:END invalid-value-message
 
@@ -89,7 +93,25 @@ function invalidValueMessage(prefix: string, error: z.ZodError): string {
  * The old file is then untouched.
  */
 export async function writeFileAtomic(path: string, text: string): Promise<void> {
-  throw new Error("not implemented");
+  const parentDir = dirname(path);
+  await mkdir(parentDir, { recursive: true, mode: 0o700 });
+
+  const tmpPath = `${path}.${randomUUID()}.tmp`;
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+
+  try {
+    handle = await open(tmpPath, "wx", 0o600);
+    await handle.writeFile(text, "utf8");
+    await handle.sync();
+    await handle.close();
+    await rename(tmpPath, path);
+  } catch (originalError) {
+    if (handle) {
+      await handle.close().catch(() => {});
+    }
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw originalError;
+  }
 }
 // FACTORY:END write-file-atomic
 
@@ -103,7 +125,31 @@ export async function writeFileAtomic(path: string, text: string): Promise<void>
  * No error carries the file's contents, in its message or as a `cause`.
  */
 export async function readDataFile<T>(dir: string, file: DataFile<T>): Promise<T> {
-  throw new Error("not implemented");
+  const filePath = join(dir, file.name);
+
+  let text: string;
+  try {
+    text = await readFile(filePath, "utf8");
+  } catch (error: unknown) {
+    if (error instanceof Error && "code" in error && (error as { code: string }).code === "ENOENT") {
+      return file.empty();
+    }
+    throw error;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new DataFileError(`${file.name} is damaged: not valid JSON`);
+  }
+
+  const result = file.schema.safeParse(parsed);
+  if (!result.success) {
+    throw new DataFileError(invalidValueMessage(`${file.name} is damaged`, result.error));
+  }
+
+  return result.data;
 }
 // FACTORY:END read-data-file
 
@@ -116,7 +162,14 @@ export async function readDataFile<T>(dir: string, file: DataFile<T>): Promise<T
  * (no directory is created either).
  */
 export async function writeDataFile<T>(dir: string, file: DataFile<T>, value: T): Promise<void> {
-  throw new Error("not implemented");
+  const result = file.schema.safeParse(value);
+  if (!result.success) {
+    throw new DataFileError(invalidValueMessage(`Refusing to write ${file.name}`, result.error));
+  }
+
+  const filePath = join(dir, file.name);
+  const text = JSON.stringify(result.data, null, 2) + "\n";
+  await writeFileAtomic(filePath, text);
 }
 // FACTORY:END write-data-file
 
@@ -127,7 +180,10 @@ export async function writeDataFile<T>(dir: string, file: DataFile<T>, value: T)
  * "2026-1", "../x") throws RangeError("Month must look like 2026-12").
  */
 function transactionFileName(month: string): string {
-  throw new Error("not implemented");
+  if (!MONTH.test(month)) {
+    throw new RangeError("Month must look like 2026-12");
+  }
+  return `transactions/${month}.jsonl`;
 }
 // FACTORY:END transaction-file-name
 
@@ -139,7 +195,21 @@ function transactionFileName(month: string): string {
  * file system errors pass through.
  */
 export async function listTransactionMonths(dir: string): Promise<string[]> {
-  throw new Error("not implemented");
+  const transactionsDir = join(dir, "transactions");
+  const entries = await readdir(transactionsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const months: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^(\d{4}-\d{2})\.jsonl$/);
+    if (match && match[1] && MONTH.test(match[1])) {
+      months.push(match[1]);
+    }
+  }
+  return months.sort();
 }
 // FACTORY:END list-transaction-months
 
@@ -154,7 +224,58 @@ export async function listTransactionMonths(dir: string): Promise<string[]> {
  * where n counts from 1 and includes blank lines. No error carries file contents.
  */
 export async function readTransactions(dir: string, month: string): Promise<Transaction[]> {
-  throw new Error("not implemented");
+  const relPath = transactionFileName(month);
+  const filePath = join(dir, relPath);
+
+  let text: string;
+  try {
+    text = await readFile(filePath, "utf8");
+  } catch (error: unknown) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      (error as { code: string }).code === "ENOENT"
+    ) {
+      return [];
+    }
+    throw error;
+  }
+
+  const lines = text.split("\n");
+  const seenIds = new Set<string>();
+  const results: Transaction[] = [];
+
+  for (let lineNum = 1; lineNum <= lines.length; lineNum++) {
+    const line = lines[lineNum - 1]!;
+    if (line.trim() === "") continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch {
+      throw new DataFileError(`${relPath} is damaged: line ${lineNum}`);
+    }
+
+    const result = transactionSchema.safeParse(parsed);
+    if (!result.success) {
+      throw new DataFileError(`${relPath} is damaged: line ${lineNum}`);
+    }
+
+    const tx = result.data;
+
+    if (!tx.date.startsWith(month + "-")) {
+      throw new DataFileError(`${relPath} is damaged: line ${lineNum}`);
+    }
+
+    if (seenIds.has(tx.id)) {
+      throw new DataFileError(`${relPath} is damaged: line ${lineNum}`);
+    }
+    seenIds.add(tx.id);
+
+    results.push(tx);
+  }
+
+  return results;
 }
 // FACTORY:END read-transactions
 
@@ -174,6 +295,42 @@ export async function writeTransactions(
   month: string,
   transactions: Transaction[],
 ): Promise<void> {
-  throw new Error("not implemented");
+  const relPath = transactionFileName(month);
+
+  const seenIds = new Set<string>();
+  for (const [i, tx] of transactions.entries()) {
+    const result = transactionSchema.safeParse(tx);
+    if (!result.success) {
+      throw new DataFileError(
+        `Refusing to write ${relPath}: invalid item ${i}`,
+      );
+    }
+
+    if (!tx.date.startsWith(month + "-")) {
+      throw new DataFileError(
+        `Refusing to write ${relPath}: invalid item ${i}`,
+      );
+    }
+
+    if (seenIds.has(tx.id)) {
+      throw new DataFileError(
+        `Refusing to write ${relPath}: invalid item ${i}`,
+      );
+    }
+    seenIds.add(tx.id);
+  }
+
+  const sorted = [...transactions].sort((a, b) => {
+    if (a.date < b.date) return -1;
+    if (a.date > b.date) return 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
+
+  const text = sorted.map((tx) => JSON.stringify(tx)).join("\n");
+  const finalText = sorted.length > 0 ? text + "\n" : "";
+
+  await writeFileAtomic(join(dir, relPath), finalText);
 }
 // FACTORY:END write-transactions

@@ -92,7 +92,10 @@ const DAY_MS = 86_400_000;
  * getDate; not UTC, not toISOString).
  */
 export function localDate(now: Date): string {
-  throw new Error("not implemented");
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 // FACTORY:END local-date
 
@@ -103,7 +106,13 @@ export function localDate(now: Date): string {
  * unsigned shifts, divide the unsigned result by 4294967296.
  */
 export function createRandom(seed: number): () => number {
-  throw new Error("not implemented");
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), s | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
 // FACTORY:END create-random
 
@@ -115,7 +124,22 @@ export function createRandom(seed: number): () => number {
  * RangeError("today must be a date like 2026-12-31").
  */
 function parseDay(date: string): number {
-  throw new Error("not implemented");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new RangeError("today must be a date like 2026-12-31");
+  }
+  const [yStr, mStr, dStr] = date.split("-");
+  const year = Number(yStr);
+  const month = Number(mStr);
+  const day = Number(dStr);
+  const d = new Date(Date.UTC(year, month - 1, day));
+  if (
+    d.getUTCFullYear() !== year ||
+    d.getUTCMonth() !== month - 1 ||
+    d.getUTCDate() !== day
+  ) {
+    throw new RangeError("today must be a date like 2026-12-31");
+  }
+  return Math.floor(d.getTime() / 86_400_000);
 }
 // FACTORY:END parse-day
 
@@ -125,7 +149,12 @@ function parseDay(date: string): number {
  * in UTC.
  */
 function formatDay(day: number): string {
-  throw new Error("not implemented");
+  const ms = day * 86_400_000;
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
 }
 // FACTORY:END format-day
 
@@ -135,7 +164,14 @@ function formatDay(day: number): string {
  * "2026-12-22" -> "2025-12-01", "2024-02-29" -> "2023-02-01".
  */
 function coverageStart(today: string): string {
-  throw new Error("not implemented");
+  const dayNum = parseDay(today);
+  const d = new Date(dayNum * 86_400_000);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth();
+  d.setUTCFullYear(year - 1);
+  d.setUTCMonth(month);
+  d.setUTCDate(1);
+  return formatDay(Math.floor(d.getTime() / 86_400_000));
 }
 // FACTORY:END coverage-start
 
@@ -146,7 +182,23 @@ function coverageStart(today: string): string {
  * ("2026-12-12", 12) -> "2027-01-12".
  */
 function nextDueDate(today: string, dayOfMonth: number): string {
-  throw new Error("not implemented");
+  const todayDayNum = parseDay(today);
+  const todayD = new Date(todayDayNum * 86_400_000);
+  const todayDate = todayD.getUTCDate();
+
+  let year = todayD.getUTCFullYear();
+  let month = todayD.getUTCMonth();
+
+  if (dayOfMonth <= todayDate) {
+    month++;
+    if (month > 11) {
+      month = 0;
+      year++;
+    }
+  }
+
+  const candidate = new Date(Date.UTC(year, month, dayOfMonth));
+  return formatDay(Math.floor(candidate.getTime() / 86_400_000));
 }
 // FACTORY:END next-due-date
 
@@ -155,7 +207,7 @@ function nextDueDate(today: string, dayOfMonth: number): string {
  * A whole number from `min` to `max`, both included, using one call of `random`.
  */
 function randomCents(random: Random, min: number, max: number): number {
-  throw new Error("not implemented");
+  return Math.floor(random() * (max - min + 1)) + min;
 }
 // FACTORY:END random-cents
 
@@ -171,7 +223,15 @@ function makeEntry(
   payee: Payee,
   category: Category,
 ): Entry {
-  throw new Error("not implemented");
+  const suffix = `${date.slice(5, 7)}${date.slice(8)}`;
+  return {
+    date,
+    accountId,
+    amountCents,
+    description: `${payee.text} ${suffix}`,
+    merchant: payee.merchant,
+    category,
+  };
 }
 // FACTORY:END make-entry
 
@@ -189,7 +249,10 @@ function pairEntries(
   payee: Payee,
   category: Category,
 ): Entry[] {
-  throw new Error("not implemented");
+  return [
+    makeEntry(date, fromId, -amountCents, payee, category),
+    makeEntry(date, toId, amountCents, payee, category),
+  ];
 }
 // FACTORY:END pair-entries
 
@@ -208,7 +271,58 @@ function pairEntries(
  * - every Saturday: -(9000..14500), checkingGrocer, "groceries"
  */
 function checkingEntries(date: string, random: Random): Entry[] {
-  throw new Error("not implemented");
+  const entries: Entry[] = [];
+  const dayNum = parseDay(date);
+  const firstPaydayNum = parseDay(FIRST_PAYDAY);
+  const dow = new Date(dayNum * DAY_MS).getUTCDay();
+  const dayOfMonth = Number(date.slice(8));
+
+  // Payday: every 14 days from FIRST_PAYDAY
+  if ((dayNum - firstPaydayNum) % 14 === 0) {
+    entries.push(makeEntry(date, CHECKING, 235000, PAYEES.payroll, "income"));
+  }
+
+  // April 10: tax refund
+  if (date.endsWith("-04-10")) {
+    entries.push(makeEntry(date, CHECKING, 81200, PAYEES.taxRefund, "income"));
+  }
+
+  // 1st: rent
+  if (dayOfMonth === 1) {
+    entries.push(makeEntry(date, CHECKING, -165000, PAYEES.rent, "housing"));
+  }
+
+  // 8th: electricity (random range)
+  if (dayOfMonth === 8) {
+    entries.push(makeEntry(date, CHECKING, -randomCents(random, 8500, 16000), PAYEES.electricity, "utilities"));
+  }
+
+  // 10th: water
+  if (dayOfMonth === 10) {
+    entries.push(makeEntry(date, CHECKING, -4000, PAYEES.water, "utilities"));
+  }
+
+  // 14th: internet
+  if (dayOfMonth === 14) {
+    entries.push(makeEntry(date, CHECKING, -6500, PAYEES.internet, "utilities"));
+  }
+
+  // 18th: phone
+  if (dayOfMonth === 18) {
+    entries.push(makeEntry(date, CHECKING, -4500, PAYEES.phone, "utilities"));
+  }
+
+  // 9th: car insurance
+  if (dayOfMonth === 9) {
+    entries.push(makeEntry(date, CHECKING, -12800, PAYEES.carInsurance, "insurance"));
+  }
+
+  // Saturday: groceries (random range)
+  if (dow === 6) {
+    entries.push(makeEntry(date, CHECKING, -randomCents(random, 9000, 14500), PAYEES.checkingGrocer, "groceries"));
+  }
+
+  return entries;
 }
 // FACTORY:END checking-entries
 
@@ -221,7 +335,23 @@ function checkingEntries(date: string, random: Random): Entry[] {
  * - 12th: 11000 to STUDENT_LOAN, studentPayment, "loan_payment"
  */
 function paymentEntries(date: string): Entry[] {
-  throw new Error("not implemented");
+  const dayOfMonth = Number(date.slice(8));
+  const entries: Entry[] = [];
+
+  if (dayOfMonth === 16) {
+    entries.push(...pairEntries(date, CHECKING, SAVINGS, 40000, PAYEES.savingsTransfer, "transfer"));
+  }
+  if (dayOfMonth === 15) {
+    entries.push(...pairEntries(date, CHECKING, CARD, 140000, PAYEES.cardPayment, "card_payment"));
+  }
+  if (dayOfMonth === 5) {
+    entries.push(...pairEntries(date, CHECKING, AUTO_LOAN, 32500, PAYEES.autoPayment, "loan_payment"));
+  }
+  if (dayOfMonth === 12) {
+    entries.push(...pairEntries(date, CHECKING, STUDENT_LOAN, 11000, PAYEES.studentPayment, "loan_payment"));
+  }
+
+  return entries;
 }
 // FACTORY:END payment-entries
 
@@ -243,7 +373,68 @@ function paymentEntries(date: string): Entry[] {
  * - 7th and 21st: -(2000..5000), entertainment, "entertainment"
  */
 function cardEntries(date: string, today: string, random: Random): Entry[] {
-  throw new Error("not implemented");
+  const entries: Entry[] = [];
+  const dayNum = parseDay(date);
+  const dow = new Date(dayNum * DAY_MS).getUTCDay();
+  const dayOfMonth = Number(date.slice(8));
+  const refundDate = formatDay(parseDay(today) - 45);
+
+  // Every Wednesday (3): groceries
+  if (dow === 3) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 6000, 11000), PAYEES.cardGrocer, "groceries"));
+  }
+
+  // Every Tuesday (2), Friday (5), Sunday (0): dining
+  if (dow === 2 || dow === 5 || dow === 0) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 1200, 4500), PAYEES.dining, "dining"));
+  }
+
+  // Extra dining on `today` regardless of weekday
+  if (date === today) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 1200, 4500), PAYEES.dining, "dining"));
+  }
+
+  // Every Monday (1): fuel
+  if (dow === 1) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 3200, 5200), PAYEES.fuel, "transport"));
+  }
+
+  // 3rd: streaming
+  if (dayOfMonth === 3) {
+    entries.push(makeEntry(date, CARD, -1599, PAYEES.streaming, "subscriptions"));
+  }
+
+  // 11th: music
+  if (dayOfMonth === 11) {
+    entries.push(makeEntry(date, CARD, -1099, PAYEES.music, "subscriptions"));
+  }
+
+  // 2nd: gym
+  if (dayOfMonth === 2) {
+    entries.push(makeEntry(date, CARD, -3500, PAYEES.gym, "subscriptions"));
+  }
+
+  // 6th, 17th, 24th: shopping
+  if (dayOfMonth === 6 || dayOfMonth === 17 || dayOfMonth === 24) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 2500, 12000), PAYEES.shopping, "shopping"));
+  }
+
+  // 45 days before today: shopping refund
+  if (date === refundDate) {
+    entries.push(makeEntry(date, CARD, 3850, PAYEES.shoppingRefund, "shopping"));
+  }
+
+  // 13th: pharmacy
+  if (dayOfMonth === 13) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 1200, 4800), PAYEES.pharmacy, "health"));
+  }
+
+  // 7th and 21st: entertainment
+  if (dayOfMonth === 7 || dayOfMonth === 21) {
+    entries.push(makeEntry(date, CARD, -randomCents(random, 2000, 5000), PAYEES.entertainment, "entertainment"));
+  }
+
+  return entries;
 }
 // FACTORY:END card-entries
 
@@ -257,7 +448,50 @@ function cardEntries(date: string, today: string, random: Random): Entry[] {
  * No entry when the amount rounds to 0.
  */
 function interestEntries(date: string, balances: Record<string, number>): Entry[] {
-  throw new Error("not implemented");
+  const entries: Entry[] = [];
+  const dayOfMonth = Number(date.slice(8));
+
+  if (dayOfMonth === 20) {
+    const balance = balances[CARD];
+    if (balance !== undefined && balance < 0) {
+      const amount = Math.round(Math.abs(balance) * 22.99 / 1200);
+      if (amount > 0) {
+        entries.push(makeEntry(date, CARD, -amount, PAYEES.interestCharged, "interest"));
+      }
+    }
+  }
+
+  if (dayOfMonth === 5) {
+    const balance = balances[AUTO_LOAN];
+    if (balance !== undefined && balance < 0) {
+      const amount = Math.round(Math.abs(balance) * 6.9 / 1200);
+      if (amount > 0) {
+        entries.push(makeEntry(date, AUTO_LOAN, -amount, PAYEES.interestCharged, "interest"));
+      }
+    }
+  }
+
+  if (dayOfMonth === 12) {
+    const balance = balances[STUDENT_LOAN];
+    if (balance !== undefined && balance < 0) {
+      const amount = Math.round(Math.abs(balance) * 5.5 / 1200);
+      if (amount > 0) {
+        entries.push(makeEntry(date, STUDENT_LOAN, -amount, PAYEES.interestCharged, "interest"));
+      }
+    }
+  }
+
+  if (dayOfMonth === 28) {
+    const balance = balances[SAVINGS];
+    if (balance !== undefined && balance > 0) {
+      const amount = Math.round(Math.abs(balance) * 4 / 1200);
+      if (amount > 0) {
+        entries.push(makeEntry(date, SAVINGS, amount, PAYEES.interestPaid, "income"));
+      }
+    }
+  }
+
+  return entries;
 }
 // FACTORY:END interest-entries
 
@@ -267,7 +501,12 @@ function interestEntries(date: string, balances: Record<string, number>): Entry[
  * "interest") dated `today` or the day before.
  */
 function isPending(entry: Entry, today: string): boolean {
-  throw new Error("not implemented");
+  if (entry.accountId !== CARD) return false;
+  if (entry.amountCents >= 0) return false;
+  if (entry.category === "interest") return false;
+  const entryDay = parseDay(entry.date);
+  const todayDay = parseDay(today);
+  return entryDay === todayDay || entryDay === todayDay - 1;
 }
 // FACTORY:END is-pending
 
@@ -283,7 +522,32 @@ function toRecords(
   entries: Entry[],
   today: string,
 ): { transactions: Transaction[]; labels: Record<string, Label> } {
-  throw new Error("not implemented");
+  const transactions: Transaction[] = [];
+  const labels: Record<string, Label> = {};
+
+  for (const [i, entry] of entries.entries()) {
+    const pending = isPending(entry, today);
+    const txnId = `sample-txn-${String(i + 1).padStart(4, "0")}`;
+
+    const txn: Transaction = {
+      id: txnId,
+      accountId: entry.accountId,
+      date: entry.date,
+      amountCents: entry.amountCents,
+      description: entry.description,
+      merchant: entry.merchant,
+      pending,
+      pendingTransactionId: null,
+    };
+
+    transactions.push(txn);
+
+    if (!pending && entry.category !== "shopping") {
+      labels[txnId] = { category: entry.category, setBy: "agent" };
+    }
+  }
+
+  return { transactions, labels };
 }
 // FACTORY:END to-records
 
@@ -297,7 +561,48 @@ function toRecords(
  * CARD "Rewards Card" credit; STUDENT_LOAN "Student Loan" loan; AUTO_LOAN "Auto Loan" loan.
  */
 function sampleAccounts(balances: Record<string, number>): Account[] {
-  throw new Error("not implemented");
+  return [
+    {
+      id: CHECKING,
+      name: "Everyday Checking",
+      institution: "Lakeside Credit Union",
+      type: "checking",
+      balanceCents: balances[CHECKING]!,
+      creditLimitCents: null,
+    },
+    {
+      id: SAVINGS,
+      name: "Rainy Day Savings",
+      institution: "Lakeside Credit Union",
+      type: "savings",
+      balanceCents: balances[SAVINGS]!,
+      creditLimitCents: null,
+    },
+    {
+      id: CARD,
+      name: "Rewards Card",
+      institution: "Summit Card Services",
+      type: "credit",
+      balanceCents: balances[CARD]!,
+      creditLimitCents: 1000000,
+    },
+    {
+      id: STUDENT_LOAN,
+      name: "Student Loan",
+      institution: "Meadow Lending",
+      type: "loan",
+      balanceCents: balances[STUDENT_LOAN]!,
+      creditLimitCents: null,
+    },
+    {
+      id: AUTO_LOAN,
+      name: "Auto Loan",
+      institution: "Meadow Lending",
+      type: "loan",
+      balanceCents: balances[AUTO_LOAN]!,
+      creditLimitCents: null,
+    },
+  ];
 }
 // FACTORY:END sample-accounts
 
@@ -309,7 +614,26 @@ function sampleAccounts(balances: Record<string, number>): Account[] {
  * AUTO_LOAN: aprPercent, minimumPaymentCents and nextPaymentDueDate all null.
  */
 function sampleLiabilities(today: string): Liability[] {
-  throw new Error("not implemented");
+  return [
+    {
+      accountId: CARD,
+      aprPercent: 22.99,
+      minimumPaymentCents: 15000,
+      nextPaymentDueDate: nextDueDate(today, 15),
+    },
+    {
+      accountId: STUDENT_LOAN,
+      aprPercent: 5.5,
+      minimumPaymentCents: 11000,
+      nextPaymentDueDate: nextDueDate(today, 12),
+    },
+    {
+      accountId: AUTO_LOAN,
+      aprPercent: null,
+      minimumPaymentCents: null,
+      nextPaymentDueDate: null,
+    },
+  ];
 }
 // FACTORY:END sample-liabilities
 
@@ -328,7 +652,47 @@ function sampleLiabilities(today: string): Liability[] {
  * from sampleLiabilities(today), and transactions and labels from toRecords.
  */
 export function generateSampleData(today: string): SampleData {
-  throw new Error("not implemented");
+  parseDay(today);
+
+  const random = createRandom(SEED);
+  const balances = { ...OPENING_BALANCES };
+  const start = coverageStart(today);
+
+  const allEntries: Entry[] = [];
+  let dayNum = parseDay(start);
+  const todayNum = parseDay(today);
+
+  while (dayNum <= todayNum) {
+    const date = formatDay(dayNum);
+
+    // Collect all entries for this day in order
+    const dayEntries = [
+      ...interestEntries(date, balances),
+      ...checkingEntries(date, random),
+      ...paymentEntries(date),
+      ...cardEntries(date, today, random),
+    ];
+
+    allEntries.push(...dayEntries);
+
+    // Update balances for non-pending entries
+    for (const entry of dayEntries) {
+      if (!isPending(entry, today)) {
+        balances[entry.accountId] = balances[entry.accountId]! + entry.amountCents;
+      }
+    }
+
+    dayNum++;
+  }
+
+  const { transactions, labels } = toRecords(allEntries, today);
+
+  return {
+    accounts: sampleAccounts(balances),
+    liabilities: sampleLiabilities(today),
+    transactions,
+    labels,
+  };
 }
 // FACTORY:END generate-sample-data
 
@@ -344,6 +708,36 @@ export function generateSampleData(today: string): SampleData {
  * Touches nothing outside the sample directory. Resolves to the generated data.
  */
 export async function writeSampleData(dataDir: string, today: string): Promise<SampleData> {
-  throw new Error("not implemented");
+  const data = generateSampleData(today);
+  const dir = dataSetDir(dataDir, "sample");
+
+  // Remove old transaction month files in the sample set
+  const oldMonths = await listTransactionMonths(dir);
+  for (const month of oldMonths) {
+    await rm(join(dir, "transactions", month + ".jsonl"));
+  }
+
+  // Write data files
+  await writeDataFile(dir, ACCOUNTS_FILE, data.accounts);
+  await writeDataFile(dir, LIABILITIES_FILE, data.liabilities);
+  await writeDataFile(dir, LABELS_FILE, data.labels);
+  await writeDataFile(dir, RULES_FILE, {});
+
+  // Group transactions by month
+  const monthMap: Record<string, Transaction[]> = {};
+  for (const txn of data.transactions) {
+    const month = txn.date.slice(0, 7);
+    if (!monthMap[month]) {
+      monthMap[month] = [];
+    }
+    monthMap[month].push(txn);
+  }
+
+  // Write each month's transactions
+  for (const [month, list] of Object.entries(monthMap)) {
+    await writeTransactions(dir, month, list);
+  }
+
+  return data;
 }
 // FACTORY:END write-sample-data
