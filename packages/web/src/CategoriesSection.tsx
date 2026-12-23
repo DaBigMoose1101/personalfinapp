@@ -28,6 +28,47 @@ export function CategoriesSection({
   saving: boolean;
   onChange: Change;
 }): ReactElement {
-  throw new Error("not implemented");
+  const [name, setName] = useState("");
+
+  useEffect(() => {
+    setName("");
+  }, [categories.length]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (saving || name.trim() === "") return;
+    onChange("/api/categories/add", { name });
+  };
+
+  return (
+    <section aria-labelledby="categories-heading">
+      <h2 id="categories-heading">Your categories</h2>
+      <p className="note">The built-in categories are always available too.</p>
+      {categories.length > 0 && (
+        <ul className="categories" aria-label="Your categories">
+          {categories.map((cat) => (
+            <li key={cat}>{cat}</li>
+          ))}
+        </ul>
+      )}
+      <form className="add-category" onSubmit={handleSubmit}>
+        <label>
+          New category{" "}
+          <input
+            value={name}
+            maxLength={MAX_CATEGORY_NAME}
+            onChange={(e) => setName(e.target.value)}
+            aria-label="New category"
+          />
+        </label>
+        <button
+          type="submit"
+          aria-disabled={saving ? "true" : undefined}
+        >
+          Add category
+        </button>
+      </form>
+    </section>
+  );
 }
 // FACTORY:END categories-section

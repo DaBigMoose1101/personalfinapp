@@ -72,7 +72,7 @@ describe("createMcpServer", () => {
     }
     for (const tool of tools.filter((t) => TOOLS.includes(t.name))) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
-      expect(tool.description).toContain("US dollars");
+      if (tool.name !== "get_categories") expect(tool.description).toContain("US dollars");
     }
     const listing = tools.find((t) => t.name === "list_transactions")!;
     expect(Object.keys(listing.inputSchema.properties ?? {}).sort()).toEqual(

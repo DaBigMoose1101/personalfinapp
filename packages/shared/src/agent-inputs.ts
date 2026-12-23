@@ -17,7 +17,7 @@ export const transactionsInput = z
     from: date.optional().describe("First date to include, YYYY-MM-DD"),
     to: date.optional().describe("Last date to include, YYYY-MM-DD"),
     accountId: z.string().min(1).max(200).optional().describe("An account id from get_accounts"),
-    category: z.string().min(1).max(40).optional().describe('A category name from get_categories, or "unlabeled"'),
+    category: z.union([z.literal("unlabeled"), categorySchema]).optional().describe('A category name from get_categories, or "unlabeled"'),
     search: z.string().min(1).max(100).optional().describe("Words to find in the merchant or description"),
     limit: z.int().min(1).max(100).default(25),
     offset: z.int().min(0).max(1_000_000).default(0),

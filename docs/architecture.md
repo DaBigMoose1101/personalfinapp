@@ -53,6 +53,7 @@ agent-session.json                # while the app runs: its port and the agent's
   transactions/2026-12.jsonl      # bank records, changed only by sync or import
   labels.json                     # transaction id → category, who set it
   rules.json                      # merchant → category
+  categories.json                 # the user's own categories, in the order created
   budgets.json  goals.json  recurring.json
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
@@ -66,6 +67,11 @@ readable only by the user, so the MCP server can find the running app. Its token
 - Money is integer cents. Outflow is negative, inflow positive; convert Plaid's opposite
   sign at the boundary. Dates are calendar dates, `YYYY-MM-DD`.
 - Writes are atomic: write a temporary file, then rename.
+- Categories are the built-in list plus the ones the user creates in the dashboard (1 to 40
+  characters, at most 50, never reusing a built-in name). The user's own count as spending:
+  only the built-in `transfer`, `card_payment` and `loan_payment` are left out of money in
+  and out. The agent can't create categories. A category that doesn't exist is refused when a
+  label, rule or suggestion is written.
 - Labels live apart from bank records. The category of a transaction is the first of: the
   user's own label, an approved rule for its merchant, the agent's label, none. A user's label
   always beats the agent's.
@@ -82,10 +88,18 @@ readable only by the user, so the MCP server can find the running app. Its token
 
 | Kind | Examples |
 |---|---|
-| Read | accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
+| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric, place to cut costs |
 | Export | write CSV or Excel to an exports folder |
+
+**Categorizing:** the agent first reads the categories and what the user chose before for
+each merchant (their own labels and approved rules, never the agent's labels). Code decides
+what that history says: the rule, or else the only category the user has used; if the user
+used several and there is no rule, it is a conflict. The agent follows that answer, labels
+other transactions only when it is sure from what it already knows, and otherwise leaves them
+unlabeled and asks the user in the conversation, grouped by merchant. Nothing is looked up on
+the web, and there is no list of questions in the dashboard.
 
 Results are compact and paged; summaries come before raw rows, to save tokens and limit
 what is shared.

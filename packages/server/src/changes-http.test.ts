@@ -184,7 +184,7 @@ describe("refusals", () => {
   });
 
   it("names the field that failed", async () => {
-    expectError(await post("/api/label", { transactionId: "t1", category: "SECRETMARKER" }), 400, "Invalid input: category");
+    expectError(await post("/api/label", { transactionId: "t1", category: " SECRETMARKER" }), 400, "Invalid input: category");
     expectError(await post("/api/rules/approve", { id: "../rules" }), 400, "Invalid input: id");
     const item = { transactionId: "t1", category: "fees" };
     for (const labels of [[], Array.from({ length: 101 }, (_, i) => ({ ...item, transactionId: `t${i}` })), [item, item]]) {

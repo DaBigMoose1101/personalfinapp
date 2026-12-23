@@ -129,6 +129,63 @@ export function ruleEffect(
  * its inputs.
  */
 export function merchantChoices(sources: LabelSources): MerchantChoice[] {
-  throw new Error("not implemented");
+  // Collect user labels per merchant
+  const merchantToCategories = new Map<string, Map<string, number>>();
+
+  for (const tx of sources.transactions) {
+    const merchant = cleanMerchant(tx.merchant);
+    if (merchant === null) continue;
+
+    if (!Object.hasOwn(sources.labels, tx.id)) continue;
+    const label = sources.labels[tx.id]!;
+    if (label.setBy !== "user") continue;
+
+    let catMap = merchantToCategories.get(merchant);
+    if (catMap === undefined) {
+      catMap = new Map();
+      merchantToCategories.set(merchant, catMap);
+    }
+    catMap.set(label.category, (catMap.get(label.category) ?? 0) + 1);
+  }
+
+  // Collect all merchants (union of those with user labels and those with rules)
+  const allMerchants = new Set<string>();
+  for (const merchant of merchantToCategories.keys()) {
+    allMerchants.add(merchant);
+  }
+  for (const merchant of Object.keys(sources.rules)) {
+    if (Object.hasOwn(sources.rules, merchant)) {
+      allMerchants.add(merchant);
+    }
+  }
+
+  // Build results
+  const results: MerchantChoice[] = [];
+
+  for (const merchant of allMerchants) {
+    const catMap = merchantToCategories.get(merchant);
+    const choices: { category: Category; count: number }[] = [];
+
+    if (catMap !== undefined) {
+      for (const [category, count] of catMap) {
+        choices.push({ category, count });
+      }
+      // Sort by count desc, then category asc
+      choices.sort((a, b) => b.count - a.count || (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+    }
+
+    const hasRule = Object.hasOwn(sources.rules, merchant);
+    const rule = hasRule ? sources.rules[merchant]! : null;
+
+    const use = rule !== null ? rule : (choices.length === 1 ? choices[0]!.category : null);
+    const conflicting = rule === null && choices.length > 1;
+
+    results.push({ merchant, use, conflicting, rule, choices });
+  }
+
+  // Sort by merchant
+  results.sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
+
+  return results;
 }
 // FACTORY:END merchant-choices

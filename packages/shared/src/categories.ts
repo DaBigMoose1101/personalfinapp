@@ -36,6 +36,37 @@ export const MAX_CATEGORY_NAME = 40;
  * space ("card payment").
  */
 export function normalizeCategoryName(raw: string): string | null {
-  throw new Error("not implemented");
+  // NFC form, collapse whitespace runs to single space, trim
+  let name = raw.normalize("NFC").replace(/\s+/g, " ").trim();
+
+  // Check for control, format, surrogate, line/paragraph separator characters
+  if (/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/u.test(name)) {
+    return null;
+  }
+
+  // Check length in code points
+  if (Array.from(name).length > MAX_CATEGORY_NAME) {
+    return null;
+  }
+
+  // Must contain at least one letter or digit
+  if (!/[\p{L}\p{N}]/u.test(name)) {
+    return null;
+  }
+
+  // Refuse reserved names (case-insensitive)
+  const lower = name.toLowerCase();
+  if (lower === "unlabeled" || lower === "__proto__") {
+    return null;
+  }
+
+  // Refuse any CATEGORIES entry or entry with "_" replaced by a space
+  for (const cat of CATEGORIES) {
+    if (lower === cat.toLowerCase() || lower === cat.replace(/_/g, " ").toLowerCase()) {
+      return null;
+    }
+  }
+
+  return name;
 }
 // FACTORY:END normalize-category-name

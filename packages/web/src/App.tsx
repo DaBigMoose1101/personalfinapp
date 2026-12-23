@@ -35,7 +35,25 @@ function Dashboard({
   saving: boolean;
   onChange: Change;
 }): ReactElement {
-  throw new Error("not implemented");
+  if (overview.accounts.length === 0 && overview.transactions.length === 0) {
+    return (
+      <section className="empty-state">
+        <h2>No accounts yet</h2>
+        <p>Run npm run sample-data in the project folder, then reload this page.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <p className="note">Showing sample data. These accounts and transactions are made up.</p>
+      <AccountsSection accounts={overview.accounts} />
+      <CashFlowSection cashFlow={overview.cashFlow} />
+      <SpendingSection spending={overview.spending} />
+      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
+      <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
+      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} categories={overview.categories} saving={saving} onChange={onChange} />
+    </>
+  );
 }
 // FACTORY:END dashboard
 

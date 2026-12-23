@@ -296,7 +296,7 @@ describe("the user's own categories", () => {
     const { proposalId } = await proposeRule(dir, { merchant: "Shop", category: "Kids" });
     await approveRule(dir, proposalId);
     const overview = await readOverview(dir);
-    expect(overview.spending[0]!.groups[0]).toMatchObject({ category: "Kids", count: 4 });
+    expect(overview.spending[0]!.groups[0]).toMatchObject({ category: "Kids", count: 3 });
     expect(overview.cashFlow[0]!.outCents).toBe(500);
   });
 

@@ -27,7 +27,7 @@ describe("input schemas", () => {
     [transactionsInput, "accountId", "a".repeat(201)],
     [transactionsInput, "search", ""],
     [transactionsInput, "search", "a".repeat(101)],
-    [transactionsInput, "category", "nothing"],
+    [transactionsInput, "category", "Card payment"],
     [transactionsInput, "from", "2026-02-29"],
     [transactionsInput, "to", "2026-13-01"],
     [cashFlowInput, "months", 0],

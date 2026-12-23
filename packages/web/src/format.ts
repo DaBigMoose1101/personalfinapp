@@ -38,7 +38,11 @@ export function formatMonth(month: string): string {
  * Any other name is the user's own and is returned unchanged. null gives "Unlabeled".
  */
 export function categoryLabel(category: Category | null): string {
-  throw new Error("not implemented");
+  if (category === null) return "Unlabeled";
+  if ((CATEGORIES as readonly string[]).includes(category)) {
+    return category.replace(/_/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
+  }
+  return category;
 }
 // FACTORY:END category-label
 

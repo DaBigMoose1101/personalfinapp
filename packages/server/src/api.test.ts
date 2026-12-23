@@ -196,7 +196,7 @@ describe("/api with unreadable data", () => {
   it.each([
     ["accounts.json", `${MARKER}`, "accounts.json is damaged: not valid JSON"],
     ["accounts.json", `[{"id":"${MARKER}"}]`, "accounts.json is damaged: invalid value at 0.name"],
-    ["labels.json", `{"${MARKER}":{"category":"${MARKER}","setBy":"user"}}`, "labels.json is damaged: invalid value at *.category"],
+    ["labels.json", `{"${MARKER}":{"category":" ${MARKER}","setBy":"user"}}`, "labels.json is damaged: invalid value at *.category"],
     ["transactions/2026-02.jsonl", `{"${MARKER}":1}\n`, "transactions/2026-02.jsonl is damaged: line 1"],
   ])("answers 500 with the data file error for %s, without its contents", async (name, text, message) => {
     await writeFile(join(dir, name), text);

@@ -482,6 +482,29 @@ export function categoriesReport(
   yours: Category[],
   input: CategoriesInput,
 ): CategoriesReport {
-  throw new Error("not implemented");
+  const allChoices = merchantChoices(sources);
+
+  // Filter to only the requested merchant if given
+  const filtered = input.merchant !== undefined
+    ? allChoices.filter((c) => c.merchant === input.merchant)
+    : allChoices;
+
+  const totalMerchants = filtered.length;
+
+  // Take at most MAX_CHOICE_MERCHANTS
+  const merchants = filtered.slice(0, MAX_CHOICE_MERCHANTS).map((c) => ({
+    use: c.use,
+    conflicting: c.conflicting,
+    rule: c.rule,
+    yourChoices: c.choices,
+    untrusted: { merchant: c.merchant },
+  }));
+
+  return {
+    builtIn: [...CATEGORIES],
+    yours: [...yours],
+    totalMerchants,
+    merchants,
+  };
 }
 // FACTORY:END categories-report

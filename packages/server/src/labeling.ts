@@ -73,7 +73,52 @@ export function labelTransactions(
   dir: string,
   input: LabelTransactionsInput,
 ): Promise<{ labeled: number; keptUserChoice: string[]; unknownIds: string[] }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    // First: validate all categories
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
+
+    for (const item of input.labels) {
+      if (!allCategories.includes(item.category)) {
+        throw new ChangeError(400, NO_CATEGORY);
+      }
+    }
+
+    const sources = await readLabelSources(dir);
+    const effective = effectiveLabels(sources);
+    const txIds = new Set(sources.transactions.map((tx) => tx.id));
+
+    const unknownIds: string[] = [];
+    const keptUserChoice: string[] = [];
+    let labeled = 0;
+    const updates: [string, Label][] = [];
+
+    for (const item of input.labels) {
+      const { transactionId, category } = item;
+
+      if (!txIds.has(transactionId)) {
+        unknownIds.push(transactionId);
+      } else if (Object.hasOwn(effective, transactionId) && effective[transactionId]!.setBy === "user") {
+        keptUserChoice.push(transactionId);
+      } else {
+        labeled++;
+        updates.push([transactionId, { category, setBy: "agent" }]);
+      }
+    }
+
+    if (labeled === 0) {
+      return { labeled: 0, keptUserChoice, unknownIds };
+    }
+
+    const newLabels: Record<string, Label> = Object.fromEntries([
+      ...Object.entries(sources.labels),
+      ...updates,
+    ]);
+
+    await writeDataFile(dir, LABELS_FILE, newLabels);
+
+    return { labeled, keptUserChoice, unknownIds };
+  });
 }
 // FACTORY:END label-transactions
 
@@ -100,7 +145,55 @@ export function proposeRule(
   matchingTransactions: number;
   changingTransactions: number;
 }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    // First: validate category
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
+    if (!allCategories.includes(input.category)) {
+      throw new ChangeError(400, NO_CATEGORY);
+    }
+
+    const sources = await readLabelSources(dir);
+    const { matching, changing } = ruleEffect(sources, input.merchant, input.category);
+
+    if (matching === 0) {
+      throw new ChangeError(400, NO_MATCH);
+    }
+
+    if (Object.hasOwn(sources.rules, input.merchant) && sources.rules[input.merchant] === input.category) {
+      throw new ChangeError(400, RULE_EXISTS);
+    }
+
+    const proposals = await listRuleProposals(dir);
+    const existing = proposals.find(
+      (p) => p.proposal.merchant === input.merchant && p.proposal.category === input.category
+    );
+
+    if (existing) {
+      return {
+        status: WAITING,
+        proposalId: existing.id,
+        matchingTransactions: matching,
+        changingTransactions: changing,
+      };
+    }
+
+    const proposalId = randomUUID();
+    await writeRuleProposal(dir, proposalId, { kind: "rule", merchant: input.merchant, category: input.category });
+
+    for (const p of proposals) {
+      if (p.proposal.merchant === input.merchant) {
+        await deleteRuleProposal(dir, p.id);
+      }
+    }
+
+    return {
+      status: WAITING,
+      proposalId,
+      matchingTransactions: matching,
+      changingTransactions: changing,
+    };
+  });
 }
 // FACTORY:END propose-rule
 
@@ -112,7 +205,29 @@ export function proposeRule(
  * ChangeError 400 NO_CATEGORY, nothing written.
  */
 export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const txIds = new Set(sources.transactions.map((tx) => tx.id));
+
+    if (!txIds.has(input.transactionId)) {
+      throw new ChangeError(404, NO_TRANSACTION);
+    }
+
+    // Validate category
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+    const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
+    if (!allCategories.includes(input.category)) {
+      throw new ChangeError(400, NO_CATEGORY);
+    }
+
+    const existingLabels = await readDataFile(dir, LABELS_FILE);
+    const newLabels: Record<string, Label> = Object.fromEntries(
+      Object.entries(existingLabels)
+    );
+    newLabels[input.transactionId] = { category: input.category, setBy: "user" };
+
+    await writeDataFile(dir, LABELS_FILE, newLabels);
+  });
 }
 // FACTORY:END set-user-label
 
@@ -193,6 +308,26 @@ export function removeRule(dir: string, merchant: string): Promise<void> {
  * MAX_CUSTOM_CATEGORIES: 400 TOO_MANY. Else writes the list with the normalized name at the end.
  */
 export function addCategory(dir: string, raw: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const normalized = normalizeCategoryName(raw);
+    if (normalized === null) {
+      throw new ChangeError(400, BAD_NAME);
+    }
+
+    const existingCategories = await readDataFile(dir, CATEGORIES_FILE).catch(() => [] as string[]);
+
+    // Check for case-insensitive duplicate
+    if (existingCategories.some((c) => c.toLowerCase() === normalized.toLowerCase())) {
+      throw new ChangeError(400, CATEGORY_EXISTS);
+    }
+
+    // Check if we've hit the limit
+    if (existingCategories.length >= MAX_CUSTOM_CATEGORIES) {
+      throw new ChangeError(400, TOO_MANY);
+    }
+
+    // Write the list with the new category appended
+    await writeDataFile(dir, CATEGORIES_FILE, [...existingCategories, normalized]);
+  });
 }
 // FACTORY:END add-category

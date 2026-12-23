@@ -77,6 +77,67 @@ export async function readDataSet(dir: string): Promise<DataSet> {
  * errors pass through unchanged.
  */
 export async function readOverview(dir: string): Promise<Overview> {
-  throw new Error("not implemented");
+  const sources = await readLabelSources(dir);
+  const effective = effectiveLabels(sources);
+
+  // Sort transactions by date then id, both descending
+  const sortedTransactions = [...sources.transactions].sort((a, b) => {
+    if (a.date < b.date) return 1;
+    if (a.date > b.date) return -1;
+    if (a.id < b.id) return 1;
+    if (a.id > b.id) return -1;
+    return 0;
+  });
+
+  // Build overview transactions with category from effective labels
+  const overviewTransactions: OverviewTransaction[] = sortedTransactions.map((tx) => ({
+    ...tx,
+    category: Object.hasOwn(effective, tx.id) ? effective[tx.id]!.category : null,
+  }));
+
+  // Read categories from CATEGORIES_FILE
+  const categories = await readDataFile(dir, CATEGORIES_FILE);
+
+  // Cash flow and spending
+  const cashFlow = monthlyCashFlow(sources.accounts, sortedTransactions, effective);
+  const spending = spendingByMonth({
+    accounts: sources.accounts,
+    transactions: sortedTransactions,
+    labels: effective,
+  });
+
+  // Rules: one per entry of sources.rules, sorted by merchant
+  const rules: Overview["rules"] = Object.entries(sources.rules)
+    .map(([merchant, category]) => ({
+      merchant,
+      category,
+      matching: ruleEffect(sources, merchant, category).matching,
+    }))
+    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
+
+  // Rule proposals: one per waiting proposal, sorted by merchant
+  const proposals = await listRuleProposals(dir);
+  const ruleProposals: Overview["ruleProposals"] = proposals
+    .map(({ id, proposal }) => {
+      const { matching, changing } = ruleEffect(sources, proposal.merchant, proposal.category);
+      return {
+        id,
+        merchant: proposal.merchant,
+        category: proposal.category,
+        matching,
+        changing,
+      };
+    })
+    .sort((a, b) => (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0));
+
+  return {
+    accounts: sources.accounts,
+    transactions: overviewTransactions,
+    cashFlow,
+    categories,
+    spending,
+    rules,
+    ruleProposals,
+  };
 }
 // FACTORY:END read-overview

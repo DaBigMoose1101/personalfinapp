@@ -45,6 +45,78 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
  * Any other error (DataFileError and file system errors) is not caught.
  */
 export async function applyChange(dir: string, path: string, text: string): Promise<ChangeReply> {
-  throw new Error("not implemented");
+  if (!CHANGE_PATHS.has(path)) {
+    return { status: 404, body: "Not found" };
+  }
+
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  const invalid = (error: { issues: { path: PropertyKey[] }[] }): ChangeReply => {
+    const issue = error?.issues[0];
+    const pathStr = issue?.path ? issue.path.join(".") : "";
+    return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
+  };
+
+  try {
+    if (path === "/api/agent/label-transactions") {
+      const result = labelTransactionsInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      const reply = await labelTransactions(dir, result.data);
+      return { status: 200, body: JSON.stringify(reply) };
+    }
+    if (path === "/api/agent/propose-rule") {
+      const result = proposeRuleInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      const reply = await proposeRule(dir, result.data);
+      return { status: 200, body: JSON.stringify(reply) };
+    }
+    if (path === "/api/label") {
+      const result = setLabelInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await setUserLabel(dir, result.data);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+    if (path === "/api/categories/add") {
+      const result = addCategoryInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await addCategory(dir, result.data.name);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+    if (path === "/api/rules/approve") {
+      const result = proposalIdInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await approveRule(dir, result.data.id);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+    if (path === "/api/rules/reject") {
+      const result = proposalIdInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await rejectRule(dir, result.data.id);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+    if (path === "/api/rules/remove") {
+      const result = removeRuleInput.safeParse(data);
+      if (!result.success) return invalid(result.error);
+      await removeRule(dir, result.data.merchant);
+      const overview = await readOverview(dir);
+      return { status: 200, body: JSON.stringify(overview) };
+    }
+  } catch (err) {
+    if (err instanceof ChangeError) {
+      return { status: err.status, body: err.message };
+    }
+    throw err;
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END apply-change
