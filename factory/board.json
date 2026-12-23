@@ -47,6 +47,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "004-mcp-read-tools",
+      "title": "MCP server with read tools",
+      "branch": "factory/004-mcp-read-tools",
+      "builder": "a80aa67bc402541e0",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

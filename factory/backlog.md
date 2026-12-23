@@ -9,7 +9,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Dashboard showing accounts, a searchable transaction list, and monthly money in and out, using sample data (003-dashboard-sample-data)
 
 ## Agent
-- [ ] MCP server with read tools for accounts, transactions, cash flow, and where money comes from and goes, with all math in shared code
+- [x] MCP server with read tools for accounts, transactions, cash flow, and where money comes from and goes, with all math in shared code (004-mcp-read-tools)
 - [ ] Expense labeling: MCP tools to label transactions and propose merchant rules, user corrections in the dashboard, and spending by category
 - [ ] Chart specs: MCP tools to save and remove charts, drawn by the dashboard and updated live
 - [ ] Dashboard chat that starts Claude through ACP in agent/, with the process restrictions in the Security section and tests proving it can't read keys or the data directory
