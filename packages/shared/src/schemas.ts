@@ -5,12 +5,27 @@
 // balanceCents follows the same rule, so money owed is negative, and posted transactions add
 // up to the change in balance.
 import { z } from "zod";
-import { CATEGORIES } from "./categories.ts";
+import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
 
 export { CATEGORIES };
 
-export const categorySchema = z.enum(CATEGORIES);
+/** The name of a category the user created, exactly as stored. */
+const customCategorySchema = z.string().refine((value) => normalizeCategoryName(value) === value);
+
+/**
+ * A built-in category or the name of one of the user's own. Whether such a category exists is
+ * checked where it is written, against categories.json.
+ */
+export const categorySchema = z
+  .string()
+  .refine((value) => (CATEGORIES as readonly string[]).includes(value) || normalizeCategoryName(value) === value);
 export type Category = z.infer<typeof categorySchema>;
+
+/** categories.json: the user's own categories, in the order they were created. */
+export const categoriesSchema = z
+  .array(customCategorySchema)
+  .max(MAX_CUSTOM_CATEGORIES)
+  .refine((names) => new Set(names.map((name) => name.toLowerCase())).size === names.length);
 
 const id = z.string().min(1);
 /** A safe integer number of cents. */

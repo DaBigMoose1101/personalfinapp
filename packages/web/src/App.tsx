@@ -3,6 +3,7 @@ import type { Overview } from "@finapp/shared/overview";
 import { useEffect, useState, type ReactElement } from "react";
 import { AccountsSection } from "./AccountsSection.tsx";
 import { CashFlowSection } from "./CashFlowSection.tsx";
+import { CategoriesSection } from "./CategoriesSection.tsx";
 import { useChanges, type Change } from "./changes.ts";
 import { loadOverview, type LoadState } from "./load.ts";
 import { RulesSection } from "./RulesSection.tsx";
@@ -21,7 +22,9 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
  *   <SpendingSection spending>,
  *   <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
- *   <TransactionsSection transactions accounts saving onChange>, in that order.
+ *   <CategoriesSection categories={overview.categories} saving onChange>,
+ *   <TransactionsSection transactions accounts categories={overview.categories} saving onChange>,
+ *   in that order.
  */
 function Dashboard({
   overview,
@@ -32,24 +35,7 @@ function Dashboard({
   saving: boolean;
   onChange: Change;
 }): ReactElement {
-  if (overview.accounts.length === 0 && overview.transactions.length === 0) {
-    return (
-      <section className="empty-state">
-        <h2>No accounts yet</h2>
-        <p>Run npm run sample-data in the project folder, then reload this page.</p>
-      </section>
-    );
-  }
-  return (
-    <>
-      <p className="note">Showing sample data. These accounts and transactions are made up.</p>
-      <AccountsSection accounts={overview.accounts} />
-      <CashFlowSection cashFlow={overview.cashFlow} />
-      <SpendingSection spending={overview.spending} />
-      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
-      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} saving={saving} onChange={onChange} />
-    </>
-  );
+  throw new Error("not implemented");
 }
 // FACTORY:END dashboard
 

@@ -5,10 +5,10 @@ import { accountsReport, moneyFlowReport, transactionsReport } from "@finapp/sha
 import { moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import type { Transaction } from "@finapp/shared/schemas";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
+import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { readDataSet, readLabelSources, readOverview } from "./overview.ts";
 import {
-  ACCOUNTS_FILE, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeRuleProposal,
+  ACCOUNTS_FILE, CATEGORIES_FILE, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeRuleProposal,
   writeTransactions,
 } from "./storage.ts";
 
@@ -262,5 +262,52 @@ describe("approve, reject and remove", () => {
       await refusal(removeRule(dir, merchant), 404, "That rule no longer exists.");
     }
     expect(await readdir(dir)).not.toContain("rules.json");
+  });
+});
+
+const NO_CATEGORY = "No category has that name. Copy it exactly from get_categories.";
+const BAD_NAME = "A category needs 1 to 40 characters with a letter or number, and can't reuse a built-in name.";
+
+describe("the user's own categories", () => {
+  const categories_ = () => readDataFile(dir, CATEGORIES_FILE);
+
+  it("creates them in order, also in parallel", async () => {
+    await Promise.all([addCategory(dir, "  Kids "), addCategory(dir, "Hobbies")]);
+    expect(await categories_()).toEqual(["Kids", "Hobbies"]);
+    expect((await readOverview(dir)).categories).toEqual(["Kids", "Hobbies"]);
+  });
+
+  it("refuses bad, repeated and too many names, writing nothing", async () => {
+    await refusal(addCategory(dir, "Dining"), 400, BAD_NAME);
+    await refusal(addCategory(dir, "  "), 400, BAD_NAME);
+    expect(await readdir(dir)).not.toContain("categories.json");
+    await writeDataFile(dir, CATEGORIES_FILE, ["Kids"]);
+    await refusal(addCategory(dir, "KIDS"), 400, "You already have that category.");
+    const full = Array.from({ length: 50 }, (_, i) => `C${i}`);
+    await writeDataFile(dir, CATEGORIES_FILE, full);
+    await refusal(addCategory(dir, "One more"), 400, "You already have 50 categories, which is the most allowed.");
+    expect(await categories_()).toEqual(full);
+  });
+
+  it("can be used by the user, the agent and rules, and counts as spending", async () => {
+    await addCategory(dir, "Kids");
+    await setUserLabel(dir, { transactionId: "bare", category: "Kids" });
+    expect((await labelTransactions(dir, { labels: [{ transactionId: "cafe", category: "Kids" }] })).labeled).toBe(1);
+    const { proposalId } = await proposeRule(dir, { merchant: "Shop", category: "Kids" });
+    await approveRule(dir, proposalId);
+    const overview = await readOverview(dir);
+    expect(overview.spending[0]!.groups[0]).toMatchObject({ category: "Kids", count: 4 });
+    expect(overview.cashFlow[0]!.outCents).toBe(500);
+  });
+
+  it("refuses a category that does not exist, writing nothing", async () => {
+    const before = await text("labels.json");
+    await refusal(setUserLabel(dir, { transactionId: "bare", category: "Kids" }), 400, NO_CATEGORY);
+    await refusal(labelTransactions(dir, {
+      labels: [{ transactionId: "cafe", category: "fees" }, { transactionId: "bare", category: "Kids" }],
+    }), 400, NO_CATEGORY);
+    await refusal(proposeRule(dir, { merchant: "Shop", category: "Kids" }), 400, NO_CATEGORY);
+    expect(await text("labels.json")).toBe(before);
+    expect(await listRuleProposals(dir)).toEqual([]);
   });
 });

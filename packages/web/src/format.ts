@@ -1,4 +1,5 @@
 // How values are shown on the dashboard.
+import { CATEGORIES } from "@finapp/shared/categories";
 import { formatCents } from "@finapp/shared/money";
 import type { Account, Category } from "@finapp/shared/schemas";
 
@@ -30,14 +31,16 @@ export function formatMonth(month: string): string {
   });
 }
 
+// FACTORY:BEGIN category-label
 /**
- * A category as words: the first letter capitalized and every "_" replaced by a space, so
- * "card_payment" gives "Card payment" and "dining" gives "Dining". null gives "Unlabeled".
+ * A category as words. A built-in one (in CATEGORIES) has its first letter capitalized and every
+ * "_" replaced by a space, so "card_payment" gives "Card payment" and "dining" gives "Dining".
+ * Any other name is the user's own and is returned unchanged. null gives "Unlabeled".
  */
 export function categoryLabel(category: Category | null): string {
-  if (category === null) return "Unlabeled";
-  return category.replace(/_/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
+  throw new Error("not implemented");
 }
+// FACTORY:END category-label
 
 /**
  * An account's balance. A negative balance on a "credit" or "loan" account is money owed:

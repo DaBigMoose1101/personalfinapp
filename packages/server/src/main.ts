@@ -4,8 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
-import { parseLookupUrl, parsePort, resolveDataDir } from "./config.ts";
-import { createSearch } from "./lookup.ts";
+import { parsePort, resolveDataDir } from "./config.ts";
 import { startServer } from "./server.ts";
 import { dataSetDir, readDataFile, writeDataFile, type DataFile } from "./storage.ts";
 
@@ -32,12 +31,9 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
   }
 }
 
-// FACTORY:BEGIN main
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
- * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()), then
- * process.env.FINAPP_LOOKUP_URL with parseLookupUrl; if that gives a URL, api also gets
- * search: createSearch(url), else no search (lookup is off). Nothing is sent at startup. Takes the web root to be
+ * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
  * packages/web/dist located relative to this file (not the working directory):
  * fileURLToPath(new URL("../../web/dist", import.meta.url)). Makes two different tokens for this
  * launch, each with randomBytes(32).toString("hex"): the dashboard token and the agent token.
@@ -57,15 +53,13 @@ async function main(): Promise<void> {
     const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
     const port = parsePort(process.env.FINAPP_PORT);
     const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
-    const lookupUrl = parseLookupUrl(process.env.FINAPP_LOOKUP_URL);
-
     const token = randomBytes(32).toString("hex");
     const agentToken = randomBytes(32).toString("hex");
 
     const server = await startServer({
       port,
       webRoot,
-      api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), search: lookupUrl ? createSearch(lookupUrl) : undefined },
+      api: { token, agentToken, dir: dataSetDir(dataDir, "sample") },
     });
 
     try {
@@ -96,6 +90,5 @@ async function main(): Promise<void> {
     process.exitCode = 1;
   }
 }
-// FACTORY:END main
 
 await main();

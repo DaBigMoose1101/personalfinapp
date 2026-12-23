@@ -2,6 +2,16 @@
 import { cleanBankText } from "./bank-text.ts";
 import type { Category, Label, Transaction } from "./schemas.ts";
 
+/** What the user has chosen for one merchant, by their own labels and their approved rule. */
+export type MerchantChoice = {
+  merchant: string;
+  /** The category to use for its other transactions, or null if the choices conflict. */
+  use: Category | null;
+  conflicting: boolean;
+  rule: Category | null;
+  choices: { category: Category; count: number }[];
+};
+
 /** The stored data that decides categories: `labels` is by transaction id, `rules` by merchant. */
 export type LabelSources = {
   transactions: Transaction[];
@@ -105,3 +115,20 @@ export function ruleEffect(
   return { matching, changing };
 }
 // FACTORY:END rule-effect
+
+// FACTORY:BEGIN merchant-choices
+/**
+ * The user's past choices, one item per merchant (cleanMerchant of the transaction; null ones
+ * left out) that has an approved rule or at least one transaction whose stored label has setBy
+ * "user". Agent labels never count. `choices` counts the user's labels per category, sorted by
+ * count (most first), then category (plain <). `rule` is sources.rules[merchant] or null (a
+ * merchant with a rule is listed even if no transaction has it). `use` is the rule if there is
+ * one, else the only category in `choices`, else null. `conflicting` is true if there is no rule
+ * and `choices` has more than one category. Sorted by merchant (plain <). Look records up with
+ * Object.hasOwn and group with a Map (merchants such as "constructor" are safe). Changes none of
+ * its inputs.
+ */
+export function merchantChoices(sources: LabelSources): MerchantChoice[] {
+  throw new Error("not implemented");
+}
+// FACTORY:END merchant-choices

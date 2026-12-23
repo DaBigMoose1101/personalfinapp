@@ -15,6 +15,8 @@ export interface Overview {
   accounts: Account[];
   transactions: OverviewTransaction[];
   cashFlow: MonthlyCashFlow[];
+  /** The user's own categories, in the order they were created. */
+  categories: Category[];
   spending: MonthlySpending[];
   /** Sorted by merchant (plain <). */
   rules: OverviewRule[];

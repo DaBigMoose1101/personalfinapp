@@ -1,10 +1,12 @@
 // Every change to labels, rules and proposals. All of them run through one queue.
 import { randomUUID } from "node:crypto";
 import type { LabelTransactionsInput, ProposeRuleInput, SetLabelInput } from "@finapp/shared/agent-inputs";
+import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "@finapp/shared/categories";
 import { effectiveLabels, ruleEffect } from "@finapp/shared/labels";
 import type { Category, Label } from "@finapp/shared/schemas";
 import { readLabelSources } from "./overview.ts";
 import {
+  CATEGORIES_FILE,
   deleteRuleProposal,
   LABELS_FILE,
   listRuleProposals,
@@ -19,6 +21,10 @@ const RULE_EXISTS = "That rule already exists.";
 const NO_TRANSACTION = "That transaction no longer exists.";
 const NO_PROPOSAL = "That suggestion is no longer waiting.";
 const NO_RULE = "That rule no longer exists.";
+const NO_CATEGORY = "No category has that name. Copy it exactly from get_categories.";
+const BAD_NAME = "A category needs 1 to 40 characters with a letter or number, and can't reuse a built-in name.";
+const CATEGORY_EXISTS = "You already have that category.";
+const TOO_MANY = "You already have 50 categories, which is the most allowed.";
 const WAITING = "waiting for the user's approval";
 
 /** An expected failure. Nothing has been written when it is thrown. */
@@ -53,7 +59,9 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
 // FACTORY:BEGIN label-transactions
 /**
- * Stores the agent's labels, inside enqueue. Reads readLabelSources(dir). For each item of
+ * Stores the agent's labels, inside enqueue. First: if any item's category is neither in
+ * CATEGORIES nor in the stored CATEGORIES_FILE, throws ChangeError 400 NO_CATEGORY and writes
+ * nothing. Then reads readLabelSources(dir). For each item of
  * input.labels, in order: an id no transaction has goes to unknownIds; an id whose effective
  * label (effectiveLabels) has setBy "user" (the user's own label or a rule) goes to
  * keptUserChoice; every other is stored as { category, setBy: "agent" } and counted in
@@ -65,48 +73,14 @@ export function labelTransactions(
   dir: string,
   input: LabelTransactionsInput,
 ): Promise<{ labeled: number; keptUserChoice: string[]; unknownIds: string[] }> {
-  return enqueue(async () => {
-    const sources = await readLabelSources(dir);
-    const effective = effectiveLabels(sources);
-    const txIds = new Set(sources.transactions.map((tx) => tx.id));
-
-    const unknownIds: string[] = [];
-    const keptUserChoice: string[] = [];
-    let labeled = 0;
-    const updates: [string, Label][] = [];
-
-    for (const item of input.labels) {
-      const { transactionId, category } = item;
-
-      if (!txIds.has(transactionId)) {
-        unknownIds.push(transactionId);
-      } else if (Object.hasOwn(effective, transactionId) && effective[transactionId]!.setBy === "user") {
-        keptUserChoice.push(transactionId);
-      } else {
-        labeled++;
-        updates.push([transactionId, { category, setBy: "agent" }]);
-      }
-    }
-
-    if (labeled === 0) {
-      return { labeled: 0, keptUserChoice, unknownIds };
-    }
-
-    const newLabels: Record<string, Label> = Object.fromEntries([
-      ...Object.entries(sources.labels),
-      ...updates,
-    ]);
-
-    await writeDataFile(dir, LABELS_FILE, newLabels);
-
-    return { labeled, keptUserChoice, unknownIds };
-  });
+  throw new Error("not implemented");
 }
 // FACTORY:END label-transactions
 
 // FACTORY:BEGIN propose-rule
 /**
  * Saves a suggested rule, inside enqueue. It changes no category. In this order:
+ * - the category is neither in CATEGORIES nor in CATEGORIES_FILE: ChangeError 400 NO_CATEGORY;
  * - ruleEffect(sources, merchant, category).matching is 0: ChangeError 400 NO_MATCH;
  * - Object.hasOwn(sources.rules, merchant) and that rule has this category: ChangeError 400
  *   RULE_EXISTS;
@@ -126,48 +100,7 @@ export function proposeRule(
   matchingTransactions: number;
   changingTransactions: number;
 }> {
-  return enqueue(async () => {
-    const sources = await readLabelSources(dir);
-    const { matching, changing } = ruleEffect(sources, input.merchant, input.category);
-
-    if (matching === 0) {
-      throw new ChangeError(400, NO_MATCH);
-    }
-
-    if (Object.hasOwn(sources.rules, input.merchant) && sources.rules[input.merchant] === input.category) {
-      throw new ChangeError(400, RULE_EXISTS);
-    }
-
-    const proposals = await listRuleProposals(dir);
-    const existing = proposals.find(
-      (p) => p.proposal.merchant === input.merchant && p.proposal.category === input.category
-    );
-
-    if (existing) {
-      return {
-        status: WAITING,
-        proposalId: existing.id,
-        matchingTransactions: matching,
-        changingTransactions: changing,
-      };
-    }
-
-    const proposalId = randomUUID();
-    await writeRuleProposal(dir, proposalId, { kind: "rule", merchant: input.merchant, category: input.category });
-
-    for (const p of proposals) {
-      if (p.proposal.merchant === input.merchant) {
-        await deleteRuleProposal(dir, p.id);
-      }
-    }
-
-    return {
-      status: WAITING,
-      proposalId,
-      matchingTransactions: matching,
-      changingTransactions: changing,
-    };
-  });
+  throw new Error("not implemented");
 }
 // FACTORY:END propose-rule
 
@@ -175,25 +108,11 @@ export function proposeRule(
 /**
  * The user's own choice, inside enqueue: stores { category, setBy: "user" } for the transaction
  * in LABELS_FILE, keeping all other labels. An id no transaction has: ChangeError 404
- * NO_TRANSACTION, nothing written.
+ * NO_TRANSACTION, nothing written. A category neither in CATEGORIES nor in CATEGORIES_FILE:
+ * ChangeError 400 NO_CATEGORY, nothing written.
  */
 export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
-  return enqueue(async () => {
-    const sources = await readLabelSources(dir);
-    const txIds = new Set(sources.transactions.map((tx) => tx.id));
-
-    if (!txIds.has(input.transactionId)) {
-      throw new ChangeError(404, NO_TRANSACTION);
-    }
-
-    const existingLabels = await readDataFile(dir, LABELS_FILE);
-    const newLabels: Record<string, Label> = Object.fromEntries(
-      Object.entries(existingLabels)
-    );
-    newLabels[input.transactionId] = { category: input.category, setBy: "user" };
-
-    await writeDataFile(dir, LABELS_FILE, newLabels);
-  });
+  throw new Error("not implemented");
 }
 // FACTORY:END set-user-label
 
@@ -265,3 +184,15 @@ export function removeRule(dir: string, merchant: string): Promise<void> {
   });
 }
 // FACTORY:END remove-rule
+
+// FACTORY:BEGIN add-category
+/**
+ * Creates a category of the user's own, inside enqueue. In this order, writing nothing on
+ * failure: normalizeCategoryName(raw) is null: ChangeError 400 BAD_NAME; the stored
+ * CATEGORIES_FILE already has the name, ignoring case: 400 CATEGORY_EXISTS; it already has
+ * MAX_CUSTOM_CATEGORIES: 400 TOO_MANY. Else writes the list with the normalized name at the end.
+ */
+export function addCategory(dir: string, raw: string): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END add-category

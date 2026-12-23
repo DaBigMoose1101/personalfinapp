@@ -180,7 +180,7 @@ describe("readDataFile and writeDataFile", () => {
     [RULES_FILE, { [MARKER]: "pets" }, "*"],
     [RULES_FILE, { [`${MARKER}.a.b`]: "pets" }, "*"],
     [RULES_FILE, { "12345": "pets" }, "*"],
-    [LABELS_FILE, { [MARKER]: { category: "pets", setBy: "user" } }, "*.category"],
+    [LABELS_FILE, { [MARKER]: { category: " pets ", setBy: "user" } }, "*.category"],
     [LABELS_FILE, { [MARKER]: { category: "dining", setBy: "user", [MARKER]: 1 } }, "*"],
     [LABELS_FILE, { [MARKER]: MARKER }, "*"],
   ])("never puts a record key in the message %#", async (file, value, where) => {

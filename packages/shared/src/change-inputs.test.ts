@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelTransactionsInput, lookupMerchantInput, proposalIdInput, proposeRuleInput, removeRuleInput, setLabelInput } from "./agent-inputs.ts";
+import { labelTransactionsInput, proposalIdInput, proposeRuleInput, removeRuleInput, setLabelInput } from "./agent-inputs.ts";
 import { CATEGORIES } from "./categories.ts";
 import { categorySchema, ruleProposalSchema } from "./schemas.ts";
 
@@ -26,19 +26,13 @@ describe("change inputs", () => {
   });
 
   it("keeps one list of categories and a strict proposal", () => {
-    expect(categorySchema.options).toEqual([...CATEGORIES]);
+    for (const category of [...CATEGORIES, "Kids"]) expect(categorySchema.safeParse(category).success).toBe(true);
+    for (const bad of ["", " Kids", "Unlabeled", "Card payment", "x".repeat(41)]) {
+      expect(categorySchema.safeParse(bad).success).toBe(false);
+    }
     const proposal = { kind: "rule", merchant: "Shop", category: "fees" };
     expect(ruleProposalSchema.safeParse(proposal).success).toBe(true);
     expect(ruleProposalSchema.safeParse({ ...proposal, kind: "budget" }).success).toBe(false);
     expect(ruleProposalSchema.safeParse({ ...proposal, extra: 1 }).success).toBe(false);
-  });
-});
-
-describe("lookup input", () => {
-  it("takes one merchant and nothing else", () => {
-    expect(lookupMerchantInput.safeParse({ merchant: "Shop" }).success).toBe(true);
-    for (const bad of [{ merchant: "" }, { merchant: "__proto__" }, { merchant: "x".repeat(241) }, { merchant: "a", amount: 1 }]) {
-      expect(lookupMerchantInput.safeParse(bad).success).toBe(false);
-    }
   });
 });

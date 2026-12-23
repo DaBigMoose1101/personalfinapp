@@ -1,7 +1,7 @@
 // The inputs of the tools and of the dashboard's changes. The MCP server and the local server
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
-import { CATEGORIES, categorySchema } from "./schemas.ts";
+import { categorySchema } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -17,12 +17,16 @@ export const transactionsInput = z
     from: date.optional().describe("First date to include, YYYY-MM-DD"),
     to: date.optional().describe("Last date to include, YYYY-MM-DD"),
     accountId: z.string().min(1).max(200).optional().describe("An account id from get_accounts"),
-    category: z.enum([...CATEGORIES, "unlabeled"]).optional(),
+    category: z.string().min(1).max(40).optional().describe('A category name from get_categories, or "unlabeled"'),
     search: z.string().min(1).max(100).optional().describe("Words to find in the merchant or description"),
     limit: z.int().min(1).max(100).default(25),
     offset: z.int().min(0).max(1_000_000).default(0),
   })
   .refine(fromNotAfterTo, FROM_AFTER_TO);
+
+export const categoriesInput = z.strictObject({
+  merchant: z.string().min(1).max(240).optional().describe("Only the user's choices for this merchant, copied exactly"),
+});
 
 export const cashFlowInput = z.strictObject({
   toMonth: month.optional().describe("Newest month to include, YYYY-MM"),
@@ -54,8 +58,9 @@ export const labelTransactionsInput = z.strictObject({
     }),
 });
 export const proposeRuleInput = z.strictObject({ merchant, category: categorySchema });
-export const lookupMerchantInput = z.strictObject({ merchant });
 export const setLabelInput = oneLabel;
+/** The name is checked further by addCategory, which can say what is wrong with it. */
+export const addCategoryInput = z.strictObject({ name: z.string().min(1).max(200) });
 export const proposalIdInput = z.strictObject({ id: z.uuid() });
 export const removeRuleInput = z.strictObject({ merchant });
 
@@ -63,6 +68,7 @@ export type LabelTransactionsInput = z.output<typeof labelTransactionsInput>;
 export type ProposeRuleInput = z.output<typeof proposeRuleInput>;
 export type SetLabelInput = z.output<typeof setLabelInput>;
 
+export type CategoriesInput = z.output<typeof categoriesInput>;
 export type TransactionsInput = z.output<typeof transactionsInput>;
 export type CashFlowInput = z.output<typeof cashFlowInput>;
 export type MoneyFlowInput = z.output<typeof moneyFlowInput>;

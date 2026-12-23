@@ -29,6 +29,7 @@ const OVERVIEW: Overview = {
     tx(3, { merchant: null, description: "" }),
     tx(4, { merchant: null, description: "<img src=x>", amountCents: 250000, category: "card_payment" }),
   ],
+  categories: [],
   cashFlow: [
     { month: "2026-12", inCents: 500000, outCents: 200000, netCents: 300000 },
     { month: "2026-11", inCents: 0, outCents: -400, netCents: 400 },
@@ -152,7 +153,7 @@ describe("App states", () => {
   });
 
   it("says there are no accounts yet", async () => {
-    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], spending: [], rules: [], ruleProposals: [] }));
+    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [] }));
     render(<App token={TOKEN} />);
     await screen.findByRole("heading", { level: 2, name: "No accounts yet" });
     expect(screen.getByText("Run npm run sample-data in the project folder, then reload this page.")).toBeTruthy();
@@ -166,7 +167,7 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Accounts", "Money in and out", "Spending by category", "Transactions",
+      "Accounts", "Money in and out", "Spending by category", "Your categories", "Transactions",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
@@ -261,7 +262,7 @@ describe("App loaded", () => {
   });
 
   it("does not say nothing matches when there are no transactions and no search", async () => {
-    await loaded({ ...OVERVIEW, transactions: [], cashFlow: [], spending: [] });
+    await loaded({ ...OVERVIEW, transactions: [], cashFlow: [], categories: [], spending: [] });
     expect(count()).toBe("0 transactions");
     expect(screen.queryByText("No transactions match your search.")).toBeNull();
   });

@@ -52,7 +52,7 @@ describe("rule proposal files", () => {
     expect(await listRuleProposals(dir)).toEqual([]);
   });
 
-  it.each(["not json", '{"kind":"rule","merchant":"SECRETMARKER","category":"nope"}'])("rejects a damaged file: %s", async (text) => {
+  it.each(["not json", '{"kind":"rule","merchant":"SECRETMARKER","category":" nope "}'])("rejects a damaged file: %s", async (text) => {
     await mkdir(join(dir, "proposals"), { recursive: true });
     await writeFile(join(dir, "proposals", `${A}.json`), text);
     expect(await listProposalIds(dir)).toEqual([A]);

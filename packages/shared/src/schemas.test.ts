@@ -86,7 +86,7 @@ describe("schemas", () => {
 
   it("rejects unknown categories", () => {
     expect(CATEGORIES).toHaveLength(18);
-    expect(labelSchema.safeParse({ ...label, category: "pets" }).success).toBe(false);
+    expect(labelSchema.safeParse({ ...label, category: "Unlabeled" }).success).toBe(false);
     expect(labelSchema.safeParse({ ...label, setBy: "bank" }).success).toBe(false);
     expect(rulesSchema.safeParse({ Shop: "pets" }).success).toBe(false);
     expect(rulesSchema.safeParse({ Shop: "dining" }).success).toBe(true);

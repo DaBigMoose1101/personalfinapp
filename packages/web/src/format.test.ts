@@ -47,3 +47,9 @@ describe("formatBalance", () => {
     expect(formatBalance(account(type, cents))).toBe(text);
   });
 });
+
+describe("categoryLabel with the user's own categories", () => {
+  it("shows their names unchanged", () => {
+    for (const name of ["kids", "my_stuff", "constructor"]) expect(categoryLabel(name)).toBe(name);
+  });
+});

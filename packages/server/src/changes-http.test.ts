@@ -1,4 +1,4 @@
-// AC8: the POST routes, over real HTTP.
+// AC8: the six POST routes, over real HTTP.
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
@@ -15,8 +15,8 @@ const LIMIT = 256 * 1024;
 const ROUTES = [
   { path: "/api/agent/label-transactions", token: AGENT, other: TOKEN, body: { labels: [{ transactionId: "t1", category: "fees" }] } },
   { path: "/api/agent/propose-rule", token: AGENT, other: TOKEN, body: { merchant: "Shop", category: "fees" } },
-  { path: "/api/agent/lookup-merchant", token: AGENT, other: TOKEN, body: { merchant: "Shop" } },
   { path: "/api/label", token: TOKEN, other: AGENT, body: { transactionId: "t1", category: "fees" } },
+  { path: "/api/categories/add", token: TOKEN, other: AGENT, body: { name: "Kids" } },
   { path: "/api/rules/approve", token: TOKEN, other: AGENT, body: { id: ID } },
   { path: "/api/rules/reject", token: TOKEN, other: AGENT, body: { id: ID } },
   { path: "/api/rules/remove", token: TOKEN, other: AGENT, body: { merchant: "Old" } },
@@ -95,32 +95,29 @@ describe("success", () => {
     expect(json(await post(path, body))).toMatchObject({ matchingTransactions: 1 });
   });
 
-  it("answers a lookup, off without a search service", async () => {
-    expect(json(await post("/api/agent/lookup-merchant", { merchant: "Shop" })).status).toBe("off");
-  });
-
-  it("looks up with the server's search service", async () => {
-    const queries: string[] = [];
-    await server.close();
-    server = await startServer({
-      port: 0, webRoot: base,
-      api: { token: TOKEN, agentToken: AGENT, dir, search: async (q) => (queries.push(q), [{ title: "A", snippet: "B" }]) },
-    });
-    const before = await snapshot();
-    expect(json(await post("/api/agent/lookup-merchant", { merchant: "Shop" }))).toEqual({
-      status: "ok", untrusted: { results: [{ title: "A", snippet: "B" }] },
-    });
-    expectError(await post("/api/agent/lookup-merchant", { merchant: "Shop -1.00" }), 400,
-      "No transaction has that merchant. Copy it exactly from list_transactions.");
-    expectError(await post("/api/agent/lookup-merchant", { merchant: "Shop", amount: 1 }), 400, "Invalid input");
-    expect(queries).toEqual(["Shop"]);
-    expect(await snapshot()).toEqual(before);
-  });
-
   it("labels for the user and returns the new overview", async () => {
     const overview = json(await post("/api/label", route("/api/label").body));
     expect(overview.transactions[0].category).toBe("fees");
     expect(overview.ruleProposals).toHaveLength(1);
+  });
+
+  it("creates a category for the user", async () => {
+    expect(json(await post("/api/categories/add", { name: "Kids" })).categories).toEqual(["Kids"]);
+    expectError(await post("/api/categories/add", { name: "Kids" }), 400, "You already have that category.");
+  });
+
+  it("gives the agent the categories and the user's choices", async () => {
+    await post("/api/categories/add", { name: "Kids" });
+    await post("/api/label", { transactionId: "t1", category: "Kids" });
+    const get = (path: string, token: string) => send(path, undefined, token, {}, "GET");
+    const report = json(await get("/api/agent/categories?merchant=Shop", AGENT));
+    expect(report.yours).toEqual(["Kids"]);
+    expect(report.merchants).toEqual([
+      // The rule "Old" has no transaction and is filtered out by the merchant.
+      { use: "Kids", conflicting: false, rule: null, yourChoices: [{ category: "Kids", count: 1 }], untrusted: { merchant: "Shop" } },
+    ]);
+    expectError(await get("/api/agent/categories", TOKEN), 401, "Unauthorized");
+    expectError(await get("/api/agent/categories?other=1", AGENT), 400, "Invalid input");
   });
 
   it("approves", async () => {

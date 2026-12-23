@@ -24,6 +24,7 @@ const spent = (month: string, total: string, category: "dining" | "travel" | nul
 const BEFORE: Overview = {
   accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   transactions: [tx(1), tx(2, { category: null, merchant: null, description: "" })],
+  categories: [],
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 200, netCents: -200 }],
   spending: [spent("2026-12", "$2.00", "dining"), spent("2026-11", "$7.00", null), { month: "2026-10", total: "$0.00", groups: [] }],
   rules: [{ merchant: "Old Shop", category: "fees", matching: 1 }],
@@ -32,6 +33,7 @@ const BEFORE: Overview = {
 const AFTER: Overview = {
   ...BEFORE,
   transactions: [tx(1, { category: "travel" }), BEFORE.transactions[1]!],
+  categories: [],
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 900, netCents: -900 }],
   spending: [spent("2026-12", "$9.00", "travel"), spent("2026-11", "$8.00", "travel")],
   rules: [],
@@ -153,7 +155,7 @@ describe("category cells", () => {
 describe("spending by category", () => {
   it("shows the newest month first and another on request", async () => {
     await open();
-    expect(headings()).toEqual(["Accounts", "Money in and out", "Spending by category", "Suggested rules", "Your rules", "Transactions"]);
+    expect(headings()).toEqual(["Accounts", "Money in and out", "Spending by category", "Suggested rules", "Your rules", "Your categories", "Transactions"]);
     expect([...select("Month").options].map((o) => o.textContent)).toEqual(["December 2026 (so far)", "November 2026", "October 2026"]);
     const rows = () => within(screen.getByRole("table", { name: "Spending by category" }))
       .getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));
@@ -208,6 +210,55 @@ describe("rules", () => {
     await open({ ...BEFORE, ruleProposals: [] });
     expect(headings()).not.toContain("Suggested rules");
     expect(headings()).toContain("Your rules");
+  });
+});
+
+describe("the user's own categories", () => {
+  const withMine: Overview = { ...BEFORE, categories: ["Kids", "<b>x</b>"], transactions: [tx(1, { category: "my_stuff" })] };
+  const input = () => screen.getByRole("textbox", { name: "New category" }) as HTMLInputElement;
+  const add = () => fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+
+  it("lists them as text and offers them on every transaction", async () => {
+    const { container } = await open({ ...withMine, categories: ["Kids", "<b>x</b>", "my_stuff"] });
+    const items = within(screen.getByRole("list", { name: "Your categories" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["Kids", "<b>x</b>", "my_stuff"]);
+    expect(container.querySelector("b")).toBeNull();
+    const options = [...first().options];
+    expect(options.slice(-3).map((o) => [o.value, o.textContent])).toEqual([["Kids", "Kids"], ["<b>x</b>", "<b>x</b>"], ["my_stuff", "my_stuff"]]);
+    expect(first().value).toBe("my_stuff");
+  });
+
+  it("adds one, then empties the box", async () => {
+    await open(BEFORE, async () => json({ ...BEFORE, categories: ["Kids"] }));
+    add();
+    fireEvent.change(input(), { target: { value: "  " } });
+    add();
+    await settle();
+    expect(posts()).toHaveLength(0);
+    fireEvent.change(input(), { target: { value: "Kids" } });
+    add();
+    await settle();
+    expect(posts().map(([url, init]) => [url, JSON.parse(init.body as string)])).toEqual([["/api/categories/add", { name: "Kids" }]]);
+    expect(input().value).toBe("");
+    expect(first().options).toHaveLength(19);
+  });
+
+  it("keeps the name when it is refused", async () => {
+    await open(BEFORE, async () => new Response("You already have that category.", { status: 400 }));
+    fireEvent.change(input(), { target: { value: "Kids" } });
+    add();
+    await settle();
+    expect(input().value).toBe("Kids");
+    expect(screen.getByRole("alert").textContent).toContain("You already have that category.");
+  });
+
+  it("sends nothing while saving", async () => {
+    await open(BEFORE, () => new Promise<Response>(() => {}));
+    await choose(first(), "travel");
+    fireEvent.change(input(), { target: { value: "Kids" } });
+    add();
+    expect(screen.getByRole("button", { name: "Add category" }).getAttribute("aria-disabled")).toBe("true");
+    expect(posts()).toHaveLength(1);
   });
 });
 

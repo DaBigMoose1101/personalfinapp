@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanMerchant, effectiveLabels, ruleEffect, type LabelSources } from "./labels.ts";
+import { cleanMerchant, effectiveLabels, merchantChoices, ruleEffect, type LabelSources } from "./labels.ts";
 import type { Category, Label, Transaction } from "./schemas.ts";
 
 function tx(id: string, merchant: string | null): Transaction {
@@ -97,5 +97,41 @@ describe("ruleEffect", () => {
     const odd = sources([tx("constructor", "constructor"), tx("m", "A 1234567890123456")]);
     expect(ruleEffect(odd, "constructor", "fees")).toEqual({ matching: 1, changing: 1 });
     expect(ruleEffect(odd, "A [number]", "fees")).toEqual({ matching: 1, changing: 1 });
+  });
+});
+
+describe("merchantChoices", () => {
+  it("counts only the user's labels, and uses the single choice", () => {
+    const s = sources(
+      [tx("a", "Shop"), tx("b", "Shop 1"), tx("c", "Shop"), tx("d", "Shop"), tx("e", "Agent Only"), tx("f", null), tx("g", "Bare")],
+      [["a", user("Kids")], ["b", user("fees")], ["c", user("Kids")], ["d", agent("travel")], ["e", agent("travel")], ["f", user("fees")]],
+    );
+    const before = structuredClone(s);
+    expect(merchantChoices(s)).toEqual([
+      { merchant: "Shop", use: "Kids", conflicting: false, rule: null, choices: [{ category: "Kids", count: 2 }] },
+      { merchant: "Shop 1", use: "fees", conflicting: false, rule: null, choices: [{ category: "fees", count: 1 }] },
+    ]);
+    expect(s).toEqual(before);
+  });
+
+  it("gives no category when choices conflict, unless a rule decides", () => {
+    const labels: [string, Label][] = [["a", user("travel")], ["b", user("Kids")], ["c", user("Kids")], ["d", user("dining")]];
+    const txs = ["a", "b", "c", "d"].map((id) => tx(id, "Shop"));
+    const choices = [{ category: "Kids", count: 2 }, { category: "dining", count: 1 }, { category: "travel", count: 1 }];
+    expect(merchantChoices(sources(txs, labels))).toEqual([{ merchant: "Shop", use: null, conflicting: true, rule: null, choices }]);
+    expect(merchantChoices(sources(txs, labels, [["Shop", "fees"]]))).toEqual([
+      { merchant: "Shop", use: "fees", conflicting: false, rule: "fees", choices },
+    ]);
+  });
+
+  it("lists rules, cleans merchants and is safe with constructor", () => {
+    const s = sources(
+      [tx("constructor", "constructor"), tx("x", "Pay 1234567890"), tx("y", "toString")],
+      [["constructor", user("fees")], ["x", user("fees")], ["gone", user("fees")]],
+      [["Zed", "dining"]],
+    );
+    expect(merchantChoices(s).map((m) => [m.merchant, m.use])).toEqual([
+      ["Pay [number]", "fees"], ["Zed", "dining"], ["constructor", "fees"],
+    ]);
   });
 });

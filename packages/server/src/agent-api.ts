@@ -1,13 +1,15 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
+  categoriesReport,
   moneyFlowReport,
   ReportInputError,
   transactionsReport,
 } from "@finapp/shared/reports";
-import { readDataSet } from "./overview.ts";
+import { readDataSet, readLabelSources } from "./overview.ts";
+import { CATEGORIES_FILE, readDataFile } from "./storage.ts";
 
 export type AgentReply = { status: 200 | 400 | 404; body: string };
 
@@ -55,8 +57,11 @@ function parseQuery(query: string): Record<string, unknown> | null {
   return Object.fromEntries(pairs);
 }
 
+// FACTORY:BEGIN read-agent-report
 /**
- * Answers one agent request. `name` is "accounts", "transactions", "cash-flow" or "money-flow"
+ * Answers one agent request. `name` is "categories", "accounts", "transactions", "cash-flow" or
+ * "money-flow". "categories" uses categoriesInput and categoriesReport(await
+ * readLabelSources(dir), await readDataFile(dir, CATEGORIES_FILE), input). The others are
  * (schemas accountsInput, transactionsInput, cashFlowInput, moneyFlowInput; reports
  * accountsReport, transactionsReport, cashFlowReport, moneyFlowReport). `query` is the request
  * text after the first "?", or "". Cases, in order:
@@ -71,66 +76,6 @@ function parseQuery(query: string): Record<string, unknown> | null {
  * Storage errors (DataFileError and others) are not caught; they pass through.
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  // Check name first - unknown names return 404 before parsing
-  if (name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow") {
-    return { status: 404, body: "Not found" };
-  }
-
-  const parsed = parseQuery(query);
-  if (parsed === null) {
-    return { status: 400, body: "Invalid input" };
-  }
-
-  if (name === "accounts") {
-    const result = accountsInput.safeParse(parsed);
-    if (!result.success) {
-      const path = result.error.issues[0]?.path;
-      const pathStr = path ? path.join(".") : "";
-      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
-    }
-    const data = await readDataSet(dir);
-    return { status: 200, body: JSON.stringify(accountsReport(data)) };
-  }
-
-  if (name === "transactions") {
-    const result = transactionsInput.safeParse(parsed);
-    if (!result.success) {
-      const path = result.error.issues[0]?.path;
-      const pathStr = path ? path.join(".") : "";
-      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
-    }
-    const data = await readDataSet(dir);
-    try {
-      return { status: 200, body: JSON.stringify(transactionsReport(data, result.data)) };
-    } catch (err) {
-      if (err instanceof ReportInputError) {
-        return { status: 400, body: err.message };
-      }
-      throw err;
-    }
-  }
-
-  if (name === "cash-flow") {
-    const result = cashFlowInput.safeParse(parsed);
-    if (!result.success) {
-      const path = result.error.issues[0]?.path;
-      const pathStr = path ? path.join(".") : "";
-      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
-    }
-    const data = await readDataSet(dir);
-    return { status: 200, body: JSON.stringify(cashFlowReport(data, result.data)) };
-  }
-
-  if (name === "money-flow") {
-    const result = moneyFlowInput.safeParse(parsed);
-    if (!result.success) {
-      const path = result.error.issues[0]?.path;
-      const pathStr = path ? path.join(".") : "";
-      return { status: 400, body: pathStr ? `Invalid input: ${pathStr}` : "Invalid input" };
-    }
-    const data = await readDataSet(dir);
-    return { status: 200, body: JSON.stringify(moneyFlowReport(data, result.data)) };
-  }
-
-  return { status: 404, body: "Not found" };
+  throw new Error("not implemented");
 }
+// FACTORY:END read-agent-report

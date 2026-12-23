@@ -399,6 +399,12 @@ describe("writeSampleData", () => {
     expect((await readdir(join(dataDir, "sample/proposals"))).sort()).toEqual([`${id}.txt`, "notes.json"]);
   });
 
+  it("empties the user's categories", async () => {
+    await put("sample/categories.json", '["Kids"]');
+    await writeSampleData(dataDir, "2026-12-22");
+    expect(await readFile(join(dataDir, "sample/categories.json"), "utf8")).toBe("[]\n");
+  });
+
   it("changes nothing for an invalid date", async () => {
     await put("sample/transactions/2001-01.jsonl", "old");
     await expect(writeSampleData(dataDir, "2026-02-30")).rejects.toThrow("today must be a date like 2026-12-31");

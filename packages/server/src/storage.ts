@@ -4,6 +4,7 @@ import { mkdir, open, readdir, readFile, rename, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   accountsSchema,
+  categoriesSchema,
   labelsSchema,
   liabilitiesSchema,
   ruleProposalSchema,
@@ -47,6 +48,12 @@ export const LABELS_FILE: DataFile<Record<string, Label>> = {
   name: "labels.json",
   schema: labelsSchema,
   empty: () => ({}),
+};
+
+export const CATEGORIES_FILE: DataFile<Category[]> = {
+  name: "categories.json",
+  schema: categoriesSchema,
+  empty: () => [],
 };
 
 export const RULES_FILE: DataFile<Record<string, Category>> = {
