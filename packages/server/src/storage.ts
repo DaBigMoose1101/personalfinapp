@@ -6,12 +6,14 @@ import {
   accountsSchema,
   labelsSchema,
   liabilitiesSchema,
+  ruleProposalSchema,
   rulesSchema,
   transactionSchema,
   type Account,
   type Category,
   type Label,
   type Liability,
+  type RuleProposal,
   type Transaction,
 } from "@finapp/shared/schemas";
 import type { z } from "zod";
@@ -52,6 +54,9 @@ export const RULES_FILE: DataFile<Record<string, Category>> = {
   schema: rulesSchema,
   empty: () => ({}),
 };
+
+/** A proposal id: a UUID in lowercase. */
+const PROPOSAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** A month, 01 to 12. */
 const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
@@ -326,3 +331,52 @@ export async function writeTransactions(
 
   await writeFileAtomic(join(dir, relPath), finalText);
 }
+
+// FACTORY:BEGIN list-proposal-ids
+/**
+ * The ids of the waiting proposals in data set directory `dir`, sorted: every entry of
+ * <dir>/proposals named <id>.json where <id> matches PROPOSAL_ID. Every other name is ignored,
+ * and so are directories (read the entries with withFileTypes). Files are not opened, so damaged
+ * ones are listed too. A missing proposals directory (code "ENOENT") resolves to []; other file
+ * system errors pass through.
+ */
+export async function listProposalIds(dir: string): Promise<string[]> {
+  throw new Error("not implemented");
+}
+// FACTORY:END list-proposal-ids
+
+// FACTORY:BEGIN list-rule-proposals
+/**
+ * The waiting rule proposals, in listProposalIds order (sorted by id). Each file
+ * proposals/<id>.json is read with readDataFile and a DataFile whose name is
+ * "proposals/<id>.json", whose schema is ruleProposalSchema (or ruleProposalSchema.nullable())
+ * and whose empty() gives null. So a file that disappears after the listing gives null and is
+ * skipped, and a damaged one rejects with DataFileError like other data files. Other errors pass
+ * through.
+ */
+export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
+  throw new Error("not implemented");
+}
+// FACTORY:END list-rule-proposals
+
+// FACTORY:BEGIN write-rule-proposal
+/**
+ * Writes <dir>/proposals/<id>.json with writeDataFile (name "proposals/<id>.json", schema
+ * ruleProposalSchema), which validates, creates directories and writes atomically. If `id` does
+ * not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before touching the disk.
+ */
+export async function writeRuleProposal(dir: string, id: string, proposal: RuleProposal): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END write-rule-proposal
+
+// FACTORY:BEGIN delete-rule-proposal
+/**
+ * Removes <dir>/proposals/<id>.json. A missing file is fine; other file system errors pass
+ * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before
+ * touching the disk.
+ */
+export async function deleteRuleProposal(dir: string, id: string): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END delete-rule-proposal

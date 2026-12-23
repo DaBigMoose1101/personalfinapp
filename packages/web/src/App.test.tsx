@@ -33,6 +33,11 @@ const OVERVIEW: Overview = {
     { month: "2026-12", inCents: 500000, outCents: 200000, netCents: 300000 },
     { month: "2026-11", inCents: 0, outCents: -400, netCents: 400 },
   ],
+  spending: [
+    { month: "2026-12", total: "$2,000.00", groups: [{ category: "dining", amount: "$2,000.00", share: "100.0%", count: 1 }] },
+  ],
+  rules: [],
+  ruleProposals: [],
 };
 
 const many = (count: number): Overview => ({
@@ -69,7 +74,10 @@ const rows = (name: string) =>
   within(table(name))
     .getAllByRole("row")
     .slice(1)
-    .map((row) => [...row.children].map((cell) => cell.textContent ?? ""));
+    .map((row) =>
+      // A category cell reads as its chosen option.
+      [...row.children].map((cell) => cell.querySelector("select")?.selectedOptions[0]?.textContent ?? cell.textContent ?? ""),
+    );
 
 describe("App states", () => {
   it("has one h1 with the app name, in the header", () => {
@@ -144,7 +152,7 @@ describe("App states", () => {
   });
 
   it("says there are no accounts yet", async () => {
-    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [] }));
+    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], spending: [], rules: [], ruleProposals: [] }));
     render(<App token={TOKEN} />);
     await screen.findByRole("heading", { level: 2, name: "No accounts yet" });
     expect(screen.getByText("Run npm run sample-data in the project folder, then reload this page.")).toBeTruthy();
@@ -154,11 +162,11 @@ describe("App states", () => {
 });
 
 describe("App loaded", () => {
-  it("shows the note and three sections, with no inline styles", async () => {
+  it("shows the note and its sections, with no inline styles", async () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Accounts", "Money in and out", "Transactions",
+      "Accounts", "Money in and out", "Spending by category", "Transactions",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
@@ -253,7 +261,7 @@ describe("App loaded", () => {
   });
 
   it("does not say nothing matches when there are no transactions and no search", async () => {
-    await loaded({ ...OVERVIEW, transactions: [], cashFlow: [] });
+    await loaded({ ...OVERVIEW, transactions: [], cashFlow: [], spending: [] });
     expect(count()).toBe("0 transactions");
     expect(screen.queryByText("No transactions match your search.")).toBeNull();
   });

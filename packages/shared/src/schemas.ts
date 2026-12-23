@@ -5,27 +5,9 @@
 // balanceCents follows the same rule, so money owed is negative, and posted transactions add
 // up to the change in balance.
 import { z } from "zod";
+import { CATEGORIES } from "./categories.ts";
 
-export const CATEGORIES = [
-  "income",
-  "housing",
-  "utilities",
-  "insurance",
-  "subscriptions",
-  "groceries",
-  "dining",
-  "transport",
-  "shopping",
-  "health",
-  "entertainment",
-  "travel",
-  "fees",
-  "interest",
-  "transfer",
-  "card_payment",
-  "loan_payment",
-  "other",
-] as const;
+export { CATEGORIES };
 
 export const categorySchema = z.enum(CATEGORIES);
 export type Category = z.infer<typeof categorySchema>;
@@ -88,3 +70,11 @@ export const labelsSchema = z.record(id, labelSchema);
 
 /** Merchant to category. */
 export const rulesSchema = z.record(z.string().min(1), categorySchema);
+
+/** An agent's suggested merchant rule, waiting in proposals/<uuid>.json for the user. */
+export const ruleProposalSchema = z.strictObject({
+  kind: z.literal("rule"),
+  merchant: z.string().min(1),
+  category: categorySchema,
+});
+export type RuleProposal = z.infer<typeof ruleProposalSchema>;

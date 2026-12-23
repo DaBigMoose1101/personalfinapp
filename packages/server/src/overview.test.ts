@@ -53,7 +53,7 @@ describe("readOverview", () => {
 
   it("gives empty arrays for a missing directory and creates nothing", async () => {
     const missing = join(dir, "sample");
-    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [] });
+    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [], spending: [], rules: [], ruleProposals: [] });
     expect(await readdir(dir)).toEqual([]);
   });
 

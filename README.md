@@ -29,12 +29,26 @@ The server listens only on this computer, at `http://127.0.0.1:4827` by default.
 Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAPP_DATA_DIR` to
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules and transaction
-months.
+months, and clears suggestions waiting for approval.
+
+### Label your spending
+
+Change any transaction's category in the dashboard; your choice always wins. Suggested rules
+("always label this merchant as shopping") wait above the transaction list until you
+approve or reject them, and an approved rule can be removed. The dashboard also shows spending
+by category for each month.
 
 ### Ask an agent about your finances
 
-The app has an MCP server with four read-only tools: account balances, transactions, monthly
-cash flow, and where money comes from and goes. It serves the sample set only. To connect Claude
+The app has an MCP server with six tools. Four only read: account balances, transactions,
+monthly cash flow, and where money comes from and goes. Two change things:
+
+- `label_transactions` sets categories. They apply at once, but never replace your own choice
+  or an approved rule.
+- `propose_merchant_rule` suggests a rule for a merchant. It does nothing until you approve it
+  in the dashboard.
+
+It serves the sample set only. To connect Claude
 Code, replace `<project>` with this folder's full path:
 
 ```sh
@@ -53,6 +67,6 @@ whatever access you give it, including to the data files themselves.
 | Package | Purpose |
 |---|---|
 | `packages/shared` | Constants, data schemas, money formatting, cash flow math and reports |
-| `packages/server` | Local server that serves the dashboard and the agent's read-only data |
-| `packages/mcp` | MCP server with the agent's read tools; calls the local server |
+| `packages/server` | Local server that serves the dashboard and the agent's requests, and writes the data |
+| `packages/mcp` | MCP server with the agent's tools; calls the local server |
 | `packages/web` | React dashboard |

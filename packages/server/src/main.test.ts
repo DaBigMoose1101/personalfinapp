@@ -140,7 +140,7 @@ describe("main", () => {
     const url = `http://127.0.0.1:${first.port}/api/overview`;
     const reply = await fetch(url, { headers: { Authorization: `Bearer ${first.token}` } });
     expect(reply.status).toBe(200);
-    expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [] });
+    expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [], spending: [], rules: [], ruleProposals: [] });
     const other = await fetch(url, { headers: { Authorization: `Bearer ${second.token}` } });
     expect(other.status).toBe(401);
     expect(await readdir(dataDir(built))).toEqual(["agent-session.json"]);

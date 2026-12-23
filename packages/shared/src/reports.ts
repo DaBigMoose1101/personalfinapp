@@ -4,6 +4,7 @@
 import type { CashFlowInput, MoneyFlowInput, TransactionsInput } from "./agent-inputs.ts";
 import { cleanBankText } from "./bank-text.ts";
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
+import { cleanMerchant } from "./labels.ts";
 import { formatCents } from "./money.ts";
 import type { Account, Category, Label, Transaction } from "./schemas.ts";
 
@@ -69,6 +70,9 @@ export type MoneyFlowReport = {
   goesTo: Side;
 };
 
+/** One month's spending by category. `total` and each amount are formatCents strings. */
+export type MonthlySpending = { month: string; total: string; groups: Group[] };
+
 /** One group before formatting: its name (a category or cleaned merchant), sum and size. */
 export type GroupSum = { name: string | null; cents: number; count: number };
 
@@ -78,13 +82,6 @@ export type GroupSum = { name: string | null; cents: number; count: number };
  */
 function labelOf(labels: Record<string, Label>, id: string): Category | null {
   return Object.hasOwn(labels, id) ? labels[id]!.category : null;
-}
-
-/** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
-function cleanMerchant(merchant: string | null): string | null {
-  if (merchant === null) return null;
-  const cleaned = cleanBankText(merchant);
-  return cleaned === "" ? null : cleaned;
 }
 
 /** { in, out, net } as formatCents strings, where net is inCents - outCents. */
@@ -433,3 +430,17 @@ export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlow
     goesTo: buildSide(goesToSums, input.groupBy, input.limit),
   };
 }
+
+// FACTORY:BEGIN spending-by-month
+/**
+ * Spending by category for each month, matching what the agent sees. One item per item of
+ * monthlyCashFlow(data.accounts, data.transactions, data.labels), in that order (newest first,
+ * months with nothing included). For each month: report = moneyFlowReport(data, { from: month +
+ * "-01", to: month + "-31", groupBy: "category", limit: 100 }); the item is
+ * { month, total: report.totals.out, groups: report.goesTo.groups }. No data gives [].
+ * Changes none of its inputs.
+ */
+export function spendingByMonth(data: DataSet): MonthlySpending[] {
+  throw new Error("not implemented");
+}
+// FACTORY:END spending-by-month

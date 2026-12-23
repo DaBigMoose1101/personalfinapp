@@ -1,6 +1,7 @@
-// The inputs of the read tools, checked by both the MCP server and the local server.
+// The inputs of the tools and of the dashboard's changes. The MCP server and the local server
+// check the tools' inputs with the same schemas.
 import { z } from "zod";
-import { CATEGORIES } from "./schemas.ts";
+import { CATEGORIES, categorySchema } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -36,6 +37,30 @@ export const moneyFlowInput = z
     limit: z.int().min(1).max(100).default(20).describe("Most groups to list on each side"),
   })
   .refine(fromNotAfterTo, FROM_AFTER_TO);
+
+/** A name that can't be used as an object key without surprises. */
+const notProto = (value: string) => value !== "__proto__";
+const transactionId = z.string().min(1).max(200).refine(notProto).describe("A transaction id from list_transactions");
+const merchant = z.string().min(1).max(240).refine(notProto).describe("A merchant, copied exactly from list_transactions");
+const oneLabel = z.strictObject({ transactionId, category: categorySchema });
+
+export const labelTransactionsInput = z.strictObject({
+  labels: z
+    .array(oneLabel)
+    .min(1)
+    .max(100)
+    .refine((items) => new Set(items.map((item) => item.transactionId)).size === items.length, {
+      message: "Each transactionId may appear only once",
+    }),
+});
+export const proposeRuleInput = z.strictObject({ merchant, category: categorySchema });
+export const setLabelInput = oneLabel;
+export const proposalIdInput = z.strictObject({ id: z.uuid() });
+export const removeRuleInput = z.strictObject({ merchant });
+
+export type LabelTransactionsInput = z.output<typeof labelTransactionsInput>;
+export type ProposeRuleInput = z.output<typeof proposeRuleInput>;
+export type SetLabelInput = z.output<typeof setLabelInput>;
 
 export type TransactionsInput = z.output<typeof transactionsInput>;
 export type CashFlowInput = z.output<typeof cashFlowInput>;

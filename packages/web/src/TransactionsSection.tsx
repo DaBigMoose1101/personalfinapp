@@ -1,13 +1,41 @@
+import { CATEGORIES } from "@finapp/shared/categories";
 import { formatCents } from "@finapp/shared/money";
 import type { OverviewTransaction } from "@finapp/shared/overview";
-import type { Account } from "@finapp/shared/schemas";
+import type { Account, Category } from "@finapp/shared/schemas";
 import { useState, type ReactElement } from "react";
+import type { Change } from "./changes.ts";
 import { categoryLabel, formatDay } from "./format.ts";
 import { searchTransactions } from "./search.ts";
 
 /** How many rows are shown at first, and how many "Show more" adds. */
 const PAGE_SIZE = 50;
 
+// FACTORY:BEGIN category-select
+/**
+ * The category cell's control. A controlled <select className="category"> with
+ * value={transaction.category ?? ""} and aria-label `Category for <shown>, <formatDay(date)>`,
+ * where <shown> is the merchant; if null, the description; if that is "" too, "No description".
+ * Options: only when category is null, first <option value="" disabled>Unlabeled</option>; then
+ * one per CATEGORIES entry, value the category and text categoryLabel(category).
+ * Choosing calls onChange("/api/label", { transactionId: transaction.id, category }). While
+ * `saving`, it has aria-disabled="true" (never the disabled attribute, so it keeps keyboard
+ * focus) and changes are ignored. Since it is controlled, it shows the old value until the data
+ * changes.
+ */
+function CategorySelect({
+  transaction,
+  saving,
+  onChange,
+}: {
+  transaction: OverviewTransaction;
+  saving: boolean;
+  onChange: Change;
+}): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END category-select
+
+// FACTORY:BEGIN transaction-table
 /**
  * The table of the given transactions, all of them, in order:
  * <div className="table-scroll" tabIndex={0}>
@@ -19,7 +47,7 @@ const PAGE_SIZE = 50;
  *     - merchant; if null, description; if that is "" too, "No description". For a pending
  *       transaction it is followed by <span className="pending">Pending</span> (preceded by a
  *       space text, {" "})
- *     - categoryLabel(category)
+ *     - <CategorySelect transaction saving onChange>
  *     - the name of the account whose id is accountId, or "Unknown account"
  *     - formatCents(amountCents), className "amount"
  * All text is rendered as React text (never dangerouslySetInnerHTML). No inline styles.
@@ -27,48 +55,19 @@ const PAGE_SIZE = 50;
 function TransactionTable({
   transactions,
   accounts,
+  saving,
+  onChange,
 }: {
   transactions: OverviewTransaction[];
   accounts: Account[];
+  saving: boolean;
+  onChange: Change;
 }): ReactElement {
-  const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
-
-  return (
-    <div className="table-scroll" tabIndex={0}>
-      <table aria-label="Transactions">
-        <thead>
-          <tr>
-            <th scope="col">Date</th>
-            <th scope="col">Description</th>
-            <th scope="col">Category</th>
-            <th scope="col">Account</th>
-            <th scope="col" className="amount">
-              Amount
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {transactions.map((tx) => {
-            const descriptionText = tx.merchant ?? (tx.description || "No description");
-            return (
-              <tr key={tx.id}>
-                <td className="date">{formatDay(tx.date)}</td>
-                <td>
-                  {descriptionText}
-                  {tx.pending && <span className="pending">{" "}Pending</span>}
-                </td>
-                <td>{categoryLabel(tx.category)}</td>
-                <td>{accountMap.get(tx.accountId) ?? "Unknown account"}</td>
-                <td className="amount">{formatCents(tx.amountCents)}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
+  throw new Error("not implemented");
 }
+// FACTORY:END transaction-table
 
+// FACTORY:BEGIN transactions-section
 /**
  * The searchable transaction list:
  * <section aria-labelledby="transactions-heading">
@@ -78,6 +77,7 @@ function TransactionTable({
  *   then either <p>No transactions match your search.</p> (only when the query is not blank and
  *   nothing matches) or <TransactionTable> with the first `limit` matches, followed, only when
  *   there are more matches than are shown, by <button type="button">Show more</button>.
+ * `saving` and `onChange` are passed on to the table's category controls.
  * Matches are searchTransactions(transactions, accounts, query), filtered as the user types.
  * `limit` starts at PAGE_SIZE, "Show more" adds PAGE_SIZE, and every change of the query sets it
  * back to PAGE_SIZE.
@@ -88,55 +88,14 @@ function TransactionTable({
 export function TransactionsSection({
   transactions,
   accounts,
+  saving,
+  onChange,
 }: {
   transactions: OverviewTransaction[];
   accounts: Account[];
+  saving: boolean;
+  onChange: Change;
 }): ReactElement {
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(PAGE_SIZE);
-
-  const matches = searchTransactions(transactions, accounts, query);
-
-  const total = transactions.length;
-  const singular = total === 1 ? "transaction" : "transactions";
-
-  let countText: string;
-  if (query.trim() === "") {
-    countText = `${total} ${singular}`;
-  } else {
-    countText = `${matches.length} of ${total} ${singular}`;
-  }
-
-  const shown = matches.slice(0, limit);
-  const showMore = matches.length > limit;
-
-  return (
-    <section aria-labelledby="transactions-heading">
-      <h2 id="transactions-heading">Transactions</h2>
-      <label className="search">
-        Search transactions{" "}
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setLimit(PAGE_SIZE);
-          }}
-        />
-      </label>
-      <p role="status">{countText}</p>
-      {query.trim() !== "" && matches.length === 0 ? (
-        <p>No transactions match your search.</p>
-      ) : (
-        <>
-          <TransactionTable transactions={shown} accounts={accounts} />
-          {showMore && (
-            <button type="button" onClick={() => setLimit((prev) => prev + PAGE_SIZE)}>
-              Show more
-            </button>
-          )}
-        </>
-      )}
-    </section>
-  );
+  throw new Error("not implemented");
 }
+// FACTORY:END transactions-section

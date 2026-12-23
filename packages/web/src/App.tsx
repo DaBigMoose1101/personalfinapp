@@ -3,9 +3,14 @@ import type { Overview } from "@finapp/shared/overview";
 import { useEffect, useState, type ReactElement } from "react";
 import { AccountsSection } from "./AccountsSection.tsx";
 import { CashFlowSection } from "./CashFlowSection.tsx";
+import { useChanges, type Change } from "./changes.ts";
 import { loadOverview, type LoadState } from "./load.ts";
+import { RulesSection } from "./RulesSection.tsx";
+import { SaveStatus } from "./SaveStatus.tsx";
+import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
+// FACTORY:BEGIN dashboard
 /**
  * The loaded data.
  * No accounts and no transactions:
@@ -14,27 +19,24 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  * Otherwise a fragment:
  *   <p className="note">Showing sample data. These accounts and transactions are made up.</p>,
  *   <AccountsSection accounts>, <CashFlowSection cashFlow>,
- *   <TransactionsSection transactions accounts>, in that order.
+ *   <SpendingSection spending>,
+ *   <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
+ *   <TransactionsSection transactions accounts saving onChange>, in that order.
  */
-function Dashboard({ overview }: { overview: Overview }): ReactElement {
-  if (overview.accounts.length === 0 && overview.transactions.length === 0) {
-    return (
-      <section className="empty-state">
-        <h2>No accounts yet</h2>
-        <p>Run npm run sample-data in the project folder, then reload this page.</p>
-      </section>
-    );
-  }
-  return (
-    <>
-      <p className="note">Showing sample data. These accounts and transactions are made up.</p>
-      <AccountsSection accounts={overview.accounts} />
-      <CashFlowSection cashFlow={overview.cashFlow} />
-      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} />
-    </>
-  );
+function Dashboard({
+  overview,
+  saving,
+  onChange,
+}: {
+  overview: Overview;
+  saving: boolean;
+  onChange: Change;
+}): ReactElement {
+  throw new Error("not implemented");
 }
+// FACTORY:END dashboard
 
+// FACTORY:BEGIN app
 /**
  * The page: a fragment of <header> (with the only <h1>, showing APP_NAME) and <main>.
  * With a token, calls loadOverview(token, signal) in an effect, and aborts that request (with
@@ -49,64 +51,13 @@ function Dashboard({ overview }: { overview: Overview }): ReactElement {
  *   <p>Couldn't load your finances</p>, <p>{message}</p> and
  *   <button type="button">Try again</button>. The button shows "loading" again and repeats the
  *   request (for example by counting attempts in state that the effect depends on).
- * - "loaded": <Dashboard overview>.
+ * - "loaded": <Dashboard overview saving onChange={change}>, followed by <SaveStatus save>.
+ * `save` and `change` come from useChanges(token, onOverview, onLocked): onOverview sets the state
+ * to { status: "loaded", overview } (the Dashboard stays mounted, so search text, "Show more" and
+ * the chosen month are kept) and onLocked sets { status: "locked" }. `saving` is
+ * save.status === "saving".
  */
 export function App({ token }: { token: string | null }): ReactElement {
-  const [state, setState] = useState<LoadState>(() => {
-    if (token === null) {
-      return { status: "locked" };
-    }
-    return { status: "loading" };
-  });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    if (token === null) {
-      setState({ status: "locked" });
-      return;
-    }
-
-    const controller = new AbortController();
-    setState({ status: "loading" });
-
-    loadOverview(token, controller.signal).then((result) => {
-      if (!controller.signal.aborted) {
-        setState(result);
-      }
-    });
-
-    return () => {
-      controller.abort();
-    };
-  }, [token, attempt]);
-
-  const handleTryAgain = () => {
-    setAttempt((a) => a + 1);
-  };
-
-  return (
-    <>
-      <header>
-        <h1>{APP_NAME}</h1>
-      </header>
-      <main>
-        {state.status === "locked" || token === null ? (
-          <section className="empty-state">
-            <h2>Open the link from your terminal</h2>
-            <p>Run npm start, then open the full address it prints.</p>
-          </section>
-        ) : state.status === "loading" ? (
-          <p className="empty-state" role="status">Loading your finances...</p>
-        ) : state.status === "error" ? (
-          <div className="empty-state" role="alert">
-            <p>Couldn't load your finances</p>
-            <p>{state.message}</p>
-            <button type="button" onClick={handleTryAgain}>Try again</button>
-          </div>
-        ) : (
-          <Dashboard overview={state.overview} />
-        )}
-      </main>
-    </>
-  );
+  throw new Error("not implemented");
 }
+// FACTORY:END app

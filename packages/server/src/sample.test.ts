@@ -389,6 +389,16 @@ describe("writeSampleData", () => {
     expect(await readFile(join(dataDir, "sample/rules.json"), "utf8")).toBe("{}\n");
   });
 
+  it("removes the sample set's waiting proposals, even damaged ones, and nothing else", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const keep = ["sample/proposals/notes.json", `sample/proposals/${id}.txt`, `production/proposals/${id}.json`];
+    for (const name of keep) await put(name, "keep");
+    await put(`sample/proposals/${id}.json`, "damaged");
+    await writeSampleData(dataDir, "2026-12-22");
+    for (const name of keep) expect(await readFile(join(dataDir, name), "utf8"), name).toBe("keep");
+    expect((await readdir(join(dataDir, "sample/proposals"))).sort()).toEqual([`${id}.txt`, "notes.json"]);
+  });
+
   it("changes nothing for an invalid date", async () => {
     await put("sample/transactions/2001-01.jsonl", "old");
     await expect(writeSampleData(dataDir, "2026-02-30")).rejects.toThrow("today must be a date like 2026-12-31");

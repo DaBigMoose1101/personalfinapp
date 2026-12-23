@@ -1,0 +1,21 @@
+// The spending categories. Kept free of zod so the dashboard can list them.
+export const CATEGORIES = [
+  "income",
+  "housing",
+  "utilities",
+  "insurance",
+  "subscriptions",
+  "groceries",
+  "dining",
+  "transport",
+  "shopping",
+  "health",
+  "entertainment",
+  "travel",
+  "fees",
+  "interest",
+  "transfer",
+  "card_payment",
+  "loan_payment",
+  "other",
+] as const;

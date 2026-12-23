@@ -5,6 +5,7 @@ import {
   cashFlowReport,
   moneyFlowReport,
   ReportInputError,
+  spendingByMonth,
   transactionsReport,
   type DataSet,
   type Group,
@@ -317,5 +318,30 @@ describe("moneyFlowReport", () => {
     const before = structuredClone(d);
     flow(d, { groupBy: "merchant", limit: 1 });
     expect(d).toEqual(before);
+  });
+});
+
+describe("spendingByMonth", () => {
+  it("gives each month's spending by category, newest first, empty months included", () => {
+    const d = data(
+      [tx("a", "2026-01-31", -500), tx("b", "2026-03-01", -200), tx("c", "2026-03-02", -100), tx("r", "2026-03-03", 50)],
+      { a: "dining", b: "shopping", r: "shopping" },
+    );
+    expect(spendingByMonth(d)).toEqual([
+      {
+        month: "2026-03",
+        total: "$2.50",
+        groups: [
+          { category: "shopping", amount: "$1.50", share: "60.0%", count: 2 },
+          { category: null, amount: "$1.00", share: "40.0%", count: 1 },
+        ],
+      },
+      { month: "2026-02", total: "$0.00", groups: [] },
+      { month: "2026-01", total: "$5.00", groups: [{ category: "dining", amount: "$5.00", share: "100.0%", count: 1 }] },
+    ]);
+  });
+
+  it("gives [] without data", () => {
+    expect(spendingByMonth(EMPTY)).toEqual([]);
   });
 });

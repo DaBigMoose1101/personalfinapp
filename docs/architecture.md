@@ -66,7 +66,16 @@ readable only by the user, so the MCP server can find the running app. Its token
 - Money is integer cents. Outflow is negative, inflow positive; convert Plaid's opposite
   sign at the boundary. Dates are calendar dates, `YYYY-MM-DD`.
 - Writes are atomic: write a temporary file, then rename.
-- Labels live apart from bank records. A user's label always beats the agent's.
+- Labels live apart from bank records. The category of a transaction is the first of: the
+  user's own label, an approved rule for its merchant, the agent's label, none. A user's label
+  always beats the agent's.
+- Rules are applied when data is read and never written into `labels.json`, so removing a rule
+  brings back what was there before. A rule's key is the merchant after the same cleaning the
+  agent sees (control characters removed, long numbers masked, cut to length); it matches the
+  whole text, including letter case. A transaction without a merchant matches no rule.
+- A proposed rule is `proposals/<uuid>.json`, where the lowercase UUID is its id:
+  `{ "kind": "rule", "merchant": "...", "category": "..." }`. Approving it writes the rule to
+  `rules.json` and deletes the file; rejecting it only deletes the file.
 - When a pending transaction posts under a new id, its label carries over.
 
 ## Agent tools
@@ -122,8 +131,8 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can't approve proposals, connect banks, or
-   change settings.
+   needs a per-launch token. The agent's token can read, set labels and suggest rules. It can't
+   approve proposals, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.
