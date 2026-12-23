@@ -449,7 +449,6 @@ export function moneyFlowReport(data: DataSet, input: MoneyFlowInput): MoneyFlow
   };
 }
 
-// FACTORY:BEGIN spending-by-month
 /**
  * Spending by category for each month, matching what the agent sees. One item per item of
  * monthlyCashFlow(data.accounts, data.transactions, data.labels), in that order (newest first,
@@ -467,9 +466,7 @@ export function spendingByMonth(data: DataSet): MonthlySpending[] {
     return { month: m.month, total: report.totals.out, groups: report.goesTo.groups };
   });
 }
-// FACTORY:END spending-by-month
 
-// FACTORY:BEGIN categories-report
 /**
  * The categories and the user's past choices: { builtIn: a copy of CATEGORIES, yours: a copy of
  * `yours`, totalMerchants, merchants }. merchants comes from merchantChoices(sources), only the
@@ -507,4 +504,3 @@ export function categoriesReport(
     merchants,
   };
 }
-// FACTORY:END categories-report

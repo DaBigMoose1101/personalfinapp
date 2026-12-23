@@ -2,7 +2,6 @@ import type { MonthlySpending } from "@finapp/shared/reports";
 import { useState, type ReactElement } from "react";
 import { categoryLabel, formatMonth } from "./format.ts";
 
-// FACTORY:BEGIN spending-section
 /**
  * Spending by category for one chosen month. `spending` is newest first. Returns null if it is
  * empty. Otherwise:
@@ -83,4 +82,3 @@ export function SpendingSection({ spending }: { spending: MonthlySpending[] }): 
     </section>
   );
 }
-// FACTORY:END spending-section

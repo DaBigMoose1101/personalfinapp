@@ -31,7 +31,6 @@ export function formatMonth(month: string): string {
   });
 }
 
-// FACTORY:BEGIN category-label
 /**
  * A category as words. A built-in one (in CATEGORIES) has its first letter capitalized and every
  * "_" replaced by a space, so "card_payment" gives "Card payment" and "dining" gives "Dining".
@@ -44,7 +43,6 @@ export function categoryLabel(category: Category | null): string {
   }
   return category;
 }
-// FACTORY:END category-label
 
 /**
  * An account's balance. A negative balance on a "credit" or "loan" account is money owed:

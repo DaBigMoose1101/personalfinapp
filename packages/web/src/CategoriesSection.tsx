@@ -3,7 +3,6 @@ import type { Category } from "@finapp/shared/schemas";
 import { useEffect, useState, type ReactElement } from "react";
 import type { Change } from "./changes.ts";
 
-// FACTORY:BEGIN categories-section
 /**
  * The user's own categories and a form to create one:
  * <section aria-labelledby="categories-heading">
@@ -71,4 +70,3 @@ export function CategoriesSection({
     </section>
   );
 }
-// FACTORY:END categories-section

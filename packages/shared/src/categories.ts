@@ -25,7 +25,6 @@ export const MAX_CUSTOM_CATEGORIES = 50;
 /** The longest name of a category the user creates, in code points. */
 export const MAX_CATEGORY_NAME = 40;
 
-// FACTORY:BEGIN normalize-category-name
 /**
  * The stored form of a name for a category of the user's own, or null if it can't be one.
  * `raw` is put in NFC form, every run of whitespace becomes one space, and it is trimmed. The
@@ -69,4 +68,3 @@ export function normalizeCategoryName(raw: string): string | null {
 
   return name;
 }
-// FACTORY:END normalize-category-name

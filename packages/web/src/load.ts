@@ -42,7 +42,6 @@ export async function loadOverview(token: string, signal: AbortSignal): Promise<
   }
 }
 
-// FACTORY:BEGIN post-change
 /**
  * Makes one change: POSTs JSON.stringify(body) to `path` (such as "/api/label") with the headers
  * Authorization: "Bearer <token>" and "Content-Type": "application/json". The result follows
@@ -73,4 +72,3 @@ export async function postChange(token: string, path: string, body: unknown): Pr
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END post-change

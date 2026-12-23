@@ -2,7 +2,6 @@ import type { ReactElement } from "react";
 import type { SaveState } from "./changes.ts";
 import { NOT_RUNNING } from "./load.ts";
 
-// FACTORY:BEGIN save-status
 /**
  * The line that stays at the bottom of the window:
  * <div className="save-line">
@@ -33,4 +32,3 @@ export function SaveStatus({ save }: { save: SaveState }): ReactElement {
     </div>
   );
 }
-// FACTORY:END save-status

@@ -13,7 +13,6 @@ const TOO_SLOW = "Personal Finance took too long to answer. Try again.";
 const UNEXPECTED = "Personal Finance gave an unexpected answer.";
 const TIMEOUT_MS = 10_000;
 
-// FACTORY:BEGIN read-session
 /**
  * Reads <dataDir>/AGENT_SESSION_NAME, parses it as JSON and validates it with
  * agentSessionSchema. Nothing is cached, so restarting the app needs no agent restart. Missing,
@@ -31,9 +30,7 @@ async function readSession(dataDir: string): Promise<AgentSession> {
     throw new AppError(NOT_RUNNING);
   }
 }
-// FACTORY:END read-session
 
-// FACTORY:BEGIN request-app
 /**
  * One request to http://127.0.0.1:<session.port>/api/agent/<path> (`path` is a name, perhaps with
  * a query) with fetch, using `init` plus the header "Authorization: Bearer <token>" (keeping
@@ -95,9 +92,7 @@ async function requestApp(
     throw new AppError(NOT_RUNNING);
   }
 }
-// FACTORY:END request-app
 
-// FACTORY:BEGIN fetch-report
 /**
  * Asks the running app for one report: readSession(dataDir), then requestApp(session,
  * "<name>?<query>", {}). The query is built with URLSearchParams from `input`, leaving out
@@ -119,9 +114,7 @@ export async function fetchReport(
 
   return requestApp(session, `${name}?${params}`, {});
 }
-// FACTORY:END fetch-report
 
-// FACTORY:BEGIN send-change
 /**
  * Asks the running app to change something: readSession(dataDir), then requestApp(session, name,
  * { method: "POST", headers: { "Content-Type": "application/json" }, body:
@@ -136,4 +129,3 @@ export async function sendChange(dataDir: string, name: string, body: unknown): 
     body: JSON.stringify(body),
   });
 }
-// FACTORY:END send-change

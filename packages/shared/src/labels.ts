@@ -19,16 +19,13 @@ export type LabelSources = {
   rules: Record<string, Category>;
 };
 
-// FACTORY:BEGIN clean-merchant
 /** null if `merchant` is null or is empty after cleanBankText; else the cleaned text. */
 export function cleanMerchant(merchant: string | null): string | null {
   if (merchant === null) return null;
   const cleaned = cleanBankText(merchant);
   return cleaned === "" ? null : cleaned;
 }
-// FACTORY:END clean-merchant
 
-// FACTORY:BEGIN effective-labels
 /**
  * The winning label of each transaction, keyed by transaction id. For each transaction of
  * sources.transactions, the first that exists:
@@ -71,9 +68,7 @@ export function effectiveLabels(sources: LabelSources): Record<string, Label> {
 
   return Object.fromEntries(entries);
 }
-// FACTORY:END effective-labels
 
-// FACTORY:BEGIN rule-effect
 /**
  * What a rule `merchant` -> `category` would do. `matching`: how many transactions have
  * cleanMerchant(merchant of the transaction) === `merchant` (exact, never for a null one).
@@ -114,9 +109,7 @@ export function ruleEffect(
 
   return { matching, changing };
 }
-// FACTORY:END rule-effect
 
-// FACTORY:BEGIN merchant-choices
 /**
  * The user's past choices, one item per merchant (cleanMerchant of the transaction; null ones
  * left out) that has an approved rule or at least one transaction whose stored label has setBy
@@ -188,4 +181,3 @@ export function merchantChoices(sources: LabelSources): MerchantChoice[] {
 
   return results;
 }
-// FACTORY:END merchant-choices

@@ -126,7 +126,6 @@ async function respondToApi(
   }
 }
 
-// FACTORY:BEGIN read-body
 /**
  * The request's whole body as UTF-8 text (join the chunks as Buffers before decoding), or null
  * as soon as more than `limit` bytes have arrived (exactly `limit` is allowed). After that
@@ -171,9 +170,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
     });
   });
 }
-// FACTORY:END read-body
 
-// FACTORY:BEGIN respond-to-change
 /**
  * Answers a POST to one of CHANGE_PATHS that has passed the Host, Origin and method checks.
  * Every reply has the extra header "Cache-Control": "no-store"; errors are TEXT_PLAIN. In order:
@@ -238,9 +235,7 @@ async function respondToChange(
     }
   }
 }
-// FACTORY:END respond-to-change
 
-// FACTORY:BEGIN handle-request
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -336,7 +331,6 @@ export async function handleRequest(
     }
   }
 }
-// FACTORY:END handle-request
 
 /**
  * Starts the dashboard server, always bound to SERVER_HOST. `options.port` 0 picks a

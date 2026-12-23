@@ -15,7 +15,6 @@ import {
   RULES_FILE,
 } from "./storage.ts";
 
-// FACTORY:BEGIN read-label-sources
 /**
  * The raw stored data of one data set directory (`dir`), read through storage.ts: accounts
  * (ACCOUNTS_FILE, file order), labels (LABELS_FILE, as stored), rules (RULES_FILE) and
@@ -39,9 +38,7 @@ export async function readLabelSources(dir: string): Promise<LabelSources & { ac
 
   return { accounts, labels, rules, transactions };
 }
-// FACTORY:END read-label-sources
 
-// FACTORY:BEGIN read-data-set
 /**
  * What the reports use: readLabelSources(dir), with `labels` replaced by
  * effectiveLabels(sources), so every report follows the approved rules. Returns only
@@ -55,9 +52,7 @@ export async function readDataSet(dir: string): Promise<DataSet> {
     labels: effectiveLabels(sources),
   };
 }
-// FACTORY:END read-data-set
 
-// FACTORY:BEGIN read-overview
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
@@ -140,4 +135,3 @@ export async function readOverview(dir: string): Promise<Overview> {
     ruleProposals,
   };
 }
-// FACTORY:END read-overview

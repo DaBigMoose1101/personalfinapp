@@ -23,7 +23,6 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/rules/remove",
 ]);
 
-// FACTORY:BEGIN apply-change
 /**
  * Makes one change. `path` is one of CHANGE_PATHS (anything else: 404 "Not found") and `text` is
  * the request body. In order:
@@ -119,4 +118,3 @@ export async function applyChange(dir: string, path: string, text: string): Prom
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END apply-change

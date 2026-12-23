@@ -10,7 +10,6 @@ type Props = {
   onChange: Change;
 };
 
-// FACTORY:BEGIN rules-section
 /**
  * Suggested and approved rules. Returns null when both lists are empty. Otherwise a fragment
  * written as <>{proposals.length > 0 && <section>}{rules.length > 0 && <section>}</> (no array),
@@ -91,4 +90,3 @@ export function RulesSection({ proposals, rules, saving, onChange }: Props): Rea
     </>
   );
 }
-// FACTORY:END rules-section

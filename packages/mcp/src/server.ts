@@ -71,7 +71,6 @@ const DESCRIPTIONS = {
     CATEGORY_WARNING,
 };
 
-// FACTORY:BEGIN run-tool
 /**
  * Runs one tool by awaiting `request()`, which resolves to the app's JSON text. Success:
  * { content: [one text block: NOTICE, a newline, then the JSON text] } with no
@@ -89,9 +88,7 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
     return { content: [{ type: "text", text: "Something went wrong." }], isError: true };
   }
 }
-// FACTORY:END run-tool
 
-// FACTORY:BEGIN create-mcp-server
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seven
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
@@ -127,4 +124,3 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
   return server;
 }
-// FACTORY:END create-mcp-server

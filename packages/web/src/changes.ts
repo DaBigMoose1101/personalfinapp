@@ -12,7 +12,6 @@ export type SaveState =
   | { status: "saved" }
   | { status: "error"; message: string };
 
-// FACTORY:BEGIN use-changes
 /**
  * A React hook. `save` starts as { status: "idle" }. `change(path, body)`:
  * - does nothing if `token` is null, or while an earlier change is still being saved (track that
@@ -50,4 +49,3 @@ export function useChanges(
 
   return { save, change };
 }
-// FACTORY:END use-changes

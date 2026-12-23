@@ -32,19 +32,16 @@ export class ChangeError extends Error {
   override name = "ChangeError";
   readonly status: 400 | 404;
 
-// FACTORY:BEGIN change-error
 /** An Error with `message`, and the HTTP status to answer with. */
 constructor(status: 400 | 404, message: string) {
   super(message);
   this.status = status;
 }
-// FACTORY:END change-error
 }
 
 /** Settles when the last queued change has finished; never rejects. */
 let queue: Promise<unknown> = Promise.resolve();
 
-// FACTORY:BEGIN enqueue
 /**
  * Runs `task` after every task queued before it has settled, one at a time, and resolves or
  * rejects exactly as `task` does. A rejected task does not stop later ones: set `queue` to a
@@ -55,9 +52,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   queue = result.catch(() => {});
   return result;
 }
-// FACTORY:END enqueue
 
-// FACTORY:BEGIN label-transactions
 /**
  * Stores the agent's labels, inside enqueue. First: if any item's category is neither in
  * CATEGORIES nor in the stored CATEGORIES_FILE, throws ChangeError 400 NO_CATEGORY and writes
@@ -120,9 +115,7 @@ export function labelTransactions(
     return { labeled, keptUserChoice, unknownIds };
   });
 }
-// FACTORY:END label-transactions
 
-// FACTORY:BEGIN propose-rule
 /**
  * Saves a suggested rule, inside enqueue. It changes no category. In this order:
  * - the category is neither in CATEGORIES nor in CATEGORIES_FILE: ChangeError 400 NO_CATEGORY;
@@ -195,9 +188,7 @@ export function proposeRule(
     };
   });
 }
-// FACTORY:END propose-rule
 
-// FACTORY:BEGIN set-user-label
 /**
  * The user's own choice, inside enqueue: stores { category, setBy: "user" } for the transaction
  * in LABELS_FILE, keeping all other labels. An id no transaction has: ChangeError 404
@@ -229,9 +220,7 @@ export function setUserLabel(dir: string, input: SetLabelInput): Promise<void> {
     await writeDataFile(dir, LABELS_FILE, newLabels);
   });
 }
-// FACTORY:END set-user-label
 
-// FACTORY:BEGIN approve-rule
 /**
  * Inside enqueue: finds `id` among listRuleProposals(dir) (never builds a path from `id` before
  * that, so "../rules" touches no file); not there: ChangeError 404 NO_PROPOSAL. Else writes
@@ -257,9 +246,7 @@ export function approveRule(dir: string, id: string): Promise<void> {
     await deleteRuleProposal(dir, id);
   });
 }
-// FACTORY:END approve-rule
 
-// FACTORY:BEGIN reject-rule
 /**
  * Inside enqueue: finds `id` among listRuleProposals(dir); not there: ChangeError 404
  * NO_PROPOSAL. Else deletes the proposal and changes nothing else.
@@ -276,9 +263,7 @@ export function rejectRule(dir: string, id: string): Promise<void> {
     await deleteRuleProposal(dir, id);
   });
 }
-// FACTORY:END reject-rule
 
-// FACTORY:BEGIN remove-rule
 /**
  * Inside enqueue: reads RULES_FILE; if not Object.hasOwn(rules, merchant): ChangeError 404
  * NO_RULE. Else writes the rules without that merchant. Nothing else changes.
@@ -298,9 +283,7 @@ export function removeRule(dir: string, merchant: string): Promise<void> {
     await writeDataFile(dir, RULES_FILE, newRules);
   });
 }
-// FACTORY:END remove-rule
 
-// FACTORY:BEGIN add-category
 /**
  * Creates a category of the user's own, inside enqueue. In this order, writing nothing on
  * failure: normalizeCategoryName(raw) is null: ChangeError 400 BAD_NAME; the stored
@@ -330,4 +313,3 @@ export function addCategory(dir: string, raw: string): Promise<void> {
     await writeDataFile(dir, CATEGORIES_FILE, [...existingCategories, normalized]);
   });
 }
-// FACTORY:END add-category

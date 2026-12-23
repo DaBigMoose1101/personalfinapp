@@ -339,7 +339,6 @@ export async function writeTransactions(
   await writeFileAtomic(join(dir, relPath), finalText);
 }
 
-// FACTORY:BEGIN list-proposal-ids
 /**
  * The ids of the waiting proposals in data set directory `dir`, sorted: every entry of
  * <dir>/proposals named <id>.json where <id> matches PROPOSAL_ID. Every other name is ignored,
@@ -364,9 +363,7 @@ export async function listProposalIds(dir: string): Promise<string[]> {
   }
   return ids.sort();
 }
-// FACTORY:END list-proposal-ids
 
-// FACTORY:BEGIN list-rule-proposals
 /**
  * The waiting rule proposals, in listProposalIds order (sorted by id). Each file
  * proposals/<id>.json is read with readDataFile and a DataFile whose name is
@@ -393,9 +390,7 @@ export async function listRuleProposals(dir: string): Promise<{ id: string; prop
 
   return results;
 }
-// FACTORY:END list-rule-proposals
 
-// FACTORY:BEGIN write-rule-proposal
 /**
  * Writes <dir>/proposals/<id>.json with writeDataFile (name "proposals/<id>.json", schema
  * ruleProposalSchema), which validates, creates directories and writes atomically. If `id` does
@@ -415,9 +410,7 @@ export async function writeRuleProposal(dir: string, id: string, proposal: RuleP
   };
   await writeDataFile(dir, file, proposal);
 }
-// FACTORY:END write-rule-proposal
 
-// FACTORY:BEGIN delete-rule-proposal
 /**
  * Removes <dir>/proposals/<id>.json. A missing file is fine; other file system errors pass
  * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before
@@ -431,4 +424,3 @@ export async function deleteRuleProposal(dir: string, id: string): Promise<void>
   const filePath = join(dir, "proposals", `${id}.json`);
   await rm(filePath, { force: true });
 }
-// FACTORY:END delete-rule-proposal

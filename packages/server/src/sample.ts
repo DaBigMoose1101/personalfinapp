@@ -663,7 +663,6 @@ export function generateSampleData(today: string): SampleData {
   };
 }
 
-// FACTORY:BEGIN write-sample-data
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
@@ -715,4 +714,3 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
 
   return data;
 }
-// FACTORY:END write-sample-data

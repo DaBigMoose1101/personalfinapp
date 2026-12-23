@@ -57,7 +57,6 @@ function parseQuery(query: string): Record<string, unknown> | null {
   return Object.fromEntries(pairs);
 }
 
-// FACTORY:BEGIN read-agent-report
 /**
  * Answers one agent request. `name` is "categories", "accounts", "transactions", "cash-flow" or
  * "money-flow". "categories" uses categoriesInput and categoriesReport(await
@@ -156,4 +155,3 @@ export async function readAgentReport(dir: string, name: string, query: string):
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END read-agent-report
