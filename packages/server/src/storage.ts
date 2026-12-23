@@ -427,7 +427,6 @@ export async function deleteRuleProposal(dir: string, id: string): Promise<void>
   await rm(filePath, { force: true });
 }
 
-// FACTORY:BEGIN list-chart-ids
 /**
  * The ids of the saved charts in data set directory `dir`, sorted: every entry of <dir>/charts
  * named <id>.json where <id> matches PROPOSAL_ID (a lowercase UUID). Exactly the rules of
@@ -451,9 +450,7 @@ export async function listChartIds(dir: string): Promise<string[]> {
   }
   return ids.sort();
 }
-// FACTORY:END list-chart-ids
 
-// FACTORY:BEGIN list-charts
 /**
  * The saved charts, in listChartIds order. Each charts/<id>.json is read with readDataFile and
  * a DataFile named "charts/<id>.json" whose schema is chartSpecSchema.nullable() and whose
@@ -478,9 +475,7 @@ export async function listCharts(dir: string): Promise<{ id: string; spec: Chart
 
   return results;
 }
-// FACTORY:END list-charts
 
-// FACTORY:BEGIN write-chart
 /**
  * Writes <dir>/charts/<id>.json with writeDataFile (name "charts/<id>.json", schema
  * chartSpecSchema). If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad chart id")
@@ -500,9 +495,7 @@ export async function writeChart(dir: string, id: string, spec: ChartSpec): Prom
   };
   await writeDataFile(dir, file, spec);
 }
-// FACTORY:END write-chart
 
-// FACTORY:BEGIN delete-chart
 /**
  * Removes <dir>/charts/<id>.json. A missing file is fine; other file system errors pass
  * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad chart id") before
@@ -516,4 +509,3 @@ export async function deleteChart(dir: string, id: string): Promise<void> {
   const filePath = join(dir, "charts", `${id}.json`);
   await rm(filePath, { force: true });
 }
-// FACTORY:END delete-chart

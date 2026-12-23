@@ -13,7 +13,6 @@ import { SaveStatus } from "./SaveStatus.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
-// FACTORY:BEGIN dashboard
 /**
  * The loaded data.
  * No accounts and no transactions:
@@ -59,9 +58,7 @@ function Dashboard({
     </>
   );
 }
-// FACTORY:END dashboard
 
-// FACTORY:BEGIN app
 /**
  * The page: a fragment of <header> (with the only <h1>, showing APP_NAME) and <main>.
  * With a token, calls loadOverview(token, signal) in an effect, and aborts that request (with
@@ -147,4 +144,3 @@ export function App({ token }: { token: string | null }): ReactElement {
     </>
   );
 }
-// FACTORY:END app

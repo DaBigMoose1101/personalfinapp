@@ -18,7 +18,6 @@ export type ChartData = {
   rest: { groups: number; cents: number } | null;
 };
 
-// FACTORY:BEGIN chart-used-transactions
 /**
  * The transactions a chart counts, in data.transactions order: those whose month
  * (date.slice(0, 7)) is from `from` to `to`, both included (plain string comparison), and,
@@ -43,9 +42,7 @@ export function chartTransactions(data: DataSet, spec: ChartSpec, from: string, 
     return true;
   });
 }
-// FACTORY:END chart-used-transactions
 
-// FACTORY:BEGIN chart-shown-cents
 /**
  * One value per entry of `show`, in its order: "in" is inCents, "out" is outCents, "net" is
  * inCents - outCents. No value is ever -0.
@@ -63,9 +60,7 @@ export function shownCents(show: ChartSpec["show"], inCents: number, outCents: n
     return value === 0 ? 0 : value;
   });
 }
-// FACTORY:END chart-shown-cents
 
-// FACTORY:BEGIN chart-month-points
 /**
  * One point per entry of `months` (YYYY-MM strings, already oldest first), in that order:
  * { name: the month, cents: shownCents(spec.show, inSum, outSum) }, where the sums are
@@ -99,9 +94,7 @@ export function monthPoints(data: DataSet, spec: ChartSpec, months: string[], us
     };
   });
 }
-// FACTORY:END chart-month-points
 
-// FACTORY:BEGIN chart-group-points
 /**
  * Groups `used` by category (spec.groupBy "category": the label's category, null when
  * unlabeled) or merchant ("merchant": cleanMerchant(merchant), which can be null). Each
@@ -172,9 +165,7 @@ export function groupPoints(data: DataSet, spec: ChartSpec, used: Transaction[])
 
   return { points, rest };
 }
-// FACTORY:END chart-group-points
 
-// FACTORY:BEGIN chart-data
 /**
  * Everything a chart draws. `data.labels` are already the effective labels. The months are the
  * newest spec.months entries of monthlyCashFlow(data.accounts, data.transactions, data.labels)
@@ -211,4 +202,3 @@ export function chartData(data: DataSet, spec: ChartSpec): ChartData {
   const { points, rest } = groupPoints(data, spec, used);
   return { months: { from, to }, points, rest };
 }
-// FACTORY:END chart-data

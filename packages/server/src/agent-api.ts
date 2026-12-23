@@ -57,7 +57,6 @@ function parseQuery(query: string): Record<string, unknown> | null {
   return Object.fromEntries(pairs);
 }
 
-// FACTORY:BEGIN charts-report
 /**
  * The saved charts for the agent: listCharts(dir) in sortCharts order, each as { id, type,
  * show, groupBy, months, category, untrusted: { title, merchant } }, with category and
@@ -88,9 +87,7 @@ export async function chartsReport(dir: string): Promise<{
     })),
   };
 }
-// FACTORY:END charts-report
 
-// FACTORY:BEGIN read-agent-report
 /**
  * Answers one agent request. `name` is "categories", "accounts", "transactions", "cash-flow" or
  * "money-flow". "categories" uses categoriesInput and categoriesReport(await
@@ -197,4 +194,3 @@ export async function readAgentReport(dir: string, name: string, query: string):
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END read-agent-report

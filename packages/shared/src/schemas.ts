@@ -125,7 +125,6 @@ export type ChartShape = {
   groupBy: "month" | "category" | "merchant";
 };
 
-// FACTORY:BEGIN check-chart-fields
 /**
  * The rules between a chart's fields, for superRefine. Adds one issue per broken rule with
  * ctx.addIssue({ code: "custom", path: [...], message }), and never throws:
@@ -159,7 +158,6 @@ export function checkChartFields(value: ChartShape, ctx: z.RefinementCtx): void 
     }
   }
 }
-// FACTORY:END check-chart-fields
 
 /** charts/<uuid>.json: what one chart shows. The numbers are computed when it is read. */
 export const chartSpecSchema = z.strictObject(chartFields).superRefine(checkChartFields);

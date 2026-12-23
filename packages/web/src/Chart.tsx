@@ -18,7 +18,6 @@ export type ChartScale = { min: number; max: number; y: (cents: number) => numbe
 
 type SeriesProps = { show: ChartSpec["show"]; points: ChartPoint[]; scale: ChartScale };
 
-// FACTORY:BEGIN chart-scale
 /**
  * The vertical scale for `values` in a plot `height` units tall, top at 0. min is the smallest
  * of 0 and the values, max the largest, so 0 is always included. y(cents) is
@@ -41,9 +40,7 @@ export function chartScale(values: number[], height: number): ChartScale {
     y: (cents: number) => (max - cents) / (max - min) * height,
   };
 }
-// FACTORY:END chart-scale
 
-// FACTORY:BEGIN chart-month-label
 /** "2026-01" gives "Jan 2026" (en-US, short month), computed in UTC. */
 export function shortMonth(month: string): string {
   const [year, mo] = month.split("-");
@@ -54,9 +51,7 @@ export function shortMonth(month: string): string {
     year: "numeric",
   });
 }
-// FACTORY:END chart-month-label
 
-// FACTORY:BEGIN chart-bars
 /**
  * The bars, as a fragment of <rect> elements: for each point, one per entry of `show`, side by
  * side in `show` order. The x axis is split into points.length equal slots of the plot area
@@ -97,9 +92,7 @@ export function ChartBars({ show, points, scale }: SeriesProps): ReactElement {
     </>
   );
 }
-// FACTORY:END chart-bars
 
-// FACTORY:BEGIN chart-lines
 /**
  * The lines, one <g className="series-<value>"> per entry of `show`, each holding a
  * <polyline className="line" points="x,y x,y ..."> through every point and a
@@ -132,9 +125,7 @@ export function ChartLines({ show, points, scale }: SeriesProps): ReactElement {
     </>
   );
 }
-// FACTORY:END chart-lines
 
-// FACTORY:BEGIN chart
 /**
  * <svg className="chart" role="img" aria-label={title} viewBox={`0 0 ${WIDTH} ${HEIGHT}`}>.
  * The scale is chartScale(every cents value of every point, PLOT.height). Inside, in order:
@@ -236,4 +227,3 @@ export function Chart({
     </svg>
   );
 }
-// FACTORY:END chart

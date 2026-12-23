@@ -6,7 +6,6 @@ import { loadOverview, loadRevision } from "./load.ts";
 /** The pause between the end of one check and the start of the next. */
 export const POLL_MS = 2000;
 
-// FACTORY:BEGIN use-live-updates
 /**
  * A React hook. While `token` or `revision` (the revision on screen) is null it does nothing.
  * Otherwise it waits POLL_MS with setTimeout, checks, and after the check has finished waits
@@ -96,4 +95,3 @@ export function useLiveUpdates(
     };
   }, [token, revision === null]);
 }
-// FACTORY:END use-live-updates

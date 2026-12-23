@@ -73,7 +73,6 @@ export async function postChange(token: string, path: string, body: unknown): Pr
   }
 }
 
-// FACTORY:BEGIN load-revision
 /**
  * Requests "/api/revision" once with fetch, passing `signal` and the header
  * Authorization: "Bearer <token>". Status 200: the `revision` of the reply's JSON (null if it is
@@ -104,4 +103,3 @@ export async function loadRevision(token: string, signal: AbortSignal): Promise<
     return null;
   }
 }
-// FACTORY:END load-revision

@@ -13,7 +13,6 @@ import { CATEGORIES_FILE, deleteChart, listChartIds, listCharts, readDataFile, w
 const NO_CHART = "That chart no longer exists.";
 const TOO_MANY_CHARTS = `There are already ${MAX_CHARTS} charts, which is the most allowed. Remove one first.`;
 
-// FACTORY:BEGIN same-chart-spec
 /**
  * Whether two specs are identical: the same title, type, groupBy, months, category and
  * merchant (a missing one equals an undefined one), and the same `show` values in the same
@@ -38,9 +37,7 @@ export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
     arraysEqual(a.show, b.show)
   );
 }
-// FACTORY:END same-chart-spec
 
-// FACTORY:BEGIN save-chart
 /**
  * Creates or replaces a chart, all inside enqueue. The input is already validated. The stored
  * spec is the input without chartId. Checks, in this order, each throwing ChangeError 400 and
@@ -114,9 +111,7 @@ export function saveChart(dir: string, input: SaveChartInput): Promise<{ chartId
     return { chartId: newId, hasData };
   });
 }
-// FACTORY:END save-chart
 
-// FACTORY:BEGIN remove-chart
 /**
  * Deletes a chart, inside enqueue. A chartId that is not in listChartIds(dir) (whatever its
  * form, such as "../rules") throws ChangeError 400 NO_CHART and touches nothing.
@@ -129,4 +124,3 @@ export function removeChart(dir: string, chartId: string): Promise<void> {
     await deleteChart(dir, chartId);
   });
 }
-// FACTORY:END remove-chart

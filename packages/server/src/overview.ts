@@ -56,7 +56,6 @@ export async function readDataSet(dir: string): Promise<DataSet> {
   };
 }
 
-// FACTORY:BEGIN sort-charts
 /**
  * A new array with the charts sorted by spec.title, then id, both ascending with plain < (not
  * localeCompare). Does not change its input.
@@ -70,9 +69,7 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
     return 0;
   });
 }
-// FACTORY:END sort-charts
 
-// FACTORY:BEGIN read-overview
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
@@ -177,4 +174,3 @@ export async function readOverview(dir: string): Promise<Overview> {
     charts,
   };
 }
-// FACTORY:END read-overview

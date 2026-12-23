@@ -60,7 +60,6 @@ function respond(
   res.end(body);
 }
 
-// FACTORY:BEGIN respond-to-api
 /**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`
  * is the request path without its query: "/api" or starting with "/api/". `query` is the text
@@ -132,7 +131,6 @@ async function respondToApi(
     }
   }
 }
-// FACTORY:END respond-to-api
 
 /**
  * The request's whole body as UTF-8 text (join the chunks as Buffers before decoding), or null

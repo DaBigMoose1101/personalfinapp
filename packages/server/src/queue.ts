@@ -5,7 +5,6 @@ let queue: Promise<unknown> = Promise.resolve();
 /** How many queued tasks have settled, plus 1. */
 let revision = 1;
 
-// FACTORY:BEGIN enqueue
 /**
  * Runs `task` after every task queued before it has settled, one at a time, and resolves or
  * rejects exactly as `task` does. A rejected task does not stop later ones: set `queue` to a
@@ -28,11 +27,8 @@ export function enqueue<T>(task: () => Promise<T>): Promise<T> {
 
   return p;
 }
-// FACTORY:END enqueue
 
-// FACTORY:BEGIN current-revision
 /** The current revision: 1 at start, plus 1 for every queued task that has settled. */
 export function currentRevision(): number {
   return revision;
 }
-// FACTORY:END current-revision

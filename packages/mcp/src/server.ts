@@ -109,7 +109,6 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
   }
 }
 
-// FACTORY:BEGIN create-mcp-server
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly ten
  * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
@@ -155,4 +154,3 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   return server;
 }
-// FACTORY:END create-mcp-server

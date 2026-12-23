@@ -8,7 +8,6 @@ import { categoryLabel, formatMonth } from "./format.ts";
 
 type Props = { charts: OverviewChart[]; saving: boolean; onChange: Change };
 
-// FACTORY:BEGIN chart-note
 /**
  * The line under a chart's title: these parts joined with ", ", leaving out the ones that don't
  * apply:
@@ -35,9 +34,7 @@ export function chartNote({ spec, data }: OverviewChart): string {
 
   return parts.join(", ");
 }
-// FACTORY:END chart-note
 
-// FACTORY:BEGIN chart-numbers
 /**
  * A month chart's numbers:
  * <details><summary>Show the numbers</summary>
@@ -81,9 +78,7 @@ export function ChartNumbers({ spec, data }: OverviewChart): ReactElement {
     </details>
   );
 }
-// FACTORY:END chart-numbers
 
-// FACTORY:BEGIN group-table
 /**
  * A category or merchant chart:
  * <div className="table-scroll" tabIndex={0}><table aria-label={spec.title}>
@@ -155,9 +150,7 @@ export function GroupTable({ spec, data }: OverviewChart): ReactElement {
     </div>
   );
 }
-// FACTORY:END group-table
 
-// FACTORY:BEGIN chart-figure
 /**
  * <figure className="chart-card">
  *   <figcaption><strong>{spec.title}</strong>
@@ -223,9 +216,7 @@ export function ChartFigure({
     </figure>
   );
 }
-// FACTORY:END chart-figure
 
-// FACTORY:BEGIN charts-section
 /**
  * <section aria-labelledby="charts-heading"> <h2 id="charts-heading">Charts</h2>, then with no
  * charts <p className="note">No charts yet. Ask your agent for one, such as "chart my dining
@@ -246,4 +237,3 @@ export function ChartsSection({ charts, saving, onChange }: Props): ReactElement
     </section>
   );
 }
-// FACTORY:END charts-section
