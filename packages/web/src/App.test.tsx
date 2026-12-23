@@ -230,6 +230,12 @@ describe("App loaded", () => {
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
+  it("words the count by the total, not by the number of matches", async () => {
+    await loaded(many(120));
+    search("Shop 120");
+    expect(count()).toBe("1 of 120 transactions");
+  });
+
   it("says when nothing matches", async () => {
     await loaded(many(60));
     search("zzz");

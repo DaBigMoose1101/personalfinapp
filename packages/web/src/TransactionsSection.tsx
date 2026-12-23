@@ -32,7 +32,42 @@ function TransactionTable({
   transactions: OverviewTransaction[];
   accounts: Account[];
 }): ReactElement {
-  throw new Error("not implemented");
+  const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label="Transactions">
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Description</th>
+            <th scope="col">Category</th>
+            <th scope="col">Account</th>
+            <th scope="col" className="amount">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {transactions.map((tx) => {
+            const descriptionText = tx.merchant ?? (tx.description || "No description");
+            return (
+              <tr key={tx.id}>
+                <td>{formatDay(tx.date)}</td>
+                <td>
+                  {descriptionText}
+                  {tx.pending && <span className="pending">{" "}Pending</span>}
+                </td>
+                <td>{categoryLabel(tx.category)}</td>
+                <td>{accountMap.get(tx.accountId) ?? "Unknown account"}</td>
+                <td className="amount">{formatCents(tx.amountCents)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 // FACTORY:END transaction-table
 
@@ -60,6 +95,52 @@ export function TransactionsSection({
   transactions: OverviewTransaction[];
   accounts: Account[];
 }): ReactElement {
-  throw new Error("not implemented");
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+
+  const matches = searchTransactions(transactions, accounts, query);
+
+  const total = transactions.length;
+  const singular = total === 1 ? "transaction" : "transactions";
+
+  let countText: string;
+  if (query.trim() === "") {
+    countText = `${total} ${singular}`;
+  } else {
+    countText = `${matches.length} of ${total} ${singular}`;
+  }
+
+  const shown = matches.slice(0, limit);
+  const showMore = matches.length > limit;
+
+  return (
+    <section aria-labelledby="transactions-heading">
+      <h2 id="transactions-heading">Transactions</h2>
+      <label className="search">
+        Search transactions{" "}
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setLimit(PAGE_SIZE);
+          }}
+        />
+      </label>
+      <p role="status">{countText}</p>
+      {query.trim() !== "" && matches.length === 0 ? (
+        <p>No transactions match your search.</p>
+      ) : (
+        <>
+          <TransactionTable transactions={shown} accounts={accounts} />
+          {showMore && (
+            <button type="button" onClick={() => setLimit((prev) => prev + PAGE_SIZE)}>
+              Show more
+            </button>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
 // FACTORY:END transactions-section

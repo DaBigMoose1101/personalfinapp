@@ -11,7 +11,8 @@ import "./styles.css";
  * a new token remount the page, so it loads again. (A null token needs a key too: use "".)
  */
 function renderApp(root: Root): void {
-  throw new Error("not implemented");
+  const token = takeToken(window.location, window.history, window.sessionStorage);
+  root.render(<StrictMode><App key={token ?? ""} token={token} /></StrictMode>);
 }
 // FACTORY:END render-app
 

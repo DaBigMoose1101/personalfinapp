@@ -7,6 +7,14 @@
  * returns storage.getItem("finapp-token"), which is null when none was stored.
  */
 export function takeToken(location: Location, history: History, storage: Storage): string | null {
-  throw new Error("not implemented");
+  const hash = location.hash;
+  const match = hash.match(/^#token=([0-9a-f]{64})$/);
+  if (match) {
+    const token = match[1]!;
+    storage.setItem("finapp-token", token);
+    history.replaceState(null, "", location.pathname + location.search);
+    return token;
+  }
+  return storage.getItem("finapp-token");
 }
 // FACTORY:END take-token

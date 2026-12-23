@@ -7,6 +7,20 @@
  * Throws RangeError("cents must be a whole number") if `cents` is not a safe integer.
  */
 export function formatCents(cents: number): string {
-  throw new Error("not implemented");
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError("cents must be a whole number");
+  }
+
+  const negative = cents < 0;
+  const absCents = Math.abs(cents);
+
+  const remainder = absCents % 100;
+  const dollars = (absCents - remainder) / 100;
+  const centsStr = remainder.toString().padStart(2, "0");
+
+  const dollarsStr = dollars.toLocaleString("en-US");
+
+  const sign = negative ? "-$" : "$";
+  return sign + dollarsStr + "." + centsStr;
 }
 // FACTORY:END format-cents

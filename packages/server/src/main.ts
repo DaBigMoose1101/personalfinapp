@@ -20,7 +20,35 @@ import { dataSetDir } from "./storage.ts";
  * stderr and sets process.exitCode to 1.
  */
 async function main(): Promise<void> {
-  throw new Error("not implemented");
+  const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
+  try {
+    const port = parsePort(process.env.FINAPP_PORT);
+    const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
+    const token = randomBytes(32).toString("hex");
+    const server = await startServer({
+      port,
+      webRoot,
+      api: { token, dir: dataSetDir(dataDir, "sample") },
+    });
+
+    const handleSignal = async () => {
+      await server.close();
+      process.exit(0);
+    };
+
+    process.once("SIGINT", handleSignal);
+    process.once("SIGTERM", handleSignal);
+
+    console.log(`Personal Finance is running at ${server.url}/#token=${token}`);
+  } catch (error) {
+    if (error instanceof Error) {
+      console.error(error.message);
+    } else {
+      console.error(String(error));
+    }
+    process.exitCode = 1;
+  }
 }
 // FACTORY:END main
 

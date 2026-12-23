@@ -18,7 +18,22 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *   <TransactionsSection transactions accounts>, in that order.
  */
 function Dashboard({ overview }: { overview: Overview }): ReactElement {
-  throw new Error("not implemented");
+  if (overview.accounts.length === 0 && overview.transactions.length === 0) {
+    return (
+      <section className="empty-state">
+        <h2>No accounts yet</h2>
+        <p>Run npm run sample-data in the project folder, then reload this page.</p>
+      </section>
+    );
+  }
+  return (
+    <>
+      <p className="note">Showing sample data. These accounts and transactions are made up.</p>
+      <AccountsSection accounts={overview.accounts} />
+      <CashFlowSection cashFlow={overview.cashFlow} />
+      <TransactionsSection transactions={overview.transactions} accounts={overview.accounts} />
+    </>
+  );
 }
 // FACTORY:END dashboard
 
@@ -40,6 +55,62 @@ function Dashboard({ overview }: { overview: Overview }): ReactElement {
  * - "loaded": <Dashboard overview>.
  */
 export function App({ token }: { token: string | null }): ReactElement {
-  throw new Error("not implemented");
+  const [state, setState] = useState<LoadState>(() => {
+    if (token === null) {
+      return { status: "locked" };
+    }
+    return { status: "loading" };
+  });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (token === null) {
+      setState({ status: "locked" });
+      return;
+    }
+
+    const controller = new AbortController();
+    setState({ status: "loading" });
+
+    loadOverview(token, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setState(result);
+      }
+    });
+
+    return () => {
+      controller.abort();
+    };
+  }, [token, attempt]);
+
+  const handleTryAgain = () => {
+    setAttempt((a) => a + 1);
+  };
+
+  return (
+    <>
+      <header>
+        <h1>{APP_NAME}</h1>
+      </header>
+      <main>
+        {state.status === "locked" || token === null ? (
+          <section className="empty-state">
+            <h2>Open the link from your terminal</h2>
+            <p>Run npm start, then open the full address it prints.</p>
+          </section>
+        ) : state.status === "loading" ? (
+          <p className="empty-state" role="status">Loading your finances...</p>
+        ) : state.status === "error" ? (
+          <div className="empty-state" role="alert">
+            <p>Couldn't load your finances</p>
+            <p>{state.message}</p>
+            <button type="button" onClick={handleTryAgain}>Try again</button>
+          </div>
+        ) : (
+          <Dashboard overview={state.overview} />
+        )}
+      </main>
+    </>
+  );
 }
 // FACTORY:END app

@@ -25,6 +25,39 @@ export function searchTransactions(
   accounts: Account[],
   query: string,
 ): OverviewTransaction[] {
-  throw new Error("not implemented");
+  const words = query.trim().split(/\s+/).filter((w) => w.length > 0);
+
+  if (words.length === 0) {
+    return transactions;
+  }
+
+  const accountMap = new Map<string, string>();
+  for (const acc of accounts) {
+    accountMap.set(acc.id, acc.name);
+  }
+
+  return transactions.filter((tx) => {
+    const accountName = accountMap.get(tx.accountId) ?? "";
+    const catLbl = categoryLabel(tx.category);
+    const formattedAmount = formatCents(tx.amountCents);
+    const plainAmount = formattedAmount.replace(/[$,]/g, "");
+    const formattedDay = formatDay(tx.date);
+
+    const fields = [
+      tx.merchant ?? "",
+      tx.description,
+      accountName,
+      catLbl,
+      tx.date,
+      formattedDay,
+      formattedAmount,
+      plainAmount,
+    ];
+
+    return words.every((word) => {
+      const lowerWord = word.toLowerCase();
+      return fields.some((field) => field.toLowerCase().includes(lowerWord));
+    });
+  });
 }
 // FACTORY:END search-transactions

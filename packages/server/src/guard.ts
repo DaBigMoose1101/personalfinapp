@@ -37,6 +37,17 @@ export function isAllowedOrigin(origin: string | undefined, port: number): boole
  * False for a missing header, and always false if `token` is empty. Never throws.
  */
 export function isAllowedToken(authorization: string | undefined, token: string): boolean {
-  throw new Error("not implemented");
+  try {
+    if (token.length === 0 || typeof authorization !== "string") return false;
+
+    const expected = "Bearer " + token;
+
+    const hash1 = createHash("sha256").update(authorization).digest();
+    const hash2 = createHash("sha256").update(expected).digest();
+
+    return timingSafeEqual(hash1, hash2);
+  } catch {
+    return false;
+  }
 }
 // FACTORY:END is-allowed-token

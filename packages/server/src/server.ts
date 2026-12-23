@@ -71,7 +71,31 @@ async function respondToApi(
   authorization: string | undefined,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  throw new Error("not implemented");
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (!isAllowedToken(authorization, api.token)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (path !== "/api/overview") {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const overview = await readOverview(api.dir);
+    respond(res, 200, JSON_TYPE, JSON.stringify(overview), { "Cache-Control": "no-store" });
+  } catch (err) {
+    if (err instanceof DataFileError) {
+      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
 }
 // FACTORY:END respond-to-api
 
@@ -97,7 +121,72 @@ export async function handleRequest(
   res: ServerResponse,
   options: { port: number; webRoot: string; api?: ApiOptions },
 ): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    // 1. Host and Origin checks
+    if (!isAllowedHost(req.headers.host, options.port) || !isAllowedOrigin(req.headers.origin, options.port)) {
+      respond(res, 403, TEXT_PLAIN, "Forbidden");
+      return;
+    }
+
+    // 2. Method check
+    const method = req.method;
+    if (method !== "GET" && method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD" });
+      return;
+    }
+
+    // 3. Drop query string
+    const rawUrl = req.url ?? "";
+    const pathWithoutQuery = rawUrl.split("?")[0] ?? "";
+
+    // Check if this is an /api request
+    if (pathWithoutQuery === "/api" || pathWithoutQuery.startsWith("/api/")) {
+      await respondToApi(res, pathWithoutQuery, req.headers.authorization, options.api);
+      return;
+    }
+
+    // 4. Resolve static path
+    const staticPath = resolveStaticPath(options.webRoot, pathWithoutQuery);
+
+    if (staticPath === null) {
+      respond(res, 404, TEXT_PLAIN, "Not found");
+      return;
+    }
+
+    // Check file exists and is a file
+    let stats: { isFile: () => boolean };
+    try {
+      stats = await stat(staticPath);
+    } catch (err) {
+      if (
+        err instanceof Error &&
+        "code" in err &&
+        (err.code === "ENOENT" || err.code === "EISDIR" || err.code === "ENOTDIR" || err.code === "ENAMETOOLONG")
+      ) {
+        respond(res, 404, TEXT_PLAIN, "Not found");
+        return;
+      }
+      respond(res, 500, TEXT_PLAIN, "Internal error");
+      return;
+    }
+
+    if (!stats.isFile()) {
+      respond(res, 404, TEXT_PLAIN, "Not found");
+      return;
+    }
+
+    // 5. Read and serve the file
+    const fileContent = await readFile(staticPath);
+    const contentType = contentTypeFor(staticPath);
+    respond(res, 200, contentType, fileContent);
+  } catch (err) {
+    // Unexpected exception: try to send 500, or destroy if that fails
+    try {
+      respond(res, 500, TEXT_PLAIN, "Internal error");
+    } catch {
+      res.destroy();
+    }
+  }
 }
 // FACTORY:END handle-request
 
@@ -122,6 +211,63 @@ export async function startServer(options: {
   webRoot: string;
   api?: ApiOptions;
 }): Promise<RunningServer> {
-  throw new Error("not implemented");
+  // Check that webRoot/index.html exists and is a file
+  const indexPath = join(options.webRoot, "index.html");
+  try {
+    const stats = await stat(indexPath);
+    if (!stats.isFile()) {
+      throw new Error('The dashboard is not built. Run "npm start" from the project folder.');
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message === 'The dashboard is not built. Run "npm start" from the project folder.') {
+      throw err;
+    }
+    throw new Error('The dashboard is not built. Run "npm start" from the project folder.');
+  }
+
+  return new Promise<RunningServer>((resolve, reject) => {
+    let port = options.port;
+    const server = createServer((req, res) => {
+      handleRequest(req, res, { port, webRoot: options.webRoot, api: options.api });
+    });
+
+    const errorHandler = (err: Error) => {
+      if (err instanceof Error && "code" in err && err.code === "EADDRINUSE") {
+        reject(new Error(`Port ${options.port} is already in use. Close the other program or set FINAPP_PORT.`));
+      } else {
+        reject(err);
+      }
+    };
+
+    server.on("error", errorHandler);
+
+    server.listen(options.port, SERVER_HOST, () => {
+      const addr = server.address();
+      server.removeListener("error", errorHandler);
+
+      let host: string;
+      if (typeof addr === "string") {
+        host = addr;
+      } else if (addr !== null) {
+        host = addr.address;
+        port = addr.port;
+      } else {
+        host = SERVER_HOST;
+      }
+
+      const runningServer: RunningServer = {
+        host,
+        port,
+        url: `http://127.0.0.1:${port}`,
+        close: async () => {
+          await new Promise<void>((resolveClose) => {
+            server.close(() => resolveClose());
+            server.closeAllConnections();
+          });
+        },
+      };
+      resolve(runningServer);
+    });
+  });
 }
 // FACTORY:END start-server

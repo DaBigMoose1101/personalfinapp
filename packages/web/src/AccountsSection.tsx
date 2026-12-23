@@ -22,6 +22,32 @@ const TYPE_NAMES: Record<Account["type"], string> = {
  * No inline styles.
  */
 export function AccountsSection({ accounts }: { accounts: Account[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section aria-labelledby="accounts-heading">
+      <h2 id="accounts-heading">Accounts</h2>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="Accounts">
+          <thead>
+            <tr>
+              <th scope="col">Account</th>
+              <th scope="col">Institution</th>
+              <th scope="col">Type</th>
+              <th scope="col" className="amount">Balance</th>
+            </tr>
+          </thead>
+          <tbody>
+            {accounts.map((account) => (
+              <tr key={account.id}>
+                <td>{account.name}</td>
+                <td>{account.institution}</td>
+                <td>{TYPE_NAMES[account.type]}</td>
+                <td className="amount">{formatBalance(account)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 // FACTORY:END accounts-section

@@ -21,6 +21,25 @@ export const NOT_RUNNING = "The app isn't running. Start it with npm start.";
  * Never rejects (also when aborted; the caller ignores the result then).
  */
 export async function loadOverview(token: string, signal: AbortSignal): Promise<LoadState> {
-  throw new Error("not implemented");
+  try {
+    const response = await fetch("/api/overview", {
+      headers: { Authorization: `Bearer ${token}` },
+      signal,
+    });
+
+    if (response.status === 200) {
+      const overview: Overview = await response.json();
+      return { status: "loaded", overview };
+    }
+
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END load-overview

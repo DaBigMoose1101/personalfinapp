@@ -8,7 +8,14 @@ import type { Account, Category } from "@finapp/shared/schemas";
  * time zone never changes the day. `date` is a real YYYY-MM-DD date.
  */
 export function formatDay(date: string): string {
-  throw new Error("not implemented");
+  const [year, month, day] = date.split("-");
+  const d = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 // FACTORY:END format-day
 
@@ -17,7 +24,13 @@ export function formatDay(date: string): string {
  * "2026-12" gives "December 2026" (en-US, long month), computed in UTC. `month` is YYYY-MM.
  */
 export function formatMonth(month: string): string {
-  throw new Error("not implemented");
+  const [year, mo] = month.split("-");
+  const d = new Date(Date.UTC(Number(year), Number(mo) - 1, 1));
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  });
 }
 // FACTORY:END format-month
 
@@ -27,7 +40,8 @@ export function formatMonth(month: string): string {
  * "card_payment" gives "Card payment" and "dining" gives "Dining". null gives "Unlabeled".
  */
 export function categoryLabel(category: Category | null): string {
-  throw new Error("not implemented");
+  if (category === null) return "Unlabeled";
+  return category.replace(/_/g, " ").replace(/\b\w/, (c) => c.toUpperCase());
 }
 // FACTORY:END category-label
 
@@ -38,6 +52,9 @@ export function categoryLabel(category: Category | null): string {
  * formatCents(account.balanceCents), so an overdrawn checking account keeps its minus sign.
  */
 export function formatBalance(account: Account): string {
-  throw new Error("not implemented");
+  if ((account.type === "credit" || account.type === "loan") && account.balanceCents < 0) {
+    return formatCents(-account.balanceCents) + " owed";
+  }
+  return formatCents(account.balanceCents);
 }
 // FACTORY:END format-balance
