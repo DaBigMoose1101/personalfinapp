@@ -29,4 +29,6 @@ Block only for real problems in this diff, not taste or older code.
 
 If the change has nothing a user sees or operates, PASS and say so in one line.
 
+`// FACTORY:BEGIN` and `END` comments are scaffolding that is removed at merge; ignore them.
+
 Don't edit code, commit, or read this round's other reviews.

@@ -34,6 +34,9 @@
   .chip { font-size: 12px; padding: 1px 7px; border-radius: 5px; border: 1px dashed var(--line); color: var(--muted); }
   .chip.PASS { background: var(--pass-bg); color: var(--pass); border: 1px solid transparent; }
   .chip.CHANGES { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+  .fns { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .fns progress { display: block; width: 100%; height: 6px; margin-top: 4px; accent-color: var(--pass); }
+  #qwen { margin-left: auto; color: var(--muted); }
   dialog { width: min(860px, 94vw); height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
   dialog::backdrop { background: rgb(0 0 0 / .45); }
   .top { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--line); padding: 14px 20px; }
@@ -51,7 +54,7 @@
 </style>
 </head>
 <body>
-<header><h1>Factory</h1><span id="status" role="status">Loading…</span></header>
+<header><h1>Factory</h1><span id="status" role="status">Loading…</span><span id="qwen"></span></header>
 <main id="board"></main>
 <dialog id="dialog" aria-labelledby="dtitle">
   <div class="top">
@@ -84,6 +87,31 @@ async function verdicts(job, n) {
   return past[key];
 }
 
+// functions.json shows Qwen's progress. Merged jobs don't change, so read those once.
+const fns = {};
+async function readFunctions(job) {
+  if (job.stage === "spec" || (job.stage === "merged" && fns[job.id])) return;
+  try { fns[job.id] = JSON.parse(await read(path(job.id, "functions.json")))?.functions || []; } catch { /* mid-write */ }
+}
+function functions(job) {
+  const list = fns[job.id] || [];
+  if (!list.length) return "";
+  const done = list.filter(f => f.status === "pass").length;
+  const now = list.filter(f => ["implementing", "testing", "patching"].includes(f.status));
+  const claude = list.filter(f => f.owner === "claude-fallback").length;
+  return `<span class="fns">${done} of ${list.length} functions pass${claude ? `, ${claude} by Claude` : ""}
+    <progress value="${done}" max="${list.length}" aria-label="Functions passing"></progress>
+    ${now.length ? `${esc(now[0].status)}: ${esc(now.map(f => f.id).join(", "))}` : ""}</span>`;
+}
+async function showUsage() {
+  const calls = ((await read("local/usage.jsonl")) || "").split("\n").flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } });
+  const all = Object.values(fns).flat().filter(f => f.status === "pass");
+  const first = all.filter(f => f.owner === "qwen" && !f.patches).length;
+  const tokens = calls.reduce((n, c) => n + (c.tokens_out || 0), 0);
+  $("qwen").textContent = calls.length
+    ? `Qwen: ${calls.length} call${calls.length > 1 ? "s" : ""}, ${tokens.toLocaleString()} tokens written` + (all.length ? `, ${first} of ${all.length} right first try` : "") : "";
+}
+
 async function card(job) {
   let rounds = "";
   for (let n = 1; n <= (job.round || 0); n++) {
@@ -95,7 +123,7 @@ async function card(job) {
     }).join("") + `</span>`;
   }
   return `<button class="card ${esc(job.stage)}" data-id="${esc(job.id)}">
-    <strong>${esc(job.title || job.id)}</strong><small>${esc(job.id)}</small>${rounds}
+    <strong>${esc(job.title || job.id)}</strong><small>${esc(job.id)}</small>${functions(job)}${rounds}
     ${job.note ? `<span class="note" style="display:block">${esc(job.note)}</span>` : ""}</button>`;
 }
 
@@ -104,8 +132,10 @@ async function refresh() {
   try {
     const text = await read("board.json");
     if (text === null) throw new Error("board.json not found");
-    if (text !== last) {
-      const next = JSON.parse(text).jobs;
+    const next = JSON.parse(text).jobs;
+    await Promise.all(next.map(readFunctions));
+    const state = text + JSON.stringify(fns);
+    if (state !== last) {
       const cols = await Promise.all(STAGES.map(async ([key, label]) => {
         const mine = next.filter(j => j.stage === key);
         const cards = await Promise.all(mine.map(card));
@@ -115,8 +145,9 @@ async function refresh() {
       const focused = document.activeElement?.dataset?.id;
       $("board").innerHTML = cols.join("");
       if (focused) document.querySelector(`.card[data-id="${CSS.escape(focused)}"]`)?.focus();
-      jobs = next; last = text;
+      jobs = next; last = state;
     }
+    await showUsage();
     const waiting = jobs.filter(j => j.stage === "needs-human").length;
     $("status").textContent = !jobs.length ? "No jobs yet. Start one with /factory <feature>"
       : `${jobs.length} job${jobs.length > 1 ? "s" : ""}` + (waiting ? `, ${waiting} waiting for you` : "");

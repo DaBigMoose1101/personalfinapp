@@ -1,0 +1,7 @@
+{
+  "name": "factory-bin",
+  "private": true,
+  "description": "The parser check-ts.mjs uses. Pinned separately from the app's own TypeScript.",
+  "type": "module",
+  "dependencies": { "typescript": "5.9.3" }
+}

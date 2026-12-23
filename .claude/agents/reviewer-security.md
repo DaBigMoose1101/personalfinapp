@@ -27,4 +27,9 @@ Then **Required changes** (numbered: file:line, the problem, what would fix it) 
 **Suggestions** (optional, non-blocking). Any required change means CHANGES; otherwise PASS.
 Block only for real problems in this diff, not taste or older code.
 
+A local Qwen model wrote the function bodies, and the builder did not read the ones that
+passed their tests. **You are among the first to read them**, so read each one, and
+security-sensitive ones line by line. Check that their tests would catch a wrong answer.
+`// FACTORY:BEGIN` and `END` comments are scaffolding that is removed at merge; ignore them.
+
 Don't edit code, commit, or read this round's other reviews.

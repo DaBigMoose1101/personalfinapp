@@ -1,1 +1,4 @@
 .worktrees/
+node_modules/
+factory/local/usage.jsonl
+__pycache__/

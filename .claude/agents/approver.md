@@ -22,5 +22,6 @@ new third party, or a spec assumption that could easily be wrong and is costly t
 When in doubt, ESCALATE.
 
 **Write only** `JOB_DIR/decision.md`. The first line is exactly `APPROVE` or `ESCALATE`.
-Then a short reason, the result of each check, and, if escalating, the specific
+`// FACTORY:` marker comments are expected; they are removed at merge.
+Then a short reason, the Qwen counts from `build.md`, the result of each check, and, if escalating, the specific
 question the human needs to answer. Don't edit code, commit, or merge.
