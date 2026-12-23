@@ -2,3 +2,5 @@
 node_modules/
 factory/local/usage.jsonl
 __pycache__/
+dist/
+.env
