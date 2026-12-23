@@ -8,7 +8,12 @@
     "./schemas": "./src/schemas.ts",
     "./money": "./src/money.ts",
     "./cash-flow": "./src/cash-flow.ts",
-    "./overview": "./src/overview.ts"
+    "./overview": "./src/overview.ts",
+    "./bank-text": "./src/bank-text.ts",
+    "./data-dir": "./src/data-dir.ts",
+    "./agent-session": "./src/agent-session.ts",
+    "./agent-inputs": "./src/agent-inputs.ts",
+    "./reports": "./src/reports.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

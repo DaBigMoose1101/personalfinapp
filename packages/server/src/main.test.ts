@@ -1,7 +1,7 @@
 // main() is the program itself, so it is run as a process, from a temporary copy of the
 // packages. That way the test decides whether a dashboard build exists.
 import { spawn, type ChildProcess } from "node:child_process";
-import { cp, mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -132,7 +132,8 @@ describe("main", () => {
     return { port, token, child, exit };
   }
 
-  it("prints a token that opens /api/overview, new at each launch, without touching the data", async () => {
+  it("prints a token that opens /api/overview, new at each launch, writing only the agent file", async () => {
+    await rm(dataDir(built), { recursive: true, force: true });
     const first = await launch();
     const second = await launch();
     expect(first.token).not.toBe(second.token);
@@ -142,7 +143,67 @@ describe("main", () => {
     expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [] });
     const other = await fetch(url, { headers: { Authorization: `Bearer ${second.token}` } });
     expect(other.status).toBe(401);
-    await expect(stat(dataDir(built))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readdir(dataDir(built))).toEqual(["agent-session.json"]);
+  });
+
+  const sessionPath = () => join(dataDir(built), "agent-session.json");
+  const session = async () => JSON.parse(await readFile(sessionPath(), "utf8")) as { port: number; token: string };
+
+  it("leaves a user-only agent file with a token of its own, removed on exit", async () => {
+    await rm(dataDir(built), { recursive: true, force: true });
+    const port = await freePort();
+    const { child, out, exit, ready } = run(built, String(port));
+    await ready;
+    const agent = await session();
+    expect(agent).toEqual({ port, token: expect.stringMatching(/^[0-9a-f]{64}$/) });
+    expect((await stat(sessionPath())).mode & 0o777).toBe(0o600);
+    expect(out.stdout).not.toContain(agent.token);
+    const reply = await fetch(`http://127.0.0.1:${port}/api/agent/accounts`, {
+      headers: { Authorization: `Bearer ${agent.token}` },
+    });
+    expect(reply.status).toBe(200);
+    child.kill("SIGTERM");
+    expect(await exit).toBe(0);
+    await expect(stat(sessionPath())).rejects.toMatchObject({ code: "ENOENT" });
+    expect(out.stdout + out.stderr).not.toContain(agent.token);
+  });
+
+  it.each(["SIGTERM", "SIGINT"] as const)("keeps a later launch's agent file on %s", async (signal) => {
+    const first = await launch();
+    const second = await launch();
+    const latest = await session();
+    expect(latest.port).toBe(second.port);
+    first.child.kill(signal);
+    expect(await first.exit).toBe(0);
+    expect(await session()).toEqual(latest);
+    second.child.kill(signal);
+    expect(await second.exit).toBe(0);
+    await expect(stat(sessionPath())).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it.each(["not json", "{}"])("still exits 0 when the agent file has become %j", async (text) => {
+    const { child, exit } = await launch();
+    await writeFile(sessionPath(), text);
+    child.kill("SIGTERM");
+    expect(await exit).toBe(0);
+    expect(await readFile(sessionPath(), "utf8")).toBe(text);
+  });
+
+  it("still exits 0 when the agent file is already gone", async () => {
+    const { child, exit } = await launch();
+    await rm(sessionPath());
+    child.kill("SIGTERM");
+    expect(await exit).toBe(0);
+  });
+
+  it("gives up when the agent file cannot be written", async () => {
+    await rm(dataDir(built), { recursive: true, force: true });
+    await mkdir(sessionPath(), { recursive: true });
+    try {
+      await expectFailure(built, String(await freePort()), "Could not write agent-session.json in the data directory");
+    } finally {
+      await rm(dataDir(built), { recursive: true, force: true });
+    }
   });
 
   it("serves the sample set of FINAPP_DATA_DIR", async () => {

@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
+import { readAgentReport } from "./agent-api.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { contentTypeFor, resolveStaticPath } from "./static.ts";
@@ -14,8 +15,11 @@ export type RunningServer = {
   close(): Promise<void>;
 };
 
-/** What /api needs: the token requests must carry, and the data set directory to read. */
-export type ApiOptions = { token: string; dir: string };
+/**
+ * What /api needs: the token the dashboard's requests must carry, the data set directory to
+ * read, and optionally the agent's token, which opens only /api/agent/.
+ */
+export type ApiOptions = { token: string; dir: string; agentToken?: string };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -51,15 +55,21 @@ function respond(
   res.end(body);
 }
 
+// FACTORY:BEGIN respond-to-api
 /**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`
- * is the request path without its query: "/api" or starting with "/api/". Cases, in order:
+ * is the request path without its query: "/api" or starting with "/api/". `query` is the text
+ * after the first "?" of the request URL, or "". Cases, in order:
  * - `api` is undefined: 404 "Not found".
- * - isAllowedToken(authorization, api.token) is false: 401 "Unauthorized".
+ * - An agent path is one that starts with "/api/agent/" while api.agentToken !== undefined.
+ *   An agent path must pass isAllowedToken(authorization, api.agentToken); every other path
+ *   must pass isAllowedToken(authorization, api.token). Otherwise: 401 "Unauthorized".
+ * - agent path: readAgentReport(api.dir, <path after "/api/agent/">, query). Reply with its
+ *   status and body: JSON_TYPE for 200, TEXT_PLAIN otherwise.
  * - `path` is not exactly "/api/overview": 404 "Not found".
- * - readOverview(api.dir) rejects with a DataFileError: 500, the body is that error's message.
- * - any other failure: 500 "Internal error".
- * - success: 200, JSON_TYPE, JSON.stringify of the Overview.
+ * - success: 200, JSON_TYPE, JSON.stringify of readOverview(api.dir).
+ * For both reports and the overview: a rejection with a DataFileError gives 500 with that
+ * error's message; any other failure 500 "Internal error".
  * The data is read on every call. Errors are TEXT_PLAIN. Every reply is sent with respond() and
  * the extra header "Cache-Control": "no-store" (which replaces the one in SECURITY_HEADERS).
  * Never rejects. Logs nothing.
@@ -67,36 +77,15 @@ function respond(
 async function respondToApi(
   res: ServerResponse,
   path: string,
+  query: string,
   authorization: string | undefined,
   api: ApiOptions | undefined,
 ): Promise<void> {
-  if (api === undefined) {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  if (!isAllowedToken(authorization, api.token)) {
-    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  if (path !== "/api/overview") {
-    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
-    return;
-  }
-
-  try {
-    const overview = await readOverview(api.dir);
-    respond(res, 200, JSON_TYPE, JSON.stringify(overview), { "Cache-Control": "no-store" });
-  } catch (err) {
-    if (err instanceof DataFileError) {
-      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
-    } else {
-      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
-    }
-  }
+  throw new Error("not implemented");
 }
+// FACTORY:END respond-to-api
 
+// FACTORY:BEGIN handle-request
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -112,79 +101,16 @@ async function respondToApi(
  * details. Every response is sent with respond(). Never rejects: any unexpected
  * exception becomes 500 "Internal error", and if even that cannot be sent the response
  * is destroyed. Logs nothing that came from the request.
+ * respondToApi is also given the query: the text after the first "?" in req.url, or "".
  */
 export async function handleRequest(
   req: IncomingMessage,
   res: ServerResponse,
   options: { port: number; webRoot: string; api?: ApiOptions },
 ): Promise<void> {
-  try {
-    // 1. Host and Origin checks
-    if (!isAllowedHost(req.headers.host, options.port) || !isAllowedOrigin(req.headers.origin, options.port)) {
-      respond(res, 403, TEXT_PLAIN, "Forbidden");
-      return;
-    }
-
-    // 2. Method check
-    const method = req.method;
-    if (method !== "GET" && method !== "HEAD") {
-      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD" });
-      return;
-    }
-
-    // 3. Drop query string
-    const rawUrl = req.url ?? "";
-    const pathWithoutQuery = rawUrl.split("?")[0] ?? "";
-
-    // Check if this is an /api request
-    if (pathWithoutQuery === "/api" || pathWithoutQuery.startsWith("/api/")) {
-      await respondToApi(res, pathWithoutQuery, req.headers.authorization, options.api);
-      return;
-    }
-
-    // 4. Resolve static path
-    const staticPath = resolveStaticPath(options.webRoot, pathWithoutQuery);
-
-    if (staticPath === null) {
-      respond(res, 404, TEXT_PLAIN, "Not found");
-      return;
-    }
-
-    // Check file exists and is a file
-    let stats: { isFile: () => boolean };
-    try {
-      stats = await stat(staticPath);
-    } catch (err) {
-      if (
-        err instanceof Error &&
-        "code" in err &&
-        (err.code === "ENOENT" || err.code === "EISDIR" || err.code === "ENOTDIR" || err.code === "ENAMETOOLONG")
-      ) {
-        respond(res, 404, TEXT_PLAIN, "Not found");
-        return;
-      }
-      respond(res, 500, TEXT_PLAIN, "Internal error");
-      return;
-    }
-
-    if (!stats.isFile()) {
-      respond(res, 404, TEXT_PLAIN, "Not found");
-      return;
-    }
-
-    // 5. Read and serve the file
-    const fileContent = await readFile(staticPath);
-    const contentType = contentTypeFor(staticPath);
-    respond(res, 200, contentType, fileContent);
-  } catch (err) {
-    // Unexpected exception: try to send 500, or destroy if that fails
-    try {
-      respond(res, 500, TEXT_PLAIN, "Internal error");
-    } catch {
-      res.destroy();
-    }
-  }
+  throw new Error("not implemented");
 }
+// FACTORY:END handle-request
 
 /**
  * Starts the dashboard server, always bound to SERVER_HOST. `options.port` 0 picks a
