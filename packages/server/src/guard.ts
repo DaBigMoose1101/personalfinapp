@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 /**
  * Checks a request's Host header. True only if it is exactly "127.0.0.1:<port>" or
  * "localhost:<port>", ignoring letter case. False for a missing header, no port, the
@@ -26,3 +28,15 @@ export function isAllowedOrigin(origin: string | undefined, port: number): boole
 
   return origin === expected1 || origin === expected2;
 }
+
+// FACTORY:BEGIN is-allowed-token
+/**
+ * Checks a request's Authorization header. True only if it is exactly "Bearer <token>"
+ * (case-sensitive, one space, nothing before or after). Compares the SHA-256 digests of the
+ * header and of "Bearer <token>" with timingSafeEqual, so timing reveals nothing about the token.
+ * False for a missing header, and always false if `token` is empty. Never throws.
+ */
+export function isAllowedToken(authorization: string | undefined, token: string): boolean {
+  throw new Error("not implemented");
+}
+// FACTORY:END is-allowed-token

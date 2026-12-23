@@ -1,13 +1,24 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, type Root } from "react-dom/client";
 import { App } from "./App.tsx";
+import { takeToken } from "./session.ts";
 import "./styles.css";
 
-const root = document.getElementById("root");
-if (!root) throw new Error("index.html has no #root element");
+// FACTORY:BEGIN render-app
+/**
+ * Takes the token with takeToken(window.location, window.history, window.sessionStorage), then
+ * renders into `root`: <StrictMode><App key={token} token={token} /></StrictMode>. The key makes
+ * a new token remount the page, so it loads again. (A null token needs a key too: use "".)
+ */
+function renderApp(root: Root): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END render-app
 
-createRoot(root).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const element = document.getElementById("root");
+if (!element) throw new Error("index.html has no #root element");
+
+const root = createRoot(element);
+renderApp(root);
+// A new link pasted into an open tab changes only the part after "#".
+window.addEventListener("hashchange", () => renderApp(root));
