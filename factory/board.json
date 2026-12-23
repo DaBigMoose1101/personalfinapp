@@ -1,1 +1,20 @@
-{ "jobs": [] }
+{
+  "jobs": [
+    {
+      "id": "001-project-skeleton",
+      "title": "Project skeleton",
+      "branch": "factory/001-project-skeleton",
+      "builder": "a2c4179bc5e322efe",
+      "stage": "merged",
+      "round": 1,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
+    }
+  ]
+}
