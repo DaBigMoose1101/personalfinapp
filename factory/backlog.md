@@ -11,7 +11,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 ## Agent
 - [x] MCP server with read tools for accounts, transactions, cash flow, and where money comes from and goes, with all math in shared code (004-mcp-read-tools)
 - [x] Expense labeling: MCP tools to label transactions and propose merchant rules, user corrections in the dashboard, and spending by category (005-expense-labeling)
-- [ ] Chart specs: MCP tools to save and remove charts, drawn by the dashboard and updated live
+- [x] Chart specs: MCP tools to save and remove charts, drawn by the dashboard and updated live (006-chart-specs)
 - [ ] Dashboard chat that starts Claude through ACP in agent/, with the process restrictions in the Security section and tests proving it can't read keys or the data directory
 
 ## Bank data

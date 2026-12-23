@@ -1,0 +1,226 @@
+{
+ "functions": [
+  {
+   "id": "charts-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-agent-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "dashboard",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "app",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "apply-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-scale",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-month-label",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-bars",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "chart-lines",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "chart",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "chart-note",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-numbers",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "group-table",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "chart-figure",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "charts-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "same-chart-spec",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "save-chart",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "remove-chart",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "chart-used-transactions",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-shown-cents",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-month-points",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "chart-group-points",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "chart-data",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "use-live-updates",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "load-revision",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "create-mcp-server",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "sort-charts",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-overview",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "enqueue",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "current-revision",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "write-sample-data",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "check-chart-fields",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "respond-to-api",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "list-chart-ids",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "list-charts",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "write-chart",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "delete-chart",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  }
+ ]
+}

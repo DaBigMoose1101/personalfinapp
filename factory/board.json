@@ -79,6 +79,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "006-chart-specs",
+      "title": "Chart specs",
+      "branch": "factory/006-chart-specs",
+      "builder": "a5a3d9321802b58b3",
+      "stage": "merged",
+      "round": 3,
+      "maxRound": 4,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
