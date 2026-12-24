@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { MAX_CHAT_TEXT } from "./chat.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
-import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, goalNameSchema } from "./schemas.ts";
+import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, checkMetricFields, goalNameSchema, metricFields, metricSpecSchema } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -91,6 +91,31 @@ export const saveChartInput = z
 export const chartIdInput = z.strictObject({ chartId });
 export const listChartsInput = z.strictObject({});
 
+export const proposeMetricInput = z
+  .strictObject({
+    name: metricFields.name.describe("The metric's name, 1 to 60 characters of plain text"),
+    operation: metricFields.operation.describe(
+      '"sum" is a total, "average" an average per month, "count" a number of transactions, "ratio" a share of all money in or out, "change" the newest months against the ones before',
+    ),
+    of: metricFields.of.describe('Money "in", "out" or "net" (in minus out)'),
+    ratioTo: metricFields.ratioTo.describe('Required for "ratio" and refused for every other operation: a share of all money "in" or "out"'),
+    groupBy: metricFields.groupBy.default("none").describe(
+      '"month" is not for "average" or "change"; "category" needs of "out"; "merchant" needs of "in" or "out"',
+    ),
+    months: metricFields.months.default(3).describe("How many of the newest months to cover"),
+    fullMonths: metricFields.fullMonths.default(true).describe("Leave out the earliest and newest month, which may be partial"),
+    category: metricFields.category.describe(
+      "Only this category, a name from get_categories; not transfer, card_payment or loan_payment",
+    ),
+    merchant: metricFields.merchant.describe("Only this merchant, copied exactly from list_transactions"),
+  })
+  .superRefine(checkMetricFields);
+export const addMetricInput = metricSpecSchema;
+export const metricIdInput = z.strictObject({ id: z.uuid() });
+export const metricsInput = z.strictObject({});
+
+export type ProposeMetricInput = z.output<typeof proposeMetricInput>;
+export type AddMetricInput = z.output<typeof addMetricInput>;
 export type SaveChartInput = z.output<typeof saveChartInput>;
 export type ChartIdInput = z.output<typeof chartIdInput>;
 export type LabelTransactionsInput = z.output<typeof labelTransactionsInput>;

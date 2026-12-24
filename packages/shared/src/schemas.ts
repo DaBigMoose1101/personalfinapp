@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
+import { allowedGroupings } from "./metrics.ts";
 import { MAX_PLAN_CENTS } from "./money.ts";
 
 export { CATEGORIES };
@@ -196,8 +197,54 @@ export type BudgetProposal = z.infer<typeof budgetProposalSchema>;
 export const goalProposalSchema = z.strictObject({ kind: z.literal("goal"), name: goalNameSchema, ...goalFields });
 export type GoalProposal = z.infer<typeof goalProposalSchema>;
 
+/**
+ * The fields of a metric definition, shared by metricSpecSchema and the propose_metric tool's
+ * input (which adds defaults). Use them with checkMetricFields.
+ */
+export const metricFields = {
+  name: z.string().min(1).max(60).refine((value) => cleanBankText(value) === value),
+  operation: z.enum(["sum", "average", "count", "ratio", "change"]),
+  of: z.enum(["in", "out", "net"]),
+  ratioTo: z.enum(["in", "out"]).optional(),
+  groupBy: z.enum(["none", "month", "category", "merchant"]),
+  months: z.int().min(1).max(36),
+  fullMonths: z.boolean(),
+  category: chartFields.category,
+  merchant: chartFields.merchant,
+};
+
+/** The fields of a metric that limit one another. */
+export type MetricShape = {
+  operation: "sum" | "average" | "count" | "ratio" | "change";
+  of: "in" | "out" | "net";
+  ratioTo?: "in" | "out" | undefined;
+  groupBy: "none" | "month" | "category" | "merchant";
+};
+
+// FACTORY:BEGIN check-metric-fields
+/**
+ * The rules between a metric's fields, for superRefine. Adds one issue per broken rule with
+ * ctx.addIssue({ code: "custom", path: [...], message }), and never throws:
+ * - operation "ratio" without ratioTo: path ["ratioTo"];
+ * - any other operation with ratioTo given (not undefined): path ["ratioTo"];
+ * - groupBy not in allowedGroupings(value.operation, value.of): path ["groupBy"].
+ * Each message says the rule in words.
+ */
+export function checkMetricFields(value: MetricShape, ctx: z.RefinementCtx): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END check-metric-fields
+
+/** metrics/<uuid>.json: what one metric computes. The numbers are computed when it is read. */
+export const metricSpecSchema = z.strictObject(metricFields).superRefine(checkMetricFields);
+export type MetricSpec = z.infer<typeof metricSpecSchema>;
+
+/** An agent's suggested metric. */
+export const metricProposalSchema = z.strictObject({ kind: z.literal("metric"), metric: metricSpecSchema });
+export type MetricProposal = z.infer<typeof metricProposalSchema>;
+
 /** proposals/<uuid>.json: any suggestion waiting for the user. */
-export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema]);
+export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema, metricProposalSchema]);
 export type Proposal = z.infer<typeof proposalSchema>;
 
 const planCentsOrZero = z.int().min(0).max(MAX_PLAN_CENTS);

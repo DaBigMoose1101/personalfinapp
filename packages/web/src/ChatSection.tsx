@@ -23,6 +23,8 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_spending_limit: "Looked at your spending limit",
   get_debt_payoff: "Compared ways to pay off your debts",
   get_cost_cuts: "Looked for ways to cut costs",
+  propose_metric: "Suggested a metric",
+  get_metrics: "Looked at your metrics",
 };
 
 /**

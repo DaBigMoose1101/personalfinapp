@@ -30,7 +30,7 @@ Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAP
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
 transaction months, clears your budgets and goals, the extra payment and terms you entered for
-debt payoff (`debt-inputs.json`) and suggestions waiting for approval, and removes your charts.
+debt payoff (`debt-inputs.json`) and suggestions waiting for approval, and removes your charts and metrics.
 
 ### Try the bank connection with Plaid's sandbox
 
@@ -178,16 +178,31 @@ Charts are bars or lines by month, or a ranked list by category or merchant, ove
 to 36 months of data. There can be up to 20, sorted by title. Remove one with its "Remove"
 button.
 
+### Your metrics
+
+You can track a number the dashboard doesn't have, such as the share of your income you save or
+your average dining per month. A metric is a small definition and the app computes its numbers. It
+is one operation (a total, an average per month, a number of transactions, a share of all money in
+or out, or the change from the months before) on money in, money out or the difference, with an
+optional category and merchant, optionally listed by month, category or merchant, over the newest
+1 to 36 months. By default only full months count: the earliest and newest month may be partial.
+
+Add one under "Your metrics" with "Add a metric", or ask your agent, such as "track the share of my
+income I save". The agent's suggestion appears under "Suggested metrics" with a preview of the
+result, and does nothing until you approve it. Approving one with the name of a saved metric
+replaces it. There can be up to 20 names, saved and suggested together. A metric can't be edited:
+remove it and add another. There are no formulas, and metrics don't appear in charts.
+
 ### Live updates
 
 An open dashboard checks every 2 seconds, while it is visible, for changes made through the
-app: charts, labels, categories, budgets, goals, debt payoff entries and suggestions. They appear without a reload.
+app: charts, metrics, labels, categories, budgets, goals, debt payoff entries and suggestions. They appear without a reload.
 `npm run sample-data` runs outside the app, so reload the page after it.
 
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's seventeen tools (listed below): it has no shell, can't read or
+your first message, with only the app's nineteen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -209,13 +224,13 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with seventeen tools. Eleven only read: the categories and your earlier
+The app has an MCP server with nineteen tools. Twelve only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
 for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
-and where you could cut costs (`get_cost_cuts`).
-Six change things:
+where you could cut costs (`get_cost_cuts`), and your metrics with the suggestions still waiting (`get_metrics`).
+Seven change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
@@ -223,6 +238,7 @@ Six change things:
   in the dashboard.
 - `propose_budget` and `propose_goal` suggest a monthly budget or a savings goal. Each does
   nothing until you approve it in the dashboard.
+- `propose_metric` suggests a metric. It does nothing until you approve it in the dashboard.
 - `save_chart` creates a chart, or replaces one. It appears at once.
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
 

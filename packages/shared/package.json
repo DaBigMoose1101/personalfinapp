@@ -17,6 +17,7 @@
     "./categories": "./src/categories.ts",
     "./labels": "./src/labels.ts",
     "./charts": "./src/charts.ts",
+    "./metrics": "./src/metrics.ts",
     "./agent-tools": "./src/agent-tools.ts",
     "./chat": "./src/chat.ts",
     "./banks": "./src/banks.ts",

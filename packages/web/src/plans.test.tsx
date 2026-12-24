@@ -269,7 +269,7 @@ describe("in the dashboard", () => {
     dataSet: "sample", revision, charts: [],
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
     transactions: [], categories: [], cashFlow: [{ month: "2026-12", inCents: 0, outCents: 100, netCents: -100 }], spending: [],
-    rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [budgetProposal], goalProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] }, ...fields,
+    rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [budgetProposal], goalProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, metrics: [], metricProposals: [], costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] }, ...fields,
   });
   let current: Overview;
   let posted: () => Response;

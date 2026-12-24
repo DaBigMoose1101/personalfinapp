@@ -10,6 +10,8 @@ import {
   spendingLimitInput,
   labelTransactionsInput,
   listChartsInput,
+  metricsInput,
+  proposeMetricInput,
   moneyFlowInput,
   plansInput,
   proposeBudgetInput,
@@ -148,6 +150,19 @@ const DESCRIPTIONS = {
     "neither plan because a rate or minimum payment is missing. The user enters those, and the extra monthly " +
     "payment, under \"Debt payoff\" in the dashboard; you can't. A null plan when there are included debts " +
     "means the payments don't clear them within 50 years. Amounts are in US dollars.",
+  propose_metric:
+    "Suggests a metric, a number the dashboard doesn't already show. It does nothing until the user approves it in " +
+    "the dashboard, so never say it is in effect. Call get_metrics first. The app computes the numbers, so send " +
+    "none. `operation` \"sum\" is a total; \"average\" is an average per month; \"count\" is a number of " +
+    "transactions; \"ratio\" is a percent of all money in or out; \"change\" compares the newest months with " +
+    "the same number before them. `ratioTo` is required for \"ratio\" and refused otherwise. `groupBy: " +
+    "\"month\"` is not for \"average\" or \"change\"; \"category\" needs `of: \"out\"`; \"merchant\" " +
+    "needs `of` \"in\" or \"out\". Copy category and merchant names exactly. Suggesting the same name again " +
+    "replaces the waiting suggestion, and approval replaces the saved metric. Only the user can remove one.",
+  get_metrics:
+    "The user's saved metrics with the numbers the app computed, and the suggestions still waiting for approval. " +
+    "Call it before suggesting a metric, and to answer from the user's metrics. A suggestion that is no longer " +
+    "waiting and is not saved was rejected or replaced. Amounts are in US dollars.",
 };
 
 /**
@@ -186,9 +201,23 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => fetchReport(dataDir, "plans", args)));
 }
 
+// FACTORY:BEGIN register-metric-tools
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seventeen
- * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
+ * Registers the two metric tools on `server`, exactly like the registrations in registerPlanTools
+ * (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations, _meta:
+ * RESULT_META } and a handler wrapped in runTool):
+ * - propose_metric: proposeMetricInput, CHANGES, sendChange(dataDir, "propose-metric", args)
+ * - get_metrics: metricsInput, { readOnlyHint: true }, fetchReport(dataDir, "metrics", args)
+ * Reads nothing and contacts nothing while registering.
+ */
+function registerMetricTools(server: McpServer, dataDir: string): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END register-metric-tools
+
+/**
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly nineteen
+ * tools (three of them from registerPlanTools and two from registerMetricTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
  * <name>, args)):
@@ -244,5 +273,6 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => fetchReport(dataDir, "debt-payoff", args)));
   server.registerTool("get_cost_cuts", { description: DESCRIPTIONS.get_cost_cuts, inputSchema: costCutsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "cost-cuts", args)));
+  registerMetricTools(server, dataDir);
   return server;
 }

@@ -9,11 +9,13 @@ import {
   dataSetDir,
   DEBT_INPUTS_FILE,
   deleteChart,
+  deleteMetric,
   deleteProposal,
   GOALS_FILE,
   LABELS_FILE,
   LIABILITIES_FILE,
   listChartIds,
+  listMetricIds,
   listProposalIds,
   listTransactionMonths,
   RULES_FILE,
@@ -682,6 +684,16 @@ async function clearDebtInputs(dir: string): Promise<void> {
   await writeDataFile(dir, DEBT_INPUTS_FILE, DEBT_INPUTS_FILE.empty());
 }
 
+// FACTORY:BEGIN clear-metrics
+/**
+ * Deletes every saved metric of data set directory `dir`: deleteMetric for each id from
+ * listMetricIds (so damaged ones too, and no other file).
+ */
+async function clearMetrics(dir: string): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END clear-metrics
+
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
@@ -693,7 +705,8 @@ async function clearDebtInputs(dir: string): Promise<void> {
  * 4. deletes the sample set's waiting proposals: deleteProposal for each id from
  *    listProposalIds (so damaged ones too, and no other file),
  * 5. deletes the sample set's charts: deleteChart for each id from listChartIds (so damaged ones
- *    too, and no other file).
+ *    too, and no other file),
+ * 6. deletes the sample set's metrics with clearMetrics.
  * Touches nothing outside the sample directory. Resolves to the generated data.
  */
 export async function writeSampleData(dataDir: string, today: string): Promise<SampleData> {
@@ -740,6 +753,9 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
   for (const id of chartIds) {
     await deleteChart(dir, id);
   }
+
+  // 6. Delete the sample set's metrics
+  await clearMetrics(dir);
 
   return data;
 }

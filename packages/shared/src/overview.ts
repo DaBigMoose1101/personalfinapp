@@ -3,10 +3,11 @@ import type { MonthlyCashFlow } from "./cash-flow.ts";
 import type { ChartData } from "./charts.ts";
 import type { CostCuts } from "./cost-cuts.ts";
 import type { DebtPayoff } from "./debt-payoff.ts";
+import type { MetricResult } from "./metrics.ts";
 import type { CashForecast } from "./forecast.ts";
 import type { MonthlySpending } from "./reports.ts";
 import type { SpendingLimitResult } from "./spending-limit.ts";
-import type { Account, Category, ChartSpec, Transaction } from "./schemas.ts";
+import type { Account, Category, ChartSpec, MetricSpec, Transaction } from "./schemas.ts";
 
 export type OverviewTransaction = Transaction & { category: Category | null };
 
@@ -30,6 +31,11 @@ export type OverviewGoalProposal = OverviewGoal & {
 
 /** A saved chart with its numbers. */
 export type OverviewChart = { id: string; spec: ChartSpec; data: ChartData };
+
+/** A saved metric with its result. */
+export type OverviewMetric = { id: string; spec: MetricSpec; result: MetricResult };
+/** A suggested metric; `replaces` says a saved metric has its name. */
+export type OverviewMetricProposal = OverviewMetric & { replaces: boolean };
 
 export interface Overview {
   /** Goes up with every change the app makes; see GET /api/revision. */
@@ -56,6 +62,10 @@ export interface Overview {
   budgetProposals: OverviewBudgetProposal[];
   /** Sorted by name (plain <). */
   goalProposals: OverviewGoalProposal[];
+  /** Sorted by name, then id (plain <). */
+  metrics: OverviewMetric[];
+  /** Sorted by name, then id (plain <). */
+  metricProposals: OverviewMetricProposal[];
   /** Recurring items and the forecast, from the effective labels. */
   forecast: CashForecast;
   /** What is left to spend until the end of the month, from the same data as `forecast`. */

@@ -108,6 +108,20 @@ readable only by the user, so the MCP server can find the running app. Its token
   Amounts are 0 to 1,000,000,000 cents, rates 0 to 100 or `null`, one entry per account. It is apart
   from `liabilities.json` because a bank sync rewrites that file. Only the dashboard writes it
   (`POST /api/debts/extra` and `/api/debts/terms`).
+- A metric is `metrics/<uuid>.json`, holding only its definition: `{ "name": 1-60 characters,
+  "operation": "sum" | "average" | "count" | "ratio" | "change", "of": "in" | "out" | "net",
+  "ratioTo"?: "in" | "out", "groupBy": "none" | "month" | "category" | "merchant", "months": 1-36,
+  "fullMonths": boolean, "category"?, "merchant"? }`. `ratioTo` is for `ratio` only. `average` and
+  `change` can't be grouped by month, only `out` by category, and only `in` or `out` by merchant.
+- A metric's months are those of the cash flow over all the data, less the earliest and newest when
+  `fullMonths`; `change` needs twice `months` of them. An average is per month, a ratio divides by
+  all money in or out of the period (of the month, when by month) as a percent with one decimal, and
+  a change also gives a percent of the earlier total. A ratio or percent with a divisor of 0 or less
+  is not available. Lists show 10 groups and combine the rest.
+- A suggested metric is a proposal `{ "kind": "metric", "metric": <definition> }`. A new one
+  replaces the waiting one with that name; approving replaces the saved metric with that name. At
+  most 20 names, saved and waiting together. The dashboard adds with `POST /api/metrics/add` and
+  has `/approve`, `/reject` and `/remove` there too.
 - When a pending transaction posts under a new id, its label carries over.
 
 ## Agent tools
@@ -158,10 +172,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the seventeen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the nineteen tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -287,9 +301,9 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets and
-   goals, and save and remove charts. It can't approve or reject proposals, remove budgets or
-   goals, change the debt payoff inputs, connect banks, or change settings.
+   needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
+   and metrics, and save and remove charts. It can't add, approve, reject or remove metrics,
+   approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.
