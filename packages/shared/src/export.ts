@@ -5,7 +5,7 @@ import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
 import type { Debt } from "./debt-payoff.ts";
 import { cleanMerchant } from "./labels.ts";
 import type { DataSet } from "./reports.ts";
-import type { Category, Goal } from "./schemas.ts";
+import type { Account, Category, Goal } from "./schemas.ts";
 
 export const EXPORT_DATA_SETS = ["transactions", "accounts", "debts", "cash-flow", "spending", "budgets", "goals", "rules"] as const;
 export type ExportDataSet = (typeof EXPORT_DATA_SETS)[number];
@@ -56,14 +56,26 @@ function tableOf(dataSet: ExportDataSet, rows: Cell[][]): Table {
  * formatCents.
  */
 export function centsToDecimal(cents: number): string {
-  throw new Error("not implemented");
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError("cents must be a whole number");
+  }
+
+  const negative = cents < 0;
+  const absCents = Math.abs(cents);
+
+  const remainder = absCents % 100;
+  const dollars = (absCents - remainder) / 100;
+  const centsStr = remainder.toString().padStart(2, "0");
+
+  const sign = negative ? "-" : "";
+  return sign + dollars + "." + centsStr;
 }
 // FACTORY:END cents-to-decimal
 
 // FACTORY:BEGIN export-file-name
 /** The exported file's name: "<dataSet>.<format>", such as "cash-flow.xlsx". */
 export function exportFileName(dataSet: ExportDataSet, format: ExportFormat): string {
-  throw new Error("not implemented");
+  return dataSet + "." + format;
 }
 // FACTORY:END export-file-name
 
@@ -77,7 +89,29 @@ export function exportFileName(dataSet: ExportDataSet, format: ExportFormat): st
  * "Yes" if pending else "No". No ids. Changes no input (sort a copy).
  */
 function transactionRows(source: ExportSource): Cell[][] {
-  throw new Error("not implemented");
+  const { accounts, transactions, labels } = source.data;
+  const accountMap = new Map<string, Account>();
+  for (const acc of accounts) accountMap.set(acc.id, acc);
+
+  const sorted = [...transactions].sort((a, b) => {
+    if (a.date > b.date) return -1;
+    if (a.date < b.date) return 1;
+    if (a.id > b.id) return -1;
+    if (a.id < b.id) return 1;
+    return 0;
+  });
+
+  return sorted.map((tx) => {
+    const acc = accountMap.get(tx.accountId);
+    const acctName = acc ? cleanBankText(acc.name) : null;
+    const institution = acc ? cleanBankText(acc.institution) : null;
+    const merchant = cleanMerchant(tx.merchant);
+    const description = cleanBankText(tx.description);
+    const category = Object.hasOwn(labels, tx.id) ? labels[tx.id]!.category : "unlabeled";
+    const amount = tx.amountCents || 0;
+    const pending = tx.pending ? "Yes" : "No";
+    return [tx.date, acctName, institution, merchant, description, category, amount, pending];
+  });
 }
 // FACTORY:END transaction-rows
 
@@ -88,7 +122,13 @@ function transactionRows(source: ExportSource): Cell[][] {
  * null). No ids.
  */
 function accountRows(source: ExportSource): Cell[][] {
-  throw new Error("not implemented");
+  return source.data.accounts.map((acc) => [
+    cleanBankText(acc.name),
+    cleanBankText(acc.institution),
+    acc.type,
+    acc.balanceCents || 0,
+    acc.creditLimitCents,
+  ]);
 }
 // FACTORY:END account-rows
 
@@ -98,7 +138,12 @@ function accountRows(source: ExportSource): Cell[][] {
  * -0), aprPercent, minimumCents (null stays null). No ids.
  */
 function debtRows(source: ExportSource): Cell[][] {
-  throw new Error("not implemented");
+  return source.debts.map((d) => [
+    cleanBankText(d.name),
+    d.owedCents || 0,
+    d.aprPercent,
+    d.minimumCents,
+  ]);
 }
 // FACTORY:END debt-rows
 
@@ -108,7 +153,10 @@ function debtRows(source: ExportSource): Cell[][] {
  * order: month, inCents, outCents, netCents. No transactions: [].
  */
 function cashFlowRows(source: ExportSource): Cell[][] {
-  throw new Error("not implemented");
+  const { accounts, transactions, labels } = source.data;
+  if (transactions.length === 0) return [];
+  const monthly = monthlyCashFlow(accounts, transactions, labels);
+  return monthly.map((m) => [m.month, m.inCents, m.outCents, m.netCents]);
 }
 // FACTORY:END cash-flow-rows
 
@@ -124,7 +172,53 @@ function cashFlowRows(source: ExportSource): Cell[][] {
  * amount descending, then category ascending (plain < and >, not localeCompare).
  */
 function spendingRows(source: ExportSource): Cell[][] {
-  throw new Error("not implemented");
+  const { accounts, transactions, labels } = source.data;
+  const accountTypes = new Map<string, Account["type"]>();
+  for (const acc of accounts) accountTypes.set(acc.id, acc.type);
+
+  const sums = new Map<string, Map<string, { cents: number; count: number }>>();
+
+  for (const tx of transactions) {
+    const month = tx.date.slice(0, 7);
+    const accountType = accountTypes.get(tx.accountId);
+    const category = Object.hasOwn(labels, tx.id) ? labels[tx.id]!.category : null;
+    const contribution = flowOf(accountType, tx.amountCents, category).outCents;
+    if (contribution === 0) continue;
+
+    const catName = category ?? "unlabeled";
+    let monthMap = sums.get(month);
+    if (monthMap === undefined) {
+      monthMap = new Map();
+      sums.set(month, monthMap);
+    }
+    const entry = monthMap.get(catName);
+    if (entry === undefined) {
+      monthMap.set(catName, { cents: contribution, count: 1 });
+    } else {
+      entry.cents += contribution;
+      entry.count += 1;
+    }
+  }
+
+  const rows: Cell[][] = [];
+  for (const [month, monthMap] of sums) {
+    for (const [catName, entry] of monthMap) {
+      rows.push([month, catName, entry.cents || 0, entry.count]);
+    }
+  }
+
+  rows.sort((a, b) => {
+    if (a[0]! > b[0]!) return -1;
+    if (a[0]! < b[0]!) return 1;
+    const aCents = a[2] as number, bCents = b[2] as number;
+    if (aCents > bCents) return -1;
+    if (aCents < bCents) return 1;
+    if (a[1]! < b[1]!) return -1;
+    if (a[1]! > b[1]!) return 1;
+    return 0;
+  });
+
+  return rows;
 }
 // FACTORY:END spending-rows
 
@@ -138,7 +232,21 @@ function spendingRows(source: ExportSource): Cell[][] {
  * A record with a key such as "constructor" is an ordinary entry. No entries: [].
  */
 function planRows(source: ExportSource, dataSet: "budgets" | "goals" | "rules"): Cell[][] {
-  throw new Error("not implemented");
+  if (dataSet === "budgets") {
+    return Object.entries(source.budgets)
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([category, limit]) => [category, limit || 0]);
+  }
+
+  if (dataSet === "goals") {
+    return Object.entries(source.goals)
+      .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+      .map(([name, goal]) => [name, goal.targetCents, goal.targetDate]);
+  }
+
+  return Object.entries(source.rules)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([merchant, category]) => [cleanMerchant(merchant), category]);
 }
 // FACTORY:END plan-rows
 
@@ -150,7 +258,12 @@ function planRows(source: ExportSource, dataSet: "budgets" | "goals" | "rules"):
  * and no rows. Changes none of its inputs.
  */
 export function exportTable(source: ExportSource, dataSet: ExportDataSet): Table {
-  throw new Error("not implemented");
+  if (dataSet === "transactions") return tableOf(dataSet, transactionRows(source));
+  if (dataSet === "accounts") return tableOf(dataSet, accountRows(source));
+  if (dataSet === "debts") return tableOf(dataSet, debtRows(source));
+  if (dataSet === "cash-flow") return tableOf(dataSet, cashFlowRows(source));
+  if (dataSet === "spending") return tableOf(dataSet, spendingRows(source));
+  return tableOf(dataSet, planRows(source, dataSet));
 }
 // FACTORY:END export-table
 
@@ -166,7 +279,35 @@ export function exportTable(source: ExportSource, dataSet: ExportDataSet): Table
  * '"' with every '"' inside doubled.
  */
 function csvCell(value: Cell, kind: ColumnKind): string {
-  throw new Error("not implemented");
+  let result: string;
+
+  if (value === null) {
+    result = "";
+  } else if (kind === "money") {
+    result = centsToDecimal(value as number);
+  } else if (kind === "number") {
+    result = String(value);
+  } else if (kind === "date") {
+    result = value as string;
+  } else {
+    result = value as string;
+    if (/^\s*[=+\-@＝＋－＠]/.test(result) || result.startsWith("\t") || result.startsWith("\r")) {
+      result = "'" + result;
+    }
+  }
+
+  if (
+    result.includes('"') ||
+    result.includes(",") ||
+    result.includes(";") ||
+    result.includes("\t") ||
+    result.includes("\r") ||
+    result.includes("\n")
+  ) {
+    result = '"' + result.replace(/"/g, '""') + '"';
+  }
+
+  return result;
 }
 // FACTORY:END csv-cell
 
@@ -177,6 +318,16 @@ function csvCell(value: Cell, kind: ColumnKind): string {
  * joined with ",", and every line, the last one included, ends in "\r\n". Changes nothing.
  */
 export function toCsv(table: Table): string {
-  throw new Error("not implemented");
+  let csv = "\uFEFF";
+
+  const header = table.columns.map((col) => csvCell(col.name, "text")).join(",");
+  csv += header + "\r\n";
+
+  for (const row of table.rows) {
+    const line = row.map((cell, i) => csvCell(cell, table.columns[i]!.kind)).join(",");
+    csv += line + "\r\n";
+  }
+
+  return csv;
 }
 // FACTORY:END to-csv

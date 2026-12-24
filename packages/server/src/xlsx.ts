@@ -34,14 +34,28 @@ const STYLES_XML = `${XML_HEAD}<styleSheet xmlns="${MAIN_NS}"><numFmts count="1"
  * kept. Then "&" becomes "&amp;" (first), "<" "&lt;", ">" "&gt;" and '"' "&quot;".
  */
 function escapeXml(text: string): string {
-  throw new Error("not implemented");
+  // Replace forbidden characters with space, keeping valid surrogate pairs
+  const result = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff\p{Cs}]/gu, " ");
+
+  // Escape XML special characters
+  return result
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 // FACTORY:END escape-xml
 
 // FACTORY:BEGIN column-letters
 /** The letters of the column at 0-based `index`: 0 is "A", 25 "Z", 26 "AA", 27 "AB". */
 function columnLetters(index: number): string {
-  throw new Error("not implemented");
+  let result = "";
+  let n = index;
+  while (n >= 0) {
+    result = String.fromCharCode(65 + (n % 26)) + result;
+    n = Math.floor(n / 26) - 1;
+  }
+  return result;
 }
 // FACTORY:END column-letters
 
@@ -52,7 +66,23 @@ function columnLetters(index: number): string {
  * "1900-03-01" (Excel's calendar is wrong there, so it is written as text).
  */
 function excelDate(date: string): number | null {
-  throw new Error("not implemented");
+  // Parse YYYY-MM-DD
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7));
+  const day = Number(date.slice(8, 10));
+
+  // Excel's calendar is wrong before 1900-03-01, so return null for dates before that
+  if (year < 1900 || (year === 1900 && month < 3)) {
+    return null;
+  }
+
+  // Calculate days since 1899-12-30 using Date.UTC
+  const excelEpoch = Date.UTC(1899, 11, 30); // 1899-12-30
+  const targetDate = Date.UTC(year, month - 1, day);
+  const diffMs = targetDate - excelEpoch;
+  const diffDays = diffMs / (1000 * 60 * 60 * 24);
+
+  return diffDays;
 }
 // FACTORY:END excel-date
 
@@ -67,7 +97,28 @@ function excelDate(date: string): number | null {
  * Never writes an <f> element.
  */
 function cellXml(ref: string, value: Cell, kind: ColumnKind): string {
-  throw new Error("not implemented");
+  if (value === null) {
+    return "";
+  }
+
+  if (kind === "text") {
+    return textCell(ref, value as string);
+  }
+
+  if (kind === "money") {
+    return `<c r="${ref}" s="${MONEY_STYLE}"><v>${centsToDecimal(value as number)}</v></c>`;
+  }
+
+  if (kind === "date") {
+    const serial = excelDate(value as string);
+    if (serial === null) {
+      return textCell(ref, value as string);
+    }
+    return `<c r="${ref}" s="${DATE_STYLE}"><v>${serial}</v></c>`;
+  }
+
+  // kind === "number"
+  return `<c r="${ref}"><v>${value}</v></c>`;
 }
 // FACTORY:END cell-xml
 
@@ -88,7 +139,51 @@ function textCell(ref: string, value: string, style?: number): string {
  * No <f> element anywhere. Join an array of strings rather than adding to one string repeatedly.
  */
 function sheetXml(table: Table): string {
-  throw new Error("not implemented");
+  const parts: string[] = [];
+  parts.push(XML_HEAD);
+  parts.push(`<worksheet xmlns="${MAIN_NS}">`);
+
+  // <cols> section
+  parts.push("<cols>");
+  for (let i = 0; i < table.columns.length; i++) {
+    const col = table.columns[i]!;
+    const width = col.kind === "text" ? 28 : 14;
+    parts.push(`<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`);
+  }
+  parts.push("</cols>");
+
+  // <sheetData> section
+  parts.push("<sheetData>");
+
+  // Header row (row 1)
+  parts.push(`<row r="1">`);
+  for (let i = 0; i < table.columns.length; i++) {
+    const col = table.columns[i]!;
+    const ref = columnLetters(i) + "1";
+    parts.push(textCell(ref, col.name, HEADER_STYLE));
+  }
+  parts.push("</row>");
+
+  // Data rows (rows 2, 3, ...)
+  for (let rowIdx = 0; rowIdx < table.rows.length; rowIdx++) {
+    const row = table.rows[rowIdx]!;
+    const rowNum = rowIdx + 2;
+    parts.push(`<row r="${rowNum}">`);
+    for (let colIdx = 0; colIdx < row.length; colIdx++) {
+      const col = table.columns[colIdx]!;
+      const ref = columnLetters(colIdx) + rowNum;
+      const cellXmlResult = cellXml(ref, row[colIdx]!, col.kind);
+      if (cellXmlResult !== "") {
+        parts.push(cellXmlResult);
+      }
+    }
+    parts.push("</row>");
+  }
+
+  parts.push("</sheetData>");
+  parts.push("</worksheet>");
+
+  return parts.join("");
 }
 // FACTORY:END sheet-xml
 
@@ -110,7 +205,84 @@ function sheetXml(table: Table): string {
  *   u32 central directory size, u32 central directory offset, u16 comment length 0.  (22 bytes)
  */
 function zipArchive(parts: { name: string; data: Buffer }[]): Buffer {
-  throw new Error("not implemented");
+  const time = 0;
+  const date = 0x0021; // 1980-01-01
+
+  // First pass: build local file headers, compressed data, and central directory entries
+  const allBuffers: Buffer[] = [];
+  const centralDirEntries: Buffer[] = [];
+  let offsetInLocal = 0;
+
+  for (const part of parts) {
+    const nameBuf = Buffer.from(part.name, "ascii");
+    const compressed = deflateRawSync(part.data);
+    const crc = crc32(part.data);
+
+    // Local file header (30 bytes + name)
+    const localHeader = Buffer.alloc(30 + nameBuf.length);
+    let offset = 0;
+    localHeader.writeUInt32LE(0x04034b50, offset); offset += 4; // signature
+    localHeader.writeUInt16LE(20, offset); offset += 2; // version needed
+    localHeader.writeUInt16LE(0, offset); offset += 2; // flags
+    localHeader.writeUInt16LE(8, offset); offset += 2; // method (deflate)
+    localHeader.writeUInt16LE(time, offset); offset += 2; // time
+    localHeader.writeUInt16LE(date, offset); offset += 2; // date
+    localHeader.writeUInt32LE(crc, offset); offset += 4; // crc32
+    localHeader.writeUInt32LE(compressed.length, offset); offset += 4; // compressed size
+    localHeader.writeUInt32LE(part.data.length, offset); offset += 4; // uncompressed size
+    localHeader.writeUInt16LE(nameBuf.length, offset); offset += 2; // name length
+    localHeader.writeUInt16LE(0, offset); offset += 2; // extra field length
+    localHeader.set(nameBuf, offset);
+
+    // Push local header and then compressed data immediately
+    allBuffers.push(localHeader);
+    allBuffers.push(compressed);
+
+    // Central directory entry (46 bytes + name)
+    const entry = Buffer.alloc(46 + nameBuf.length);
+    let off = 0;
+    entry.writeUInt32LE(0x02014b50, off); off += 4; // signature
+    entry.writeUInt16LE(20, off); off += 2; // version made by
+    entry.writeUInt16LE(20, off); off += 2; // version needed
+    entry.writeUInt16LE(0, off); off += 2; // flags
+    entry.writeUInt16LE(8, off); off += 2; // method
+    entry.writeUInt16LE(time, off); off += 2; // time
+    entry.writeUInt16LE(date, off); off += 2; // date
+    entry.writeUInt32LE(crc, off); off += 4; // crc32
+    entry.writeUInt32LE(compressed.length, off); off += 4; // compressed size
+    entry.writeUInt32LE(part.data.length, off); off += 4; // uncompressed size
+    entry.writeUInt16LE(nameBuf.length, off); off += 2; // name length
+    entry.writeUInt16LE(0, off); off += 2; // extra field length
+    entry.writeUInt16LE(0, off); off += 2; // comment length
+    entry.writeUInt16LE(0, off); off += 2; // disk number start
+    entry.writeUInt16LE(0, off); off += 2; // internal file attributes
+    entry.writeUInt32LE(0, off); off += 4; // external file attributes
+    entry.writeUInt32LE(offsetInLocal, off); off += 4; // relative offset of local header
+    entry.set(nameBuf, off);
+
+    centralDirEntries.push(entry);
+
+    // Update offset for next entry
+    offsetInLocal += localHeader.length + compressed.length;
+  }
+
+  // End of central directory record (22 bytes)
+  const centralDirSize = centralDirEntries.reduce((sum, e) => sum + e.length, 0);
+  const centralDirectoryOffset = allBuffers.reduce((sum, b) => sum + b.length, 0);
+  const endRecord = Buffer.alloc(22);
+  let eoff = 0;
+  endRecord.writeUInt32LE(0x06054b50, eoff); eoff += 4; // signature
+  endRecord.writeUInt16LE(0, eoff); eoff += 2; // disk number
+  endRecord.writeUInt16LE(0, eoff); eoff += 2; // disk with central directory
+  endRecord.writeUInt16LE(parts.length, eoff); eoff += 2; // entries on this disk
+  endRecord.writeUInt16LE(parts.length, eoff); eoff += 2; // total entries
+  endRecord.writeUInt32LE(centralDirSize, eoff); eoff += 4; // central directory size
+  endRecord.writeUInt32LE(centralDirectoryOffset, eoff); eoff += 4; // central directory offset
+  endRecord.writeUInt16LE(0, eoff); eoff += 2; // comment length
+
+  // Combine everything
+  allBuffers.push(...centralDirEntries, endRecord);
+  return Buffer.concat(allBuffers);
 }
 // FACTORY:END zip-archive
 
@@ -127,6 +299,25 @@ function zipArchive(parts: { name: string; data: Buffer }[]): Buffer {
  * between the elements.
  */
 export function toXlsx(table: Table, sheetName: string): Buffer {
-  throw new Error("not implemented");
+  // Check row limit first
+  if (table.rows.length > MAX_XLSX_ROWS) {
+    throw new RangeError("Too many rows for Excel");
+  }
+
+  const escapedSheetName = escapeXml(sheetName);
+
+  // Build parts in order
+  const workbookXml = XML_HEAD + `<workbook xmlns="${MAIN_NS}" xmlns:r="${REL_NS}"><sheets><sheet name="${escapedSheetName}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+
+  const parts = [
+    { name: "[Content_Types].xml", data: Buffer.from(CONTENT_TYPES_XML, "utf-8") },
+    { name: "_rels/.rels", data: Buffer.from(ROOT_RELS_XML, "utf-8") },
+    { name: "xl/workbook.xml", data: Buffer.from(workbookXml, "utf-8") },
+    { name: "xl/_rels/workbook.xml.rels", data: Buffer.from(WORKBOOK_RELS_XML, "utf-8") },
+    { name: "xl/styles.xml", data: Buffer.from(STYLES_XML, "utf-8") },
+    { name: "xl/worksheets/sheet1.xml", data: Buffer.from(sheetXml(table), "utf-8") },
+  ];
+
+  return zipArchive(parts);
 }
 // FACTORY:END to-xlsx

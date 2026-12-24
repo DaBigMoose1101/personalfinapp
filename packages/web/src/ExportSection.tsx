@@ -26,7 +26,17 @@ type Props = { token: string; exportsDir: string; onLocked: () => void };
  * even if click() throws (try/finally).
  */
 function saveBlob(blob: Blob, fileName: string): void {
-  throw new Error("not implemented");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  try {
+    a.click();
+  } finally {
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
 }
 // FACTORY:END save-blob
 
@@ -56,6 +66,79 @@ function saveBlob(blob: Blob, fileName: string): void {
  * Afterwards it is no longer running. The next download clears the error.
  */
 export function ExportSection({ token, exportsDir, onLocked }: Props): ReactElement {
-  throw new Error("not implemented");
+  const id = useId();
+  const [dataSet, setDataSet] = useState<ExportDataSet>("transactions");
+  const [format, setFormat] = useState<ExportFormat>("csv");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const running = useRef(false);
+
+  const handleDownload = async () => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError("");
+    setStatus("Preparing the file...");
+
+    const result = await loadExport(token, dataSet, format);
+
+    if (result.status === "loaded") {
+      saveBlob(result.blob, exportFileName(dataSet, format));
+      setStatus(`Downloaded ${exportFileName(dataSet, format)}.`);
+    } else if (result.status === "locked") {
+      setStatus("");
+      onLocked();
+    } else {
+      setStatus("");
+      setError(result.message);
+    }
+
+    setBusy(false);
+    running.current = false;
+  };
+
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Export</h2>
+      <div className="export-form">
+        <label>
+          Data{" "}
+          <select
+            value={dataSet}
+            onChange={(e) => setDataSet(e.target.value as ExportDataSet)}
+          >
+            {EXPORT_DATA_SETS.map((ds) => (
+              <option key={ds} value={ds}>
+                {DATA_SET_LABELS[ds]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Format{" "}
+          <select
+            value={format}
+            onChange={(e) => setFormat(e.target.value as ExportFormat)}
+          >
+            {EXPORT_FORMATS.map((f) => (
+              <option key={f} value={f}>
+                {FORMAT_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" aria-disabled={busy ? "true" : undefined} onClick={handleDownload}>
+          Download
+        </button>
+      </div>
+      <p className="note">
+        Files your agent exports are saved in {exportsDir}. Exporting the same data again replaces
+        the file, so copy it elsewhere before editing it.
+      </p>
+      {status && <p role="status">{status}</p>}
+      {error && <p role="alert">{error}</p>}
+    </section>
+  );
 }
 // FACTORY:END export-section

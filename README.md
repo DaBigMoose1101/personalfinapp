@@ -193,6 +193,27 @@ result, and does nothing until you approve it. Approving one with the name of a 
 replaces it. There can be up to 20 names, saved and suggested together. A metric can't be edited:
 remove it and add another. There are no formulas, and metrics don't appear in charts.
 
+### Export your data
+
+Under "Export", at the bottom of the dashboard, pick the data and CSV or Excel and press
+"Download"; the file goes to your browser's download folder. You can export transactions,
+accounts, debts, cash flow by month, spending by category, budgets, goals and labeling rules,
+one at a time and always in full: there are no date ranges, filters or column choices. Metrics,
+charts, estimates and waiting suggestions aren't exported, and ids are left out, so an export
+is not a backup you can restore.
+
+Your agent can export too, when you ask, such as "export my transactions to Excel". The app
+writes the file to the `exports` folder of the data set, for example
+`~/.local/share/personalfinapp/sample/exports/transactions.xlsx`; the dashboard shows the full
+path under "Export". Exporting the same data in the same format again replaces the file, so
+copy it elsewhere before editing it. The files are not encrypted (only your user can read the
+ones in that folder), stay until you delete them, and `npm run sample-data` leaves them alone.
+
+As for the agent, bank text is cleaned: long account numbers are masked as `[number]` and text
+over 120 characters is cut. In CSV files, text that a spreadsheet would read as a formula (it
+starts with `=`, `+`, `-` or `@`) gets a `'` in front. Excel files don't need it, because their
+text cells are never run as formulas.
+
 ### Live updates
 
 An open dashboard checks every 2 seconds, while it is visible, for changes made through the
@@ -202,7 +223,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's nineteen tools (listed below): it has no shell, can't read or
+your first message, with only the app's twenty tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -224,13 +245,13 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with nineteen tools. Twelve only read: the categories and your earlier
+The app has an MCP server with twenty tools. Twelve only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
 for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
 where you could cut costs (`get_cost_cuts`), and your metrics with the suggestions still waiting (`get_metrics`).
-Seven change things:
+Eight change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
@@ -241,6 +262,8 @@ Seven change things:
 - `propose_metric` suggests a metric. It does nothing until you approve it in the dashboard.
 - `save_chart` creates a chart, or replaces one. It appears at once.
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
+- `export_data` writes one data set to a CSV or Excel file in the `exports` folder. The agent is
+  told to do so only when you ask, and the reply it gets holds none of the data.
 
 The agent is told to follow what you chose before for a merchant, and otherwise to label only
 what it is sure of from what it already knows. When it is unsure, or your earlier choices for

@@ -42,7 +42,32 @@ export type SavedExport = { dataSet: ExportDataSet; format: ExportFormat; file: 
  * Writes and creates nothing. Storage errors (DataFileError) pass through.
  */
 async function readExportSource(dir: string, dataSet: ExportDataSet): Promise<ExportSource> {
-  throw new Error("not implemented");
+  const source: ExportSource = {
+    data: { accounts: [], transactions: [], labels: {} },
+    debts: [],
+    budgets: {},
+    goals: {},
+    rules: {},
+  };
+
+  if (dataSet === "accounts") {
+    source.data.accounts = await readDataFile(dir, ACCOUNTS_FILE);
+  } else if (dataSet === "debts") {
+    const data = await readDataSet(dir);
+    source.data = data;
+    source.debts = (await readDebtPayoff(dir, data)).debts;
+  } else if (dataSet === "budgets") {
+    source.budgets = await readDataFile(dir, BUDGETS_FILE);
+  } else if (dataSet === "goals") {
+    source.goals = await readDataFile(dir, GOALS_FILE);
+  } else if (dataSet === "rules") {
+    source.rules = await readDataFile(dir, RULES_FILE);
+  } else {
+    // "transactions", "cash-flow", "spending"
+    source.data = await readDataSet(dir);
+  }
+
+  return source;
 }
 // FACTORY:END read-export-source
 
@@ -57,7 +82,28 @@ async function readExportSource(dir: string, dataSet: ExportDataSet): Promise<Ex
  * ChangeError(400, TOO_MANY_ROWS) instead; every other error passes through.
  */
 export async function buildExport(dir: string, input: ExportInput): Promise<BuiltExport> {
-  throw new Error("not implemented");
+  const source = await readExportSource(dir, input.dataSet);
+  const table = exportTable(source, input.dataSet);
+
+  let body: Buffer;
+  if (input.format === "csv") {
+    body = Buffer.from(toCsv(table), "utf8");
+  } else {
+    try {
+      body = toXlsx(table, input.dataSet);
+    } catch (err) {
+      if (err instanceof RangeError && err.message === "Too many rows for Excel") {
+        throw new ChangeError(400, TOO_MANY_ROWS);
+      }
+      throw err;
+    }
+  }
+
+  const fileName = exportFileName(input.dataSet, input.format);
+  const contentType = CONTENT_TYPES[input.format];
+  const rows = table.rows.length;
+
+  return { fileName, contentType, body, rows };
 }
 // FACTORY:END build-export
 
@@ -70,6 +116,10 @@ export async function buildExport(dir: string, input: ExportInput): Promise<Buil
  * stays. Errors pass through.
  */
 export function saveExport(dir: string, input: ExportInput): Promise<SavedExport> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const { fileName, body, rows } = await buildExport(dir, input);
+    await writeFileAtomic(join(dir, EXPORTS_DIR, fileName), body);
+    return { dataSet: input.dataSet, format: input.format, file: `exports/${fileName}`, rows };
+  });
 }
 // FACTORY:END save-export

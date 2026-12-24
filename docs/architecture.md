@@ -61,6 +61,7 @@ agent-session.json                # while the app runs: its port and the agent's
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
   proposals/<id>.json             # agent suggestions awaiting approval
+  exports/<data set>.<csv|xlsx>   # files the agent exported
 ```
 
 `agent-session.json` sits beside the data sets, not inside one. The app writes it at launch,
@@ -123,6 +124,15 @@ readable only by the user, so the MCP server can find the running app. Its token
   most 20 names, saved and waiting together. The dashboard adds with `POST /api/metrics/add` and
   has `/approve`, `/reject` and `/remove` there too.
 - When a pending transaction posts under a new id, its label carries over.
+- An export is one whole data set (`transactions`, `accounts`, `debts`, `cash-flow`, `spending`,
+  `budgets`, `goals` or `rules`) as CSV or Excel, built from the data when asked. The dashboard
+  downloads it (`GET /api/export?dataSet=&format=`); the agent has the app write it to
+  `exports/<data set>.<format>` (`POST /api/agent/export-data`), replacing an earlier one, so
+  there are at most 16 files. Folders are 0700 and files 0600. The agent's reply holds only the
+  data set, format, relative file name and row count. Bank text is cleaned as for the agent,
+  ids are left out, and money is exact decimal text from integer cents. In CSV, text that could
+  run as a formula gets a leading `'`; Excel text is stored as inline strings, so no formula is
+  ever written. `npm run sample-data` leaves `exports/` alone.
 
 ## Agent tools
 
@@ -172,10 +182,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the nineteen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the twenty tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -302,7 +312,7 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
-   and metrics, and save and remove charts. It can't add, approve, reject or remove metrics,
+   and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
    approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.

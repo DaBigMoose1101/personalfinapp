@@ -119,6 +119,24 @@ export type ExportResult =
  * { status: "error", message: NOT_RUNNING }. Never rejects.
  */
 export async function loadExport(token: string, dataSet: ExportDataSet, format: ExportFormat): Promise<ExportResult> {
-  throw new Error("not implemented");
+  try {
+    const response = await fetch(`/api/export?dataSet=${dataSet}&format=${format}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (response.status === 200) {
+      const blob = await response.blob();
+      return { status: "loaded", blob };
+    }
+
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END load-export

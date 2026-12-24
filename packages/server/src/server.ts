@@ -84,7 +84,35 @@ function respond(
  * Never rejects. Writes nothing.
  */
 async function respondToExport(res: ServerResponse, dir: string, query: string): Promise<void> {
-  throw new Error("not implemented");
+  try {
+    const parsed = parseQuery(query);
+    if (parsed === null) {
+      respond(res, 400, TEXT_PLAIN, "Invalid input", { "Cache-Control": "no-store" });
+      return;
+    }
+
+    const result = exportInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path.join(".") ?? "";
+      const message = path ? `Invalid input: ${path}` : "Invalid input";
+      respond(res, 400, TEXT_PLAIN, message, { "Cache-Control": "no-store" });
+      return;
+    }
+
+    const file = await buildExport(dir, result.data);
+    respond(res, 200, file.contentType, file.body, {
+      "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${file.fileName}"`,
+    });
+  } catch (err) {
+    if (err instanceof ChangeError) {
+      respond(res, err.status, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else if (err instanceof DataFileError) {
+      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
 }
 // FACTORY:END respond-to-export
 

@@ -233,7 +233,8 @@ function registerMetricTools(server: McpServer, dataDir: string): void {
  * Reads nothing and contacts nothing while registering.
  */
 function registerExportTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("export_data", { description: DESCRIPTIONS.export_data, inputSchema: exportInput, annotations: SAVES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "export-data", args)));
 }
 // FACTORY:END register-export-tools
 

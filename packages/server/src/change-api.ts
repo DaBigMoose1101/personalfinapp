@@ -209,7 +209,12 @@ async function applyMetricChange(dir: string, path: string, data: unknown): Prom
  * included) are not caught here; applyChange handles them.
  */
 async function applyExportChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/agent/export-data") {
+    const result = exportInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    return { status: 200, body: JSON.stringify(await saveExport(dir, result.data)) };
+  }
+  return null;
 }
 // FACTORY:END apply-export-change
 
