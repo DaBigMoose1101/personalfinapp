@@ -509,3 +509,12 @@ rect.series-net,
   margin-bottom: 0.5rem;
   overflow-wrap: anywhere;
 }
+
+.metric-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.chart-card > button + button {
+  margin-left: 0.5rem;
+}

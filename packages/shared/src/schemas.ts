@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
+import { allowedGroupings } from "./metrics.ts";
 import { MAX_PLAN_CENTS } from "./money.ts";
 
 export { CATEGORIES };
@@ -196,8 +197,66 @@ export type BudgetProposal = z.infer<typeof budgetProposalSchema>;
 export const goalProposalSchema = z.strictObject({ kind: z.literal("goal"), name: goalNameSchema, ...goalFields });
 export type GoalProposal = z.infer<typeof goalProposalSchema>;
 
+/**
+ * The fields of a metric definition, shared by metricSpecSchema and the propose_metric tool's
+ * input (which adds defaults). Use them with checkMetricFields.
+ */
+export const metricFields = {
+  name: z.string().min(1).max(60).refine((value) => cleanBankText(value) === value),
+  operation: z.enum(["sum", "average", "count", "ratio", "change"]),
+  of: z.enum(["in", "out", "net"]),
+  ratioTo: z.enum(["in", "out"]).optional(),
+  groupBy: z.enum(["none", "month", "category", "merchant"]),
+  months: z.int().min(1).max(36),
+  fullMonths: z.boolean(),
+  category: chartFields.category,
+  merchant: chartFields.merchant,
+};
+
+/** The fields of a metric that limit one another. */
+export type MetricShape = {
+  operation: "sum" | "average" | "count" | "ratio" | "change";
+  of: "in" | "out" | "net";
+  ratioTo?: "in" | "out" | undefined;
+  groupBy: "none" | "month" | "category" | "merchant";
+};
+
+/**
+ * The rules between a metric's fields, for superRefine. Adds one issue per broken rule with
+ * ctx.addIssue({ code: "custom", path: [...], message }), and never throws:
+ * - operation "ratio" without ratioTo: path ["ratioTo"];
+ * - any other operation with ratioTo given (not undefined): path ["ratioTo"];
+ * - groupBy not in allowedGroupings(value.operation, value.of): path ["groupBy"].
+ * Each message says the rule in words.
+ */
+export function checkMetricFields(value: MetricShape, ctx: z.RefinementCtx): void {
+  // Rule 1: "ratio" operation requires ratioTo
+  if (value.operation === "ratio" && value.ratioTo === undefined) {
+    ctx.addIssue({ code: "custom", path: ["ratioTo"], message: '"ratio" operation requires ratioTo' });
+  }
+
+  // Rule 2: non-"ratio" operations must not have ratioTo
+  if (value.operation !== "ratio" && value.ratioTo !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["ratioTo"], message: 'ratioTo is only allowed for "ratio" operation' });
+  }
+
+  // Rule 3: groupBy must be in the allowed groupings for this operation and of
+  const allowed = allowedGroupings(value.operation, value.of);
+  if (!allowed.includes(value.groupBy)) {
+    ctx.addIssue({ code: "custom", path: ["groupBy"], message: `groupBy "${value.groupBy}" is not allowed for operation "${value.operation}" and of "${value.of}"` });
+  }
+}
+
+/** metrics/<uuid>.json: what one metric computes. The numbers are computed when it is read. */
+export const metricSpecSchema = z.strictObject(metricFields).superRefine(checkMetricFields);
+export type MetricSpec = z.infer<typeof metricSpecSchema>;
+
+/** An agent's suggested metric. */
+export const metricProposalSchema = z.strictObject({ kind: z.literal("metric"), metric: metricSpecSchema });
+export type MetricProposal = z.infer<typeof metricProposalSchema>;
+
 /** proposals/<uuid>.json: any suggestion waiting for the user. */
-export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema]);
+export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema, metricProposalSchema]);
 export type Proposal = z.infer<typeof proposalSchema>;
 
 const planCentsOrZero = z.int().min(0).max(MAX_PLAN_CENTS);

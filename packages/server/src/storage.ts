@@ -10,6 +10,8 @@ import {
   labelsSchema,
   liabilitiesSchema,
   chartSpecSchema,
+  metricSpecSchema,
+  type MetricSpec,
   budgetsSchema,
   goalsSchema,
   proposalSchema,
@@ -543,5 +545,88 @@ export async function deleteChart(dir: string, id: string): Promise<void> {
   }
 
   const filePath = join(dir, "charts", `${id}.json`);
+  await rm(filePath, { force: true });
+}
+
+/**
+ * The ids of the saved metrics in data set directory `dir`, sorted: every entry of <dir>/metrics
+ * named <id>.json where <id> matches PROPOSAL_ID. Exactly the rules of listChartIds: other names
+ * and directories are ignored, files are not opened, a missing directory gives [], other file
+ * system errors pass through.
+ */
+export async function listMetricIds(dir: string): Promise<string[]> {
+  const metricsDir = join(dir, "metrics");
+  const entries = await readdir(metricsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/);
+    if (match) {
+      ids.push(match[1]!);
+    }
+  }
+  return ids.sort();
+}
+
+/**
+ * The saved metrics, in listMetricIds order. Each metrics/<id>.json is read with readDataFile and
+ * a DataFile named "metrics/<id>.json" whose schema is metricSpecSchema.nullable() and whose
+ * empty() gives null, so a file that disappears after the listing is skipped and a damaged one
+ * rejects with DataFileError. Like listCharts.
+ */
+export async function listMetrics(dir: string): Promise<{ id: string; spec: MetricSpec }[]> {
+  const ids = await listMetricIds(dir);
+  const results: { id: string; spec: MetricSpec }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<MetricSpec | null> = {
+      name: `metrics/${id}.json`,
+      schema: metricSpecSchema.nullable(),
+      empty: () => null,
+    };
+    const spec = await readDataFile(dir, file);
+    if (spec !== null) {
+      results.push({ id, spec });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Writes <dir>/metrics/<id>.json with writeDataFile (name "metrics/<id>.json", schema
+ * metricSpecSchema). If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad metric id")
+ * before touching the disk. Like writeChart.
+ */
+export async function writeMetric(dir: string, id: string, spec: MetricSpec): Promise<void> {
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad metric id");
+  }
+
+  const file: DataFile<MetricSpec> = {
+    name: `metrics/${id}.json`,
+    schema: metricSpecSchema,
+    empty: () => {
+      throw new Error("unreachable");
+    },
+  };
+  await writeDataFile(dir, file, spec);
+}
+
+/**
+ * Removes <dir>/metrics/<id>.json. A missing file is fine; other file system errors pass through.
+ * If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad metric id") before touching
+ * the disk. Like deleteChart.
+ */
+export async function deleteMetric(dir: string, id: string): Promise<void> {
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad metric id");
+  }
+
+  const filePath = join(dir, "metrics", `${id}.json`);
   await rm(filePath, { force: true });
 }

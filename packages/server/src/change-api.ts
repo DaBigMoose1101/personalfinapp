@@ -1,6 +1,9 @@
-// The POST routes: the agent's six changes and the dashboard's thirteen.
+// The POST routes: the agent's seven changes and the dashboard's seventeen.
 import {
   addCategoryInput,
+  addMetricInput,
+  metricIdInput,
+  proposeMetricInput,
   approveBudgetInput,
   approveGoalInput,
   chartIdInput,
@@ -20,6 +23,7 @@ import {
 import { removeChart, saveChart } from "./charts.ts";
 import { setDebtTerms, setExtraPayment } from "./debts.ts";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
+import { addMetric, approveMetric, proposeMetric, rejectMetric, removeMetric } from "./metrics.ts";
 import { readOverview } from "./overview.ts";
 import { approveBudget, approveGoal, proposeBudget, proposeGoal, rejectPlan, removeBudget, removeGoal } from "./plans.ts";
 
@@ -46,6 +50,11 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/goals/remove",
   "/api/debts/extra",
   "/api/debts/terms",
+  "/api/agent/propose-metric",
+  "/api/metrics/add",
+  "/api/metrics/approve",
+  "/api/metrics/reject",
+  "/api/metrics/remove",
 ]);
 
 /**
@@ -139,6 +148,56 @@ async function applyDebtChange(dir: string, path: string, data: unknown): Promis
   return null;
 }
 
+/**
+ * The five metric routes. `data` is the parsed JSON body. Resolves to null for any other path.
+ * Else the path's schema safeParse fails: return invalidReply(result.error). Then:
+ *     /api/agent/propose-metric  proposeMetricInput  proposeMetric(dir, result.data)
+ *     /api/metrics/add           addMetricInput      addMetric(dir, result.data)
+ *     /api/metrics/approve       proposalIdInput     approveMetric(dir, result.data.id)
+ *     /api/metrics/reject        proposalIdInput     rejectMetric(dir, result.data.id)
+ *     /api/metrics/remove        metricIdInput       removeMetric(dir, result.data.id)
+ * Success is 200: for the agent path the body is JSON.stringify of the function's result, for the
+ * others JSON.stringify of await readOverview(dir). Errors (ChangeError included) are not caught
+ * here; applyChange handles them.
+ */
+async function applyMetricChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
+  if (path === "/api/agent/propose-metric") {
+    const result = proposeMetricInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    const reply = await proposeMetric(dir, result.data);
+    return { status: 200, body: JSON.stringify(reply) };
+  }
+  if (path === "/api/metrics/add") {
+    const result = addMetricInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await addMetric(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/approve") {
+    const result = proposalIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/reject") {
+    const result = proposalIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await rejectMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/remove") {
+    const result = metricIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
+}
+
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
   const path = error.issues[0]?.path.join(".") ?? "";
@@ -164,7 +223,7 @@ function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply
  *     /api/agent/remove-chart        chartIdInput            removeChart(dir, data.chartId)
  *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
  * The budget and goal paths are handled by applyPlanChange, tried first, then the debt paths by
- * applyDebtChange.
+ * applyDebtChange, then the metric paths by applyMetricChange.
  * - a ChangeError: its status, and its message as the body;
  * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
  *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
@@ -189,6 +248,9 @@ export async function applyChange(dir: string, path: string, text: string): Prom
 
     const debt = await applyDebtChange(dir, path, data);
     if (debt !== null) return debt;
+
+    const metric = await applyMetricChange(dir, path, data);
+    if (metric !== null) return metric;
 
     if (path === "/api/agent/label-transactions") {
       const result = labelTransactionsInput.safeParse(data);

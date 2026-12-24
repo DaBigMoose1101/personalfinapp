@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, costCutsInput, debtPayoffInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, spendingLimitInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, costCutsInput, debtPayoffInput, forecastInput, listChartsInput, metricsInput, moneyFlowInput, plansInput, spendingLimitInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -12,6 +12,7 @@ import {
   debtPayoffReport,
   transactionsReport,
 } from "@finapp/shared/reports";
+import { metricsReport } from "./metrics.ts";
 import { readDataSet, readDebtPayoff, readLabelSources, sortCharts } from "./overview.ts";
 import { plansReport } from "./plans.ts";
 import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
@@ -111,6 +112,7 @@ export async function chartsReport(dir: string): Promise<{
  * Storage errors (DataFileError and others) are not caught; they pass through.
  * Also `name` "charts": the schema is listChartsInput (checked like the others), and success is
  * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
+ * Also `name` "metrics": metricsInput, 200 with JSON.stringify(await metricsReport(dir)).
  * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
  * Also `name` "forecast": forecastInput, 200 with JSON.stringify(forecastReport(await readDataSet(dir))).
  * Also `name` "spending-limit": spendingLimitInput, 200 with JSON.stringify(spendingLimitReport(await readDataSet(dir))).
@@ -119,7 +121,7 @@ export async function chartsReport(dir: string): Promise<{
  * readDebtPayoff(dir, await readDataSet(dir)))).
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit" && name !== "debt-payoff" && name !== "cost-cuts") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit" && name !== "debt-payoff" && name !== "cost-cuts" && name !== "metrics") {
     return { status: 404, body: "Not found" };
   }
 
@@ -220,6 +222,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
     if (!result.success) return invalid(result.error);
     const data = await readDataSet(dir);
     return { status: 200, body: JSON.stringify(debtPayoffReport(await readDebtPayoff(dir, data))) };
+  }
+
+  if (name === "metrics") {
+    const result = metricsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(await metricsReport(dir)) };
   }
 
   if (name === "plans") {

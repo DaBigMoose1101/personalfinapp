@@ -12,6 +12,7 @@ import { CostCutsSection } from "./CostCutsSection.tsx";
 import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
 import { useLiveUpdates } from "./live.ts";
+import { MetricsSection } from "./MetricsSection.tsx";
 import { loadOverview, type LoadState } from "./load.ts";
 import { PlansSection } from "./PlansSection.tsx";
 import { RulesSection } from "./RulesSection.tsx";
@@ -41,6 +42,8 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      <SpendingSection spending>,
  *      <CostCutsSection costCuts={overview.costCuts}>,
  *      <ChartsSection charts={overview.charts} saving onChange>,
+ *      <MetricsSection metrics={overview.metrics} proposals={overview.metricProposals}
+ *      categories={overview.categories} transactions={overview.transactions} saving onChange>,
  *      <PlansSection> with the four plan lists, the newest month of cashFlow or null, saving and
  *      onChange,
  *      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
@@ -82,6 +85,14 @@ function Dashboard({
           <SpendingSection spending={overview.spending} />
           <CostCutsSection costCuts={overview.costCuts} />
           <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
+          <MetricsSection
+            metrics={overview.metrics}
+            proposals={overview.metricProposals}
+            categories={overview.categories}
+            transactions={overview.transactions}
+            saving={saving}
+            onChange={onChange}
+          />
           <PlansSection
             budgetProposals={overview.budgetProposals}
             goalProposals={overview.goalProposals}

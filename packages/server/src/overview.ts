@@ -27,6 +27,7 @@ import {
   readTransactions,
   RULES_FILE,
 } from "./storage.ts";
+import { readMetrics } from "./metrics.ts";
 import { currentRevision } from "./queue.ts";
 
 /**
@@ -201,6 +202,7 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
  * - forecast: cashForecast of the same accounts, transactions and effective labels;
  * - spendingLimit: spendingLimit of that same data;
  * - costCuts: costCuts of that same data;
+ * - metrics, metricProposals: readMetrics(dir, that same data);
  * - debtPayoff: readDebtPayoff(dir, those accounts and transactions).
  */
 export async function readOverview(dir: string): Promise<Overview> {
@@ -278,8 +280,11 @@ export async function readOverview(dir: string): Promise<Overview> {
     cashFlow[0]?.month ?? null,
   );
 
+  const metrics = await readMetrics(dir, { accounts: sources.accounts, transactions: sortedTransactions, labels: effective });
+
   return {
     ...plans,
+    ...metrics,
     revision,
     dataSet: dataSetOf(dir),
     accounts: sources.accounts,

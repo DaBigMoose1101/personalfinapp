@@ -48,7 +48,7 @@ afterEach(async () => {
 describe("get_cost_cuts", () => {
   it("is a read tool that says how to use its figures, and gets the cuts with names only inside untrusted", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(17);
+    expect(tools).toHaveLength(19);
     const tool = tools.find((t) => t.name === "get_cost_cuts")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
     for (const part of ["`subscription`", "`category`", "`fees`", "estimate per month", "assumptions", "ask the user", "`unlabeled`", "propose_budget", "`target`", "can't cancel"]) {
