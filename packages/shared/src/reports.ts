@@ -117,8 +117,7 @@ export type ForecastReport = {
 export type SpendingLimitReport = {
   asOf: string | null;
   limit: null | {
-    periodStart: string;
-    nextPayday: string;
+    month: string;
     daysLeft: number;
     income: string;
     bills: string;
@@ -131,7 +130,6 @@ export type SpendingLimitReport = {
     shortfall: string;
     items: { date: string; kind: LimitItem["kind"]; amount: string; expected: boolean; untrusted: { name: string } }[];
     assumptions: string[];
-    untrusted: { payer: string };
   };
 };
 
@@ -606,49 +604,18 @@ export function forecastReport(data: DataSet): ForecastReport {
   };
 }
 
+// FACTORY:BEGIN limit-report
 /**
  * spendingLimit(data) for the agent, with exactly the keys of SpendingLimitReport. asOf is copied.
- * limit is null when spendingLimit's is null. Otherwise periodStart, nextPayday and daysLeft are
- * copied; incomeCents -> income, billsCents -> bills, debtCents -> debt, savingsCents -> savings,
+ * limit is null when spendingLimit's is null. Otherwise month and daysLeft are copied;
+ * incomeCents -> income, billsCents -> bills, debtCents -> debt, savingsCents -> savings,
  * spentCents -> spent, leftCents -> left (may be negative), perDayCents -> perDay, perWeekCents ->
  * perWeek and shortfallCents -> shortfall, each as formatCents text. Each item, in order, is
  * { date, kind, amount: formatCents(amountCents), expected, untrusted: { name } }. assumptions is a
- * copy; payer appears only as untrusted: { payer }. No *Cents key and no name or payer outside
- * `untrusted`. Changes none of its inputs.
+ * copy. No *Cents key and no name outside an item's `untrusted`; the limit has no `untrusted` of its
+ * own. Changes none of its inputs.
  */
 export function spendingLimitReport(data: DataSet): SpendingLimitReport {
-  const result = spendingLimit(data);
-
-  if (result.limit === null) {
-    return { asOf: result.asOf, limit: null };
-  }
-
-  const limit = result.limit;
-
-  return {
-    asOf: result.asOf,
-    limit: {
-      periodStart: limit.periodStart,
-      nextPayday: limit.nextPayday,
-      daysLeft: limit.daysLeft,
-      income: formatCents(limit.incomeCents),
-      bills: formatCents(limit.billsCents),
-      debt: formatCents(limit.debtCents),
-      savings: formatCents(limit.savingsCents),
-      spent: formatCents(limit.spentCents),
-      left: formatCents(limit.leftCents),
-      perDay: formatCents(limit.perDayCents),
-      perWeek: formatCents(limit.perWeekCents),
-      shortfall: formatCents(limit.shortfallCents),
-      items: limit.items.map((item) => ({
-        date: item.date,
-        kind: item.kind,
-        amount: formatCents(item.amountCents),
-        expected: item.expected,
-        untrusted: { name: item.name },
-      })),
-      assumptions: [...limit.assumptions],
-      untrusted: { payer: limit.payer },
-    },
-  };
+  throw new Error("not implemented");
 }
+// FACTORY:END limit-report

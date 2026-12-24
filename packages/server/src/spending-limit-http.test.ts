@@ -70,10 +70,12 @@ describe("GET /api/agent/spending-limit", () => {
     expect(reply.status).toBe(200);
     expect(reply.headers["cache-control"]).toBe("no-store");
     expect(reply.headers["content-type"]).toBe("application/json; charset=utf-8");
-    expect(JSON.parse(reply.body)).toMatchObject({
+    const report = JSON.parse(reply.body);
+    expect(report).toMatchObject({
       asOf: "2026-03-05",
-      limit: { nextPayday: "2026-04-05", income: "$1,000.00", untrusted: { payer: "Employer" } },
+      limit: { month: "2026-03", income: "$1,000.00", items: [{ untrusted: { name: "Employer" } }] },
     });
+    expect(Object.keys(report.limit)).toEqual(["month", "daysLeft", "income", "bills", "debt", "savings", "spent", "left", "perDay", "perWeek", "shortfall", "items", "assumptions"]);
     expect((await send("/api/overview", TOKEN)).status).toBe(200);
     expect(await snapshot()).toEqual(before);
   });
@@ -98,7 +100,7 @@ describe("GET /api/agent/spending-limit", () => {
 
   it("puts the limit in the overview, recomputed after a label change", async () => {
     const before = JSON.parse((await send("/api/overview", TOKEN)).body).spendingLimit;
-    expect(before).toMatchObject({ asOf: "2026-03-05", limit: { payer: "Employer", incomeCents: 100000 } });
+    expect(before).toMatchObject({ asOf: "2026-03-05", limit: { month: "2026-03", incomeCents: 100000 } });
     let after = before;
     for (const transactionId of ["t01", "t02", "t03"]) {
       const reply = await send("/api/label", TOKEN, "POST", { transactionId, category: "transfer" });

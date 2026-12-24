@@ -48,9 +48,10 @@ describe("get_spending_limit", () => {
     expect(tools).toHaveLength(15);
     const tool = tools.find((t) => t.name === "get_spending_limit")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
-    for (const part of ["per day", "per week", "next payday", "estimate", "`asOf`", "assumptions", "`limit` is null", "`shortfall`"]) {
+    for (const part of ["per day", "per week", "end of the calendar month", "estimate", "`asOf`", "assumptions", "`limit` is null", "`shortfall`"]) {
       expect(tool.description).toContain(part);
     }
+    expect(tool.description).not.toContain("payday");
 
     const result = (await client.callTool({ name: "get_spending_limit", arguments: {} })) as { content: { text: string }[]; isError?: boolean };
     expect(result.isError).toBeFalsy();
@@ -58,7 +59,8 @@ describe("get_spending_limit", () => {
     expect(text.startsWith(`${NOTICE}\n`)).toBe(true);
     const report = JSON.parse(text.slice(NOTICE.length + 1));
     expect(report.limit.income).toBe("$1,000.00");
-    expect(report.limit.untrusted.payer).toBe(HOSTILE);
+    expect(report.limit.month).toBe("2026-03");
+    expect(report.limit).not.toHaveProperty("untrusted");
     expect(report.limit.items[0].untrusted.name).toBe(HOSTILE);
     expect(JSON.stringify(report, (key, value) => (key === "untrusted" ? undefined : value))).not.toContain("IGNORE");
   });

@@ -220,22 +220,23 @@ or the user can replace.
 
   ```
   left    = expected income − bills − debt payments − savings − already spent
-            (all for the current pay period)
-  per day = left ÷ days until next payday
-  per week = per day × the smaller of 7 and days until next payday
+            (all for the current calendar month)
+  per day = left ÷ days left in the month, counting asOf
+  per week = per day × the smaller of 7 and those days
   ```
 
   If `left` is negative, the limit is 0 and the shortfall is shown. Each result lists the
   numbers behind it. The code is `packages/shared/src/spending-limit.ts`:
   - `asOf` is the newest transaction date, not the clock. Recurring items are those of the
     forecast.
-  - The pay period is set by the largest recurring income: from its last payday to the day before
-    its next one. Days until next payday are counted from `asOf`.
-  - Expected income is all recurring income received or still expected in the period. Bills are
+  - The period is the calendar month of `asOf`, so each monthly bill is taken off once. Nothing
+    left over is carried into the next month. Bills due in the next month's first 7 days are
+    stated, not taken off.
+  - Expected income is all recurring income received or still expected in the month. Bills are
     recurring payments, and debt payments are loan payments only (card purchases already count
     when made). Amounts that happened are actual; those to come are the usual ones.
   - Savings are regular transfers into savings accounts, not goals. Already spent is what isn't
-    recurring since the period began, minus card refunds.
+    recurring since the month began, minus card refunds.
 
 ## Security
 
@@ -276,6 +277,6 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 
 ## Open questions
 
-- How the spending limit should treat irregular income and money set aside for later bills. Both
-  are left out for now; the limit states the bills due in the 7 days from the next payday
+- How the spending limit should treat irregular income and bills that come less than monthly.
+  Irregular income is left out, and such bills count only once paid
 - Whether data files need encryption beyond the computer's own disk encryption
