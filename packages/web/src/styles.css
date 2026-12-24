@@ -432,5 +432,5 @@ rect.series-net,
 .chat textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; margin: 0.25rem 0 0.5rem; padding: 0.5rem 0.75rem; border-radius: 0.375rem; resize: vertical; background: var(--surface); color: var(--text); border: 1px solid var(--field-border); }
 .chat [aria-disabled="true"] { cursor: default; }
 .chat-log:empty { border: 0; padding: 0; }
-.chat form, .chat-working { margin-top: 0.75rem; }
+.chat form, .chat-working, .chat-error { margin-top: 0.75rem; }
 .chat-working p { margin: 0; }
