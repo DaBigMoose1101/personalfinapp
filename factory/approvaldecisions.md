@@ -1,0 +1,43 @@
+# Approval decisions
+
+On 2026-12-23 the user asked the orchestrator (Claude) to handle factory approvals
+from then on and record each decision here. Newest last.
+
+How the orchestrator decides when a job reaches `needs-human`:
+- **Rework** if the recommendation is reasonable and makes a real difference.
+- **Approve** if what's left has a negligible effect, or if the approver only needs a
+  go-ahead and the risk fits what the user has already accepted.
+- Approving means merging into local `main`. It never includes pushing, and it doesn't
+  cover things only the user can do, such as creating accounts or entering keys.
+
+Each entry says who decided, what was decided, why, and which risks were accepted.
+
+## 007-dashboard-chat
+
+- **Rework after round 2 (2026-12-23), decided by the user.** The UI review wanted space
+  above the chat error message. Security, UX and code passed.
+- **Approved after round 3 (2026-12-23), decided by the user.** All reviews passed. The
+  approver escalated because the chat sends financial data to Anthropic.
+  - Accepted: chat messages and the data Claude looks up go to Anthropic; use of the
+    user's Claude account with no spending limit; Claude can label transactions and
+    change charts without asking; no OS sandbox.
+  - Untested at merge: a real Claude account, the chat in a browser, and Remote Control
+    being off.
+  - Revisit before production Plaid: the spending limit and the sandbox.
+
+## 008-plaid-sandbox
+
+- **Approved after round 2 (2026-12-23), decided by the orchestrator under the user's
+  delegation.** All reviews and the approver's checks passed, and no rework was
+  recommended. The approver escalated only because the job contacts a new outside service
+  (Plaid) and stores credentials.
+  - Why: it's what the backlog item asked for, it's off by default, the Plaid address is
+    fixed to the sandbox, and only made-up bank data is involved.
+  - Accepted: sandbox access tokens stored in plain text in a user-only file, as the
+    architecture says; banks can't be disconnected (the user chose to leave this out).
+  - Untested at merge: the real Plaid sandbox, which needs the user's keys. Tests used a
+    fake Plaid server.
+  - Revisit before production Plaid: remove the connection at Plaid when its token can't
+    be saved, revoke access when starting over, check the token file's permissions when
+    reading it, and change the MCP notice that says the data is made up.
+  - Minor: one test in `banks.test.tsx` fails in time zones with a half-hour offset.

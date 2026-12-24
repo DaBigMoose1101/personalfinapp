@@ -111,6 +111,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "008-plaid-sandbox",
+      "title": "Plaid sandbox",
+      "branch": "factory/008-plaid-sandbox",
+      "builder": "ad909cf3b2fc15735",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

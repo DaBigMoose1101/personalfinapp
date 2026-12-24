@@ -15,7 +15,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Dashboard chat that starts Claude through ACP in agent/, with the process restrictions in the Security section and tests proving it can't read keys or the data directory (007-dashboard-chat)
 
 ## Bank data
-- [ ] Plaid sandbox: connect a bank, sync transactions and liabilities at launch, and a Sync button
+- [x] Plaid sandbox: connect a bank, sync transactions and liabilities at launch, and a Sync button (008-plaid-sandbox)
 
 ## Planner
 - [ ] Proposals: the agent suggests budgets and goals, and the user approves, edits or rejects them in the dashboard
@@ -30,6 +30,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [ ] Import transactions from CSV, then PDF statements, for banks Plaid can't reach
 
 ## Real use
+- [ ] Bank sign-in renewal: detect when Plaid says a connection needs a new sign-in, show its status with a "Sign in again" button in the dashboard, and add MCP tools to check connection status and request a sign-in link. The server makes every Plaid call, the agent never sees keys or access tokens, and the user does the login on Plaid's page
 - [ ] Production Plaid: separate real data, connection-slot warnings, 730 days of history, and a full security check before the first real bank
 - [ ] Add Codex, Gemini and Grok as selectable chat agents, each passing the same restriction tests as Claude
 - [ ] Explore a local model through an ACP-compatible agent

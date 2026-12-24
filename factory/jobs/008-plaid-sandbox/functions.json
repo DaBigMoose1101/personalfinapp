@@ -1,0 +1,305 @@
+{
+ "functions": [
+  {
+   "id": "to-cents",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/plaid-map.ts"
+  },
+  {
+   "id": "map-account",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/plaid-map.ts"
+  },
+  {
+   "id": "map-transaction",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/plaid-map.ts"
+  },
+  {
+   "id": "map-liabilities",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/shared/src/plaid-map.ts"
+  },
+  {
+   "id": "move-category",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/plaid-map.ts"
+  },
+  {
+   "id": "parse-data-set",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/config.ts"
+  },
+  {
+   "id": "data-set-of",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/overview.ts"
+  },
+  {
+   "id": "read-plaid-keys",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/plaid-files.ts"
+  },
+  {
+   "id": "plaid-post",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plaid-client.ts"
+  },
+  {
+   "id": "is-plaid-url",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plaid-client.ts"
+  },
+  {
+   "id": "create-link",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plaid-client.ts"
+  },
+  {
+   "id": "link-result",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2,
+   "file": "packages/server/src/plaid-client.ts"
+  },
+  {
+   "id": "create-plaid-client",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/plaid-client.ts"
+  },
+  {
+   "id": "fetch-transactions",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "fetch-liabilities",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "fetch-bank",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "next-labels",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "changed-months",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "replace-owned",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "apply-bank-update",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/bank-sync.ts"
+  },
+  {
+   "id": "bank-error-message",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "delay",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-state",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-connect",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-cancel",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-sync",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-close",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-track",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-end-connect",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-watch-link",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-finish-link",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-sync-one",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "banks-sync-all",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "create-banks",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/banks.ts"
+  },
+  {
+   "id": "apply-bank-request",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/bank-api.ts"
+  },
+  {
+   "id": "respond-to-banks",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/server.ts"
+  },
+  {
+   "id": "create-app-banks",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/main.ts"
+  },
+  {
+   "id": "request-banks",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/banks.ts"
+  },
+  {
+   "id": "use-banks",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/web/src/banks.ts"
+  },
+  {
+   "id": "bank-row",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/web/src/BanksSection.tsx"
+  },
+  {
+   "id": "banks-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/BanksSection.tsx"
+  },
+  {
+   "id": "dashboard",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/web/src/App.tsx"
+  },
+  {
+   "id": "format-date-time",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/format.ts"
+  }
+ ]
+}
