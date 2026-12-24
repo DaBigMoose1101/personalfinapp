@@ -114,9 +114,9 @@ readable only by the user, so the MCP server can find the running app. Its token
 
 | Kind | Examples |
 |---|---|
-| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast, spending limit |
+| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast, spending limit, places to cut costs |
 | Apply directly | label transactions, save or remove a chart |
-| Propose | budget, goal, labeling rule, metric, place to cut costs |
+| Propose | budget, goal, labeling rule, metric |
 | Export | write CSV or Excel to an exports folder |
 
 **Categorizing:** the agent first reads the categories and what the user chose before for
@@ -158,10 +158,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the sixteen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the seventeen tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -234,6 +234,20 @@ or the user can replace.
   - A plan is left out if a debt is unpaid after 600 months or a balance passes $100,000,000.
   - Assumptions shown: no new purchases or fees; rates and minimums stay as now; interest once a
     month; freed payments move on; income isn't checked against the payments.
+- **Cost cuts:** code, not the model, works out where costs could be cut; nothing is stored. The
+  code is `packages/shared/src/cost-cuts.ts`:
+  - `asOf` is the newest transaction date. The months compared are the newest three full calendar
+    months after the earliest transaction's month and before `asOf`'s; with fewer than two, only
+    subscriptions are listed.
+  - Every recurring payment labeled `subscriptions` is listed with its monthly amount; yearly ones
+    aren't found.
+  - `dining`, `shopping` and `entertainment` compare the monthly average with the user's own lowest
+    month. A category is skipped if that month is 0 or less, or the saving is under $5.00.
+  - Fees are listed at their monthly average, as avoidable completely.
+  - A subscription's transactions don't count again in a category. Unlabeled spending is averaged
+    and reported, never guessed at.
+  - Housing, utilities, insurance, groceries, transport, health, travel, interest, `other` and the
+    user's own categories are left out.
 - **Spending limit** (a first version, expected to change; keep it in one function):
 
   ```

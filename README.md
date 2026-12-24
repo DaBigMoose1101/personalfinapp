@@ -138,6 +138,19 @@ can fall in the previous month. Budgets, goals and account balances aren't used,
 saved: the same detection as the cash forecast is used, so labeling your transactions corrects it.
 Your agent can read the same figures with `get_spending_limit`.
 
+### Ways to cut costs
+
+The dashboard lists where you could cut costs and about how much each cut would save a month,
+worked out by the app from your labeled spending. There are three kinds: subscriptions you could
+cancel; dining, shopping or entertainment brought back to your own lowest month among the last
+two or three full calendar months (savings under $5.00 aren't shown); and fees you could avoid.
+
+It is an estimate, and what it assumes is listed under it. The app can't tell which subscriptions
+you use, and finds only those that repeat at least monthly. It doesn't look at groceries, bills,
+travel, interest or categories you created, and unlabeled spending is only totaled, so labeling it
+improves the list. Nothing is saved or cancelled. Your agent can read the same list with
+`get_cost_cuts`.
+
 ### Debt payoff
 
 The dashboard compares two ways to pay off your cards and loans: highest rate first and smallest
@@ -174,7 +187,7 @@ app: charts, labels, categories, budgets, goals, debt payoff entries and suggest
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's sixteen tools (listed below): it has no shell, can't read or
+your first message, with only the app's seventeen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -196,11 +209,11 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with sixteen tools. Ten only read: the categories and your earlier
+The app has an MCP server with seventeen tools. Eleven only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
-for the rest of the calendar month (`get_spending_limit`), and the two debt payoff plans (`get_debt_payoff`).
+for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`), and where you could cut costs (`get_cost_cuts`).
 Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
