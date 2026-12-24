@@ -556,7 +556,21 @@ export async function deleteChart(dir: string, id: string): Promise<void> {
  * system errors pass through.
  */
 export async function listMetricIds(dir: string): Promise<string[]> {
-  throw new Error("not implemented");
+  const metricsDir = join(dir, "metrics");
+  const entries = await readdir(metricsDir, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+
+  const ids: string[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) continue;
+    const match = entry.name.match(/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/);
+    if (match) {
+      ids.push(match[1]!);
+    }
+  }
+  return ids.sort();
 }
 // FACTORY:END list-metric-ids
 
@@ -568,7 +582,22 @@ export async function listMetricIds(dir: string): Promise<string[]> {
  * rejects with DataFileError. Like listCharts.
  */
 export async function listMetrics(dir: string): Promise<{ id: string; spec: MetricSpec }[]> {
-  throw new Error("not implemented");
+  const ids = await listMetricIds(dir);
+  const results: { id: string; spec: MetricSpec }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<MetricSpec | null> = {
+      name: `metrics/${id}.json`,
+      schema: metricSpecSchema.nullable(),
+      empty: () => null,
+    };
+    const spec = await readDataFile(dir, file);
+    if (spec !== null) {
+      results.push({ id, spec });
+    }
+  }
+
+  return results;
 }
 // FACTORY:END list-metrics
 
@@ -579,7 +608,18 @@ export async function listMetrics(dir: string): Promise<{ id: string; spec: Metr
  * before touching the disk. Like writeChart.
  */
 export async function writeMetric(dir: string, id: string, spec: MetricSpec): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad metric id");
+  }
+
+  const file: DataFile<MetricSpec> = {
+    name: `metrics/${id}.json`,
+    schema: metricSpecSchema,
+    empty: () => {
+      throw new Error("unreachable");
+    },
+  };
+  await writeDataFile(dir, file, spec);
 }
 // FACTORY:END write-metric
 
@@ -590,6 +630,11 @@ export async function writeMetric(dir: string, id: string, spec: MetricSpec): Pr
  * the disk. Like deleteChart.
  */
 export async function deleteMetric(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  if (!PROPOSAL_ID.test(id)) {
+    throw new RangeError("Bad metric id");
+  }
+
+  const filePath = join(dir, "metrics", `${id}.json`);
+  await rm(filePath, { force: true });
 }
 // FACTORY:END delete-metric

@@ -55,7 +55,17 @@ export type MetricsReport = { metrics: MetricReportEntry[]; waiting: MetricRepor
  * does not matter.
  */
 export function sameMetricSpec(a: MetricSpec, b: MetricSpec): boolean {
-  throw new Error("not implemented");
+  return (
+    a.name === b.name &&
+    a.operation === b.operation &&
+    a.of === b.of &&
+    a.ratioTo === b.ratioTo &&
+    a.groupBy === b.groupBy &&
+    a.months === b.months &&
+    a.fullMonths === b.fullMonths &&
+    a.category === b.category &&
+    a.merchant === b.merchant
+  );
 }
 // FACTORY:END same-metric-spec
 
@@ -65,7 +75,15 @@ export function sameMetricSpec(a: MetricSpec, b: MetricSpec): boolean {
  * Does not change its input.
  */
 export function sortMetrics<T extends { id: string; spec: MetricSpec }>(items: readonly T[]): T[] {
-  throw new Error("not implemented");
+  const copy = [...items];
+  copy.sort((a, b) => {
+    if (a.spec.name < b.spec.name) return -1;
+    if (a.spec.name > b.spec.name) return 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  });
+  return copy;
 }
 // FACTORY:END sort-metrics
 
@@ -78,7 +96,23 @@ export function sortMetrics<T extends { id: string; spec: MetricSpec }>(items: r
  *    cleanMerchant(merchant) === spec.merchant: NO_MATCH.
  */
 async function checkMetricFilters(dir: string, spec: MetricSpec): Promise<void> {
-  throw new Error("not implemented");
+  if (spec.category !== undefined) {
+    const customCategories = await readDataFile(dir, CATEGORIES_FILE);
+    const allCategories = [...(CATEGORIES as readonly string[]), ...customCategories];
+    if (!allCategories.includes(spec.category)) {
+      throw new ChangeError(400, NO_CATEGORY);
+    }
+  }
+
+  if (spec.merchant !== undefined) {
+    const data = await readDataSet(dir);
+    const hasMatch = data.transactions.some(
+      (tx) => cleanMerchant(tx.merchant) === spec.merchant
+    );
+    if (!hasMatch) {
+      throw new ChangeError(400, NO_MATCH);
+    }
+  }
 }
 // FACTORY:END check-metric-filters
 
@@ -88,7 +122,13 @@ async function checkMetricFilters(dir: string, spec: MetricSpec): Promise<void> 
  * of `saved` and `waiting` together already number MAX_METRICS or more. Else returns.
  */
 function checkMetricLimit(saved: string[], waiting: string[], name: string): void {
-  throw new Error("not implemented");
+  if (saved.includes(name) || waiting.includes(name)) {
+    return;
+  }
+  const distinctNames = new Set([...saved, ...waiting]);
+  if (distinctNames.size >= MAX_METRICS) {
+    throw new ChangeError(400, TOO_MANY_METRICS);
+  }
 }
 // FACTORY:END check-metric-limit
 
@@ -106,7 +146,46 @@ function checkMetricLimit(saved: string[], waiting: string[], name: string): voi
  * Resolves to { status: WAITING, proposalId }.
  */
 export function proposeMetric(dir: string, input: ProposeMetricInput): Promise<{ status: "waiting for the user's approval"; proposalId: string }> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    // 1. Check filters
+    await checkMetricFilters(dir, input);
+
+    // 2. Check if a saved metric has the same spec
+    const savedMetrics = await listMetrics(dir);
+    if (savedMetrics.some((m) => sameMetricSpec(m.spec, input))) {
+      throw new ChangeError(400, METRIC_EXISTS);
+    }
+
+    // 3. Check if a waiting metric proposal has the same spec
+    const proposals = await listProposals(dir);
+    const metricProposals = proposals.flatMap(({ id, proposal }) =>
+      proposal.kind === "metric" ? [{ id, metric: proposal.metric }] : []
+    );
+    const matchingProposal = metricProposals.find(
+      (p) => sameMetricSpec(p.metric, input)
+    );
+    if (matchingProposal) {
+      return { status: WAITING, proposalId: matchingProposal.id };
+    }
+
+    // 4. Check limit
+    const waitingNames = metricProposals.map((p) => p.metric.name);
+    const savedNames = savedMetrics.map((m) => m.spec.name);
+    checkMetricLimit(savedNames, waitingNames, input.name);
+
+    // 5. Write the new proposal
+    const proposalId = randomUUID();
+    await writeProposal(dir, proposalId, { kind: "metric", metric: input });
+
+    // 6. Delete other waiting metric proposals with the same name
+    for (const p of metricProposals) {
+      if (p.metric.name === input.name && p.id !== proposalId) {
+        await deleteProposal(dir, p.id);
+      }
+    }
+
+    return { status: WAITING, proposalId };
+  });
 }
 // FACTORY:END propose-metric
 
@@ -120,7 +199,28 @@ export function proposeMetric(dir: string, input: ProposeMetricInput): Promise<{
  * A waiting suggestion with that name stays.
  */
 export function addMetric(dir: string, input: AddMetricInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    // 1. Check filters
+    await checkMetricFilters(dir, input);
+
+    // 2. Check if a saved metric has that name
+    const savedMetrics = await listMetrics(dir);
+    if (savedMetrics.some((m) => m.spec.name === input.name)) {
+      throw new ChangeError(400, NAME_TAKEN);
+    }
+
+    // 3. Check limit
+    const proposals = await listProposals(dir);
+    const metricProposals = proposals.flatMap(({ id, proposal }) =>
+      proposal.kind === "metric" ? [{ id, metric: proposal.metric }] : []
+    );
+    const waitingNames = metricProposals.map((p) => p.metric.name);
+    const savedNames = savedMetrics.map((m) => m.spec.name);
+    checkMetricLimit(savedNames, waitingNames, input.name);
+
+    // 4. Write the metric
+    await writeMetric(dir, randomUUID(), input);
+  });
 }
 // FACTORY:END add-metric
 
@@ -132,7 +232,24 @@ export function addMetric(dir: string, input: AddMetricInput): Promise<void> {
  * randomUUID(); then delete the proposal.
  */
 export function approveMetric(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const proposals = await listProposals(dir);
+    const proposalMetrics = proposals.flatMap(({ id, proposal }) =>
+      proposal.kind === "metric" ? [{ id, metric: proposal.metric }] : []
+    );
+    const found = proposalMetrics.find((m) => m.id === id);
+
+    if (!found) {
+      throw new ChangeError(404, NO_PROPOSAL);
+    }
+
+    const savedMetrics = await listMetrics(dir);
+    const existing = savedMetrics.find((m) => m.spec.name === found.metric.name);
+    const metricId = existing ? existing.id : randomUUID();
+    await writeMetric(dir, metricId, found.metric);
+
+    await deleteProposal(dir, id);
+  });
 }
 // FACTORY:END approve-metric
 
@@ -143,7 +260,18 @@ export function approveMetric(dir: string, id: string): Promise<void> {
  * touching no file.
  */
 export function rejectMetric(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const proposals = await listProposals(dir);
+    const found = proposals.find(
+      (p) => p.id === id && p.proposal.kind === "metric",
+    );
+
+    if (!found) {
+      throw new ChangeError(404, NO_PROPOSAL);
+    }
+
+    await deleteProposal(dir, id);
+  });
 }
 // FACTORY:END reject-metric
 
@@ -153,7 +281,14 @@ export function rejectMetric(dir: string, id: string): Promise<void> {
  * ChangeError 404 NO_METRIC, touching nothing. Else deleteMetric.
  */
 export function removeMetric(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const metricIds = await listMetricIds(dir);
+    if (!metricIds.includes(id)) {
+      throw new ChangeError(404, NO_METRIC);
+    }
+
+    await deleteMetric(dir, id);
+  });
 }
 // FACTORY:END remove-metric
 
@@ -166,7 +301,32 @@ export function removeMetric(dir: string, id: string): Promise<void> {
  * through.
  */
 export async function readMetrics(dir: string, data: DataSet): Promise<Pick<Overview, "metrics" | "metricProposals">> {
-  throw new Error("not implemented");
+  const savedMetrics = await listMetrics(dir);
+  const proposals = await listProposals(dir);
+  const proposalMetrics = proposals.flatMap(({ id, proposal }) =>
+    proposal.kind === "metric" ? [{ id, metric: proposal.metric }] : []
+  );
+
+  const savedNames = new Set(savedMetrics.map((m) => m.spec.name));
+
+  const metrics = sortMetrics(
+    savedMetrics.map((m) => ({
+      id: m.id,
+      spec: m.spec,
+      result: metricResult(data, m.spec),
+    })),
+  );
+
+  const metricProposalsWithReplaces = sortMetrics(
+    proposalMetrics.map((p) => ({
+      id: p.id,
+      spec: p.metric,
+      result: metricResult(data, p.metric),
+      replaces: savedNames.has(p.metric.name),
+    })),
+  );
+
+  return { metrics, metricProposals: metricProposalsWithReplaces };
 }
 // FACTORY:END read-metrics
 
@@ -182,7 +342,45 @@ export async function readMetrics(dir: string, data: DataSet): Promise<Pick<Over
  * formatMetricValue("percent", percent); each stays null when the number is null.
  */
 export function metricReportEntry(spec: MetricSpec, result: MetricResult): MetricReportEntry {
-  throw new Error("not implemented");
+  const rows = result.rows.map((row) => {
+    if (spec.groupBy === "merchant") {
+      return {
+        group: null,
+        value: row.value !== null ? formatMetricValue(result.unit, row.value) : null,
+        percent: row.percent !== null ? formatMetricValue("percent", row.percent) : null,
+        untrusted: { merchant: row.name },
+      };
+    }
+    return {
+      group: row.name,
+      value: row.value !== null ? formatMetricValue(result.unit, row.value) : null,
+      percent: row.percent !== null ? formatMetricValue("percent", row.percent) : null,
+    };
+  });
+
+  const rest =
+    result.rest !== null
+      ? {
+          groups: result.rest.groups,
+          value: result.rest.value !== null ? formatMetricValue(result.unit, result.rest.value) : null,
+          percent: result.rest.percent !== null ? formatMetricValue("percent", result.rest.percent) : null,
+        }
+      : null;
+
+  return {
+    operation: spec.operation,
+    of: spec.of,
+    ratioTo: spec.ratioTo ?? null,
+    groupBy: spec.groupBy,
+    months: spec.months,
+    fullMonths: spec.fullMonths,
+    category: spec.category ?? null,
+    covers: result.months,
+    comparedWith: result.previousMonths,
+    rows,
+    rest,
+    untrusted: { name: spec.name, merchant: spec.merchant ?? null },
+  };
 }
 // FACTORY:END metric-report-entry
 
@@ -193,6 +391,12 @@ export function metricReportEntry(spec: MetricSpec, result: MetricResult): Metri
  * the same order. No ids. Storage errors pass through.
  */
 export async function metricsReport(dir: string): Promise<MetricsReport> {
-  throw new Error("not implemented");
+  const data = await readDataSet(dir);
+  const { metrics, metricProposals } = await readMetrics(dir, data);
+
+  return {
+    metrics: metrics.map((m) => metricReportEntry(m.spec, m.result)),
+    waiting: metricProposals.map((p) => metricReportEntry(p.spec, p.result)),
+  };
 }
 // FACTORY:END metrics-report

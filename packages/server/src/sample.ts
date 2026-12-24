@@ -690,7 +690,10 @@ async function clearDebtInputs(dir: string): Promise<void> {
  * listMetricIds (so damaged ones too, and no other file).
  */
 async function clearMetrics(dir: string): Promise<void> {
-  throw new Error("not implemented");
+  const ids = await listMetricIds(dir);
+  for (const id of ids) {
+    await deleteMetric(dir, id);
+  }
 }
 // FACTORY:END clear-metrics
 

@@ -292,13 +292,13 @@ describe("in the dashboard", () => {
     await wait(0);
   }
 
-  it("sits between Charts and the rules", async () => {
+  it("sits between the metrics and the rules", async () => {
     await open();
     current = overview(2, { rules: [{ merchant: "Shop", category: "fees", matching: 1 }] });
     await wait(2100);
     const all = headings();
     const at = all.indexOf("Suggested budgets and goals");
-    expect(all[at - 1]).toBe("Charts");
+    expect(all[at - 1]).toBe("Your metrics");
     expect(all[at + 1]).toBe("Your rules");
     expect(screen.getByText("Spent $120.00 in December 2026.")).toBeTruthy();
   });

@@ -33,7 +33,76 @@ type Props = FormProps & { proposals: OverviewMetricProposal[] };
  * Example: "Total money out in Dining at Bistro, by month, over the newest 3 full months".
  */
 export function metricSummary(spec: MetricSpec): string {
-  throw new Error("not implemented");
+  const { operation, of, ratioTo, groupBy, months, fullMonths, category, merchant } = spec;
+
+  // Part 1: operation + money descriptor
+  let x: string;
+  let prefix: string = "";
+  switch (operation) {
+    case "sum":
+      x = of === "in" ? "money in" : of === "out" ? "money out" : "net money";
+      prefix = "Total";
+      break;
+    case "average":
+      x = of === "in" ? "money in per month" : of === "out" ? "money out per month" : "net money per month";
+      prefix = "Average";
+      break;
+    case "count":
+      x = of === "net" ? "money in or out" : of === "in" ? "money in" : "money out";
+      prefix = "Number of transactions with";
+      break;
+    case "ratio":
+      x = of === "in" ? "money in" : of === "out" ? "money out" : "net money";
+      prefix = "";
+      break;
+    case "change":
+      x = of === "in" ? "money in" : of === "out" ? "money out" : "net money";
+      prefix = "Change in";
+      break;
+    default:
+      throw new Error("unknown operation");
+  }
+
+  let parts: string[] = [];
+  if (operation === "ratio") {
+    const shareOf = ratioTo === "in" ? "all money in" : "all money out";
+    parts.push(`${x.charAt(0).toUpperCase() + x.slice(1)} as a share of ${shareOf}`);
+  } else {
+    parts.push(`${prefix} ${x}`);
+  }
+
+  // Part 2: category and merchant
+  if (category !== undefined) {
+    parts.push(` in ${categoryLabel(category)}`);
+  }
+  if (merchant !== undefined) {
+    parts.push(` at ${merchant}`);
+  }
+
+  // Part 3: groupBy
+  if (groupBy !== "none") {
+    parts.push(`, by ${groupBy}`);
+  }
+
+  // Part 4: months
+  const monthText = months === 1 ? "month" : "months";
+  const fullText = fullMonths ? " full" : "";
+  if (months === 1) {
+    parts.push(`, over the newest${fullText} ${monthText}`);
+  } else {
+    parts.push(`, over the newest ${months}${fullText} ${monthText}`);
+  }
+
+  // Part 5: change comparison
+  if (operation === "change") {
+    if (months === 1) {
+      parts.push(", compared with the month before");
+    } else {
+      parts.push(`, compared with the ${months} months before`);
+    }
+  }
+
+  return parts.join("");
 }
 // FACTORY:END metric-summary
 
@@ -46,7 +115,30 @@ export function metricSummary(spec: MetricSpec): string {
  * percent > 0 + ")". A value of 0 has no sign: "$0.00 (0.0%)".
  */
 function metricValueText(spec: MetricSpec, unit: MetricResult["unit"], result: MetricValue): string {
-  throw new Error("not implemented");
+  if (result.value === null) {
+    return "Not available";
+  }
+
+  if (spec.operation !== "change") {
+    return formatMetricValue(unit, result.value);
+  }
+
+  // "change" operation
+  let amountStr = formatCents(result.value);
+  if (result.value > 0) {
+    amountStr = "+" + amountStr;
+  }
+
+  if (result.percent === null) {
+    return amountStr;
+  }
+
+  let percentStr = formatMetricValue("percent", result.percent);
+  if (result.percent > 0) {
+    percentStr = "+" + percentStr;
+  }
+
+  return `${amountStr} (${percentStr})`;
 }
 // FACTORY:END metric-value-text
 
@@ -68,7 +160,80 @@ function metricValueText(spec: MetricSpec, unit: MetricResult["unit"], result: M
  * Names are bank text: only ever React text. No style attribute.
  */
 function MetricResultView({ spec, result }: { spec: MetricSpec; result: MetricResult }): ReactElement {
-  throw new Error("not implemented");
+  if (result.months === null) {
+    return <p>Not enough data yet.</p>;
+  }
+
+  const { from, to } = result.months;
+  const monthsText = from === to ? formatMonth(from) : `${formatMonth(from)} to ${formatMonth(to)}`;
+
+  if (spec.groupBy === "none") {
+    return (
+      <>
+        <p className="note">{monthsText}</p>
+        <p className="metric-value">{metricValueText(spec, result.unit, result.rows[0]!)}</p>
+      </>
+    );
+  }
+
+  // For grouped metrics
+  const hasRows = result.rows.length > 0;
+  const hasRest = result.rest !== null;
+
+  if (!hasRows && !hasRest) {
+    return <p className="note">{monthsText}<p>Nothing to show for this period.</p></p>;
+  }
+
+  // Determine the header label based on groupBy
+  const headerLabel = spec.groupBy === "month" ? "Month" : spec.groupBy === "category" ? "Category" : "Merchant";
+
+  // Helper to get the display name for a row
+  const getRowName = (name: string | null): string => {
+    if (spec.groupBy === "month") {
+      return formatMonth(name!);
+    }
+    if (spec.groupBy === "category") {
+      return categoryLabel(name);
+    }
+    // merchant
+    return name ?? "No merchant";
+  };
+
+  // Helper to get the key for a row
+  const getRowKey = (name: string | null): string => {
+    if (name === null) return "none";
+    return `name:${name}`;
+  };
+
+  return (
+    <>
+      <p className="note">{monthsText}</p>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label={spec.name}>
+          <thead>
+            <tr>
+              <th scope="col">{headerLabel}</th>
+              <th scope="col" className="amount">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.rows.map((row) => (
+              <tr key={getRowKey(row.name)}>
+                <th scope="row">{getRowName(row.name)}</th>
+                <td className="amount">{metricValueText(spec, result.unit, row)}</td>
+              </tr>
+            ))}
+            {result.rest !== null && (
+              <tr key="rest">
+                <th scope="row">All others ({result.rest.groups})</th>
+                <td className="amount">{metricValueText(spec, result.unit, result.rest)}</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 // FACTORY:END metric-result-view
 
@@ -83,7 +248,28 @@ function MetricResultView({ spec, result }: { spec: MetricSpec; result: MetricRe
  * aria-disabled="true" (never the disabled attribute) and clicks do nothing.
  */
 function MetricCard({ metric, saving, onChange }: Saving & { metric: OverviewMetric }): ReactElement {
-  throw new Error("not implemented");
+  const remove = () => {
+    if (saving) return;
+    onChange("/api/metrics/remove", { id: metric.id });
+  };
+
+  return (
+    <figure className="chart-card">
+      <figcaption>
+        <strong>{metric.spec.name}</strong>
+        <p className="note">{metricSummary(metric.spec)}</p>
+      </figcaption>
+      <MetricResultView spec={metric.spec} result={metric.result} />
+      <button
+        type="button"
+        aria-label={`Remove metric ${metric.spec.name}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={remove}
+      >
+        Remove
+      </button>
+    </figure>
+  );
 }
 // FACTORY:END metric-card
 
@@ -97,7 +283,44 @@ function MetricCard({ metric, saving, onChange }: Saving & { metric: OverviewMet
  * `saving` both have aria-disabled="true" (never disabled) and clicks do nothing.
  */
 function MetricSuggestion({ proposal, saving, onChange }: Saving & { proposal: OverviewMetricProposal }): ReactElement {
-  throw new Error("not implemented");
+  const approve = () => {
+    if (saving) return;
+    onChange("/api/metrics/approve", { id: proposal.id });
+  };
+
+  const reject = () => {
+    if (saving) return;
+    onChange("/api/metrics/reject", { id: proposal.id });
+  };
+
+  return (
+    <figure className="chart-card">
+      <figcaption>
+        <strong>{proposal.spec.name}</strong>
+        <p className="note">{metricSummary(proposal.spec)}</p>
+      </figcaption>
+      <MetricResultView spec={proposal.spec} result={proposal.result} />
+      {proposal.replaces && (
+        <p className="note">Replaces your current metric with this name.</p>
+      )}
+      <button
+        type="button"
+        aria-label={`Approve metric ${proposal.spec.name}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={approve}
+      >
+        Approve
+      </button>
+      <button
+        type="button"
+        aria-label={`Reject metric ${proposal.spec.name}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={reject}
+      >
+        Reject
+      </button>
+    </figure>
+  );
 }
 // FACTORY:END metric-suggestion
 
@@ -138,7 +361,250 @@ function MetricSuggestion({ proposal, saving, onChange }: Saving & { proposal: O
  * when one appears.
  */
 function MetricForm({ metrics, categories, transactions, saving, onChange }: FormProps): ReactElement {
-  throw new Error("not implemented");
+  const [name, setName] = useState("");
+  const [operation, setOperation] = useState<"sum" | "average" | "count" | "ratio" | "change">("sum");
+  const [of, setOf] = useState<"in" | "out" | "net">("out");
+  const [ratioTo, setRatioTo] = useState<"in" | "out">("in");
+  const [groupBy, setGroupBy] = useState<"none" | "month" | "category" | "merchant">("none");
+  const [category, setCategory] = useState("");
+  const [merchant, setMerchant] = useState("");
+  const [months, setMonths] = useState("3");
+  const [fullMonths, setFullMonths] = useState(true);
+  const [submittedName, setSubmittedName] = useState<string | null>(null);
+
+  const [nameBad, setNameBad] = useState(false);
+  const [monthsBad, setMonthsBad] = useState(false);
+
+  const nameId = useId();
+  const monthsId = useId();
+
+  // When Calculate or Of changes, reset groupBy if the current value is no longer allowed
+  const allowed = allowedGroupings(operation, of);
+  if (!allowed.includes(groupBy)) {
+    setGroupBy("none");
+  }
+
+  // Compute distinct merchants once
+  const merchants = Array.from(
+    new Set(
+      transactions
+        .map((t) => cleanMerchant(t.merchant))
+        .filter((m): m is string => m != null)
+    )
+  )
+    .sort()
+    .filter((m) => m !== "__proto__");
+
+  // Compute allowed built-in categories (excluding transfer, card_payment, loan_payment)
+  const allowedCategories = CATEGORIES.filter(
+    (c) => c !== "transfer" && c !== "card_payment" && c !== "loan_payment"
+  );
+
+  // Reset when a metric with the submitted name appears
+  useEffect(() => {
+    if (submittedName && metrics.some((m) => m.spec.name === submittedName)) {
+      setName("");
+      setOperation("sum");
+      setOf("out");
+      setRatioTo("in");
+      setGroupBy("none");
+      setCategory("");
+      setMerchant("");
+      setMonths("3");
+      setFullMonths(true);
+      setSubmittedName(null);
+    }
+  }, [metrics, submittedName]);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+
+    const trimmedName = name.trim();
+    const trimmedMonths = months.trim();
+
+    const nameBadLocal =
+      trimmedName === "" ||
+      trimmedName.length > 60 ||
+      cleanBankText(trimmedName) !== trimmedName;
+    const monthsNum = parseInt(trimmedMonths, 10);
+    const monthsBadLocal =
+      trimmedMonths === "" ||
+      !/^\d+$/.test(trimmedMonths) ||
+      monthsNum < 1 ||
+      monthsNum > 36;
+
+    setNameBad(nameBadLocal);
+    setMonthsBad(monthsBadLocal);
+
+    if (nameBadLocal || monthsBadLocal) {
+      return;
+    }
+
+    const payload: MetricSpec = {
+      name: trimmedName,
+      operation,
+      of,
+      groupBy,
+      months: monthsNum,
+      fullMonths,
+    };
+
+    if (operation === "ratio") {
+      payload.ratioTo = ratioTo;
+    }
+
+    if (category) {
+      payload.category = category;
+    }
+
+    if (merchant) {
+      payload.merchant = merchant;
+    }
+
+    // Remember the name only if no metric already has it
+    if (!metrics.some((m) => m.spec.name === trimmedName)) {
+      setSubmittedName(trimmedName);
+    }
+
+    onChange("/api/metrics/add", payload);
+  };
+
+  return (
+    <details>
+      <summary>Add a metric</summary>
+      <form className="plan-form" noValidate onSubmit={handleSubmit}>
+        <label>
+          Name
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            aria-invalid={nameBad ? "true" : undefined}
+            aria-describedby={nameBad ? nameId : undefined}
+          />
+        </label>
+        {nameBad && <p role="alert" id={nameId}>{BAD_NAME}</p>}
+
+        <label>
+          Calculate
+          <select
+            value={operation}
+            onChange={(e) => setOperation(e.target.value as typeof operation)}
+          >
+            <option value="sum">Total</option>
+            <option value="average">Average per month</option>
+            <option value="count">Number of transactions</option>
+            <option value="ratio">Share</option>
+            <option value="change">Change</option>
+          </select>
+        </label>
+
+        <label>
+          Of
+          <select
+            value={of}
+            onChange={(e) => setOf(e.target.value as typeof of)}
+          >
+            <option value="in">Money in</option>
+            <option value="out">Money out</option>
+            <option value="net">Net</option>
+          </select>
+        </label>
+
+        {operation === "ratio" && (
+          <label>
+            As a share of
+            <select
+              value={ratioTo}
+              onChange={(e) => setRatioTo(e.target.value as typeof ratioTo)}
+            >
+              <option value="in">All money in</option>
+              <option value="out">All money out</option>
+            </select>
+          </label>
+        )}
+
+        <label>
+          Group by
+          <select
+            value={groupBy}
+            onChange={(e) => setGroupBy(e.target.value as typeof groupBy)}
+          >
+            {allowed.map((g) => (
+              <option key={g} value={g}>
+                {g === "none" ? "Nothing" : g === "month" ? "Month" : g === "category" ? "Category" : "Merchant"}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Category
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+          >
+            <option value="">All</option>
+            {allowedCategories.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+            {categories.map((c) => (
+              <option key={c} value={c}>
+                {categoryLabel(c)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Merchant
+          <select
+            value={merchant}
+            onChange={(e) => setMerchant(e.target.value)}
+          >
+            <option value="">All</option>
+            {merchants.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label>
+          Months
+          <input
+            type="text"
+            inputMode="numeric"
+            value={months}
+            onChange={(e) => setMonths(e.target.value)}
+            aria-invalid={monthsBad ? "true" : undefined}
+            aria-describedby={monthsBad ? monthsId : undefined}
+          />
+        </label>
+        {monthsBad && <p role="alert" id={monthsId}>{BAD_MONTHS}</p>}
+
+        <label>
+          Only full months
+          <input
+            type="checkbox"
+            checked={fullMonths}
+            onChange={(e) => setFullMonths(e.target.checked)}
+          />
+        </label>
+
+        <button
+          type="submit"
+          aria-disabled={saving ? "true" : undefined}
+        >
+          Add metric
+        </button>
+      </form>
+    </details>
+  );
 }
 // FACTORY:END metric-form
 
@@ -159,6 +625,28 @@ function MetricForm({ metrics, categories, transactions, saving, onChange }: For
  * </section>
  */
 export function MetricsSection({ metrics, proposals, categories, transactions, saving, onChange }: Props): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <section aria-labelledby="metrics-heading">
+        <h2 id="metrics-heading">Your metrics</h2>
+        {metrics.length === 0 ? (
+          <p className="note">No metrics yet. Add one below, or ask your agent for one, such as "track the share of my income I save".</p>
+        ) : (
+          metrics.map((m) => (
+            <MetricCard key={m.id} metric={m} saving={saving} onChange={onChange} />
+          ))
+        )}
+        <MetricForm metrics={metrics} categories={categories} transactions={transactions} saving={saving} onChange={onChange} />
+      </section>
+      {proposals.length > 0 && (
+        <section aria-labelledby="suggested-metrics-heading">
+          <h2 id="suggested-metrics-heading">Suggested metrics</h2>
+          {proposals.map((p) => (
+            <MetricSuggestion key={p.id} proposal={p} saving={saving} onChange={onChange} />
+          ))}
+        </section>
+      )}
+    </>
+  );
 }
 // FACTORY:END metrics-section

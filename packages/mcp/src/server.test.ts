@@ -291,6 +291,7 @@ describe("createMcpServer", () => {
       propose_merchant_rule: { merchant: "Shop", category: "fees" },
       propose_budget: { category: "dining", monthlyLimit: "450.00" },
       propose_goal: { name: "Vacation", targetAmount: "5000.00" },
+      propose_metric: { name: "Spent", operation: "sum", of: "out" },
     };
     for (const name of ALL) {
       expect(await call(name, args[name])).toEqual({ content: [{ type: "text", text: NOT_RUNNING }], isError: true });

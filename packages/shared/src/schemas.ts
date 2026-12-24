@@ -231,7 +231,21 @@ export type MetricShape = {
  * Each message says the rule in words.
  */
 export function checkMetricFields(value: MetricShape, ctx: z.RefinementCtx): void {
-  throw new Error("not implemented");
+  // Rule 1: "ratio" operation requires ratioTo
+  if (value.operation === "ratio" && value.ratioTo === undefined) {
+    ctx.addIssue({ code: "custom", path: ["ratioTo"], message: '"ratio" operation requires ratioTo' });
+  }
+
+  // Rule 2: non-"ratio" operations must not have ratioTo
+  if (value.operation !== "ratio" && value.ratioTo !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["ratioTo"], message: 'ratioTo is only allowed for "ratio" operation' });
+  }
+
+  // Rule 3: groupBy must be in the allowed groupings for this operation and of
+  const allowed = allowedGroupings(value.operation, value.of);
+  if (!allowed.includes(value.groupBy)) {
+    ctx.addIssue({ code: "custom", path: ["groupBy"], message: `groupBy "${value.groupBy}" is not allowed for operation "${value.operation}" and of "${value.of}"` });
+  }
 }
 // FACTORY:END check-metric-fields
 

@@ -162,7 +162,41 @@ async function applyDebtChange(dir: string, path: string, data: unknown): Promis
  * here; applyChange handles them.
  */
 async function applyMetricChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/agent/propose-metric") {
+    const result = proposeMetricInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    const reply = await proposeMetric(dir, result.data);
+    return { status: 200, body: JSON.stringify(reply) };
+  }
+  if (path === "/api/metrics/add") {
+    const result = addMetricInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await addMetric(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/approve") {
+    const result = proposalIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/reject") {
+    const result = proposalIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await rejectMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/metrics/remove") {
+    const result = metricIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeMetric(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
 }
 // FACTORY:END apply-metric-change
 

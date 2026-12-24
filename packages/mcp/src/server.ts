@@ -211,7 +211,10 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
  * Reads nothing and contacts nothing while registering.
  */
 function registerMetricTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("propose_metric", { description: DESCRIPTIONS.propose_metric, inputSchema: proposeMetricInput, annotations: CHANGES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "propose-metric", args)));
+  server.registerTool("get_metrics", { description: DESCRIPTIONS.get_metrics, inputSchema: metricsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "metrics", args)));
 }
 // FACTORY:END register-metric-tools
 
