@@ -33,7 +33,6 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
   }
 }
 
-// FACTORY:BEGIN create-app-chat
 /**
  * The dashboard's chat: createChat with a start function that calls startClaude({ env:
  * process.env, dataDir, agentDir, ...events }), where agentDir is the repository's agent folder
@@ -46,9 +45,7 @@ function createAppChat(dataDir: string): Chat {
     startClaude({ env: process.env, dataDir, agentDir, ...events }),
   );
 }
-// FACTORY:END create-app-chat
 
-// FACTORY:BEGIN stop-app
 /**
  * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await
  * chat.close() (ends Claude's processes); await server.close().
@@ -58,7 +55,6 @@ async function stopApp(chat: Chat, server: RunningServer, dataDir: string, agent
   await chat.close();
   await server.close();
 }
-// FACTORY:END stop-app
 
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then

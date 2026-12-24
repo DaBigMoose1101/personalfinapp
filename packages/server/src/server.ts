@@ -245,7 +245,6 @@ async function respondToChange(
   }
 }
 
-// FACTORY:BEGIN respond-to-chat
 /**
  * Answers a request to one of CHAT_ROUTES that has passed the Host and Origin checks. Every
  * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
@@ -323,7 +322,6 @@ async function respondToChat(
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
   }
 }
-// FACTORY:END respond-to-chat
 
 /**
  * Serves one request. Checks, in order:

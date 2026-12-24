@@ -43,7 +43,6 @@ export type StartOptions = {
   onExit(): void;
 };
 
-// FACTORY:BEGIN agent-env
 /**
  * The agent process's whole environment: each name in ENV_ALLOWED whose value in `source` is a
  * non-empty string, plus every entry of ENV_FIXED (ENV_FIXED wins). Nothing else passes.
@@ -62,9 +61,7 @@ export function agentEnv(source: NodeJS.ProcessEnv): Record<string, string> {
   }
   return result;
 }
-// FACTORY:END agent-env
 
-// FACTORY:BEGIN our-tool-name
 /**
  * The app's tool named by `toolName`: if it is exactly TOOL_PREFIX followed by one of
  * AGENT_TOOL_NAMES (case-sensitive, nothing before or after), that name; else undefined.
@@ -78,9 +75,7 @@ export function ourToolName(toolName: string | undefined): AgentToolName | undef
   }
   return undefined;
 }
-// FACTORY:END our-tool-name
 
-// FACTORY:BEGIN decide-permission
 /**
  * Answers a permission request. The wanted kind is "allow_once" if ourToolName(toolName) is
  * defined, else "reject_once". Returns { outcome: "selected", optionId } of the first option
@@ -93,9 +88,7 @@ export function decidePermission(toolName: string | undefined, options: Permissi
   if (found) return { outcome: "selected", optionId: found.optionId };
   return { outcome: "cancelled" };
 }
-// FACTORY:END decide-permission
 
-// FACTORY:BEGIN tool-name-from-meta
 /**
  * The adapter's structured tool name: meta.claudeCode.toolName when `meta` is an object,
  * meta.claudeCode is an object and toolName is a string; else undefined. `meta` is untrusted
@@ -109,9 +102,7 @@ export function toolNameFromMeta(meta: unknown): string | undefined {
   if (typeof tn === "string") return tn;
   return undefined;
 }
-// FACTORY:END tool-name-from-meta
 
-// FACTORY:BEGIN guard-input
 /**
  * The user's text as it is safe to give Claude, which otherwise acts on some of it itself:
  * 1. Claude attaches a file for "@<path>". So a space is inserted after every "@" that is not
@@ -129,7 +120,6 @@ export function guardInput(text: string): string {
   }
   return result;
 }
-// FACTORY:END guard-input
 
 /**
  * What session/new sends as _meta. `instructions` is the text of agent/AGENTS.md.
@@ -155,7 +145,6 @@ function sessionMeta(instructions: string): Record<string, unknown> {
   };
 }
 
-// FACTORY:BEGIN with-deadline
 /**
  * Settles as `promise` does, but rejects with new Error("timed out") if it has not settled
  * within `ms` milliseconds. The timer is cleared when the promise settles first. A later
@@ -172,9 +161,7 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
     if (timer !== undefined) clearTimeout(timer);
   });
 }
-// FACTORY:END with-deadline
 
-// FACTORY:BEGIN to-chat-error
 /**
  * The error startClaude or prompt() rejects with, given any thrown value: if it is an object
  * whose `code` is AUTH_REQUIRED, new SignInError(SIGN_IN); else new ChatError(NOT_STARTED).
@@ -190,9 +177,7 @@ export function toChatError(error: unknown): ChatError {
   }
   return new ChatError(NOT_STARTED);
 }
-// FACTORY:END to-chat-error
 
-// FACTORY:BEGIN spawn-adapter
 /**
  * Starts the installed adapter as a child process, never through npx, PATH or a shell:
  * spawn(process.execPath, [bin], { cwd: agentDir, env: agentEnv(env), detached: true,
@@ -218,9 +203,7 @@ function spawnAdapter(env: NodeJS.ProcessEnv, agentDir: string): ChildProcess {
   child.stdin?.on("error", () => {});
   return child;
 }
-// FACTORY:END spawn-adapter
 
-// FACTORY:BEGIN kill-group
 /**
  * Ends the child and everything it started (it leads its own process group). Never rejects.
  * If child.pid is undefined (the spawn failed), resolves at once. Otherwise:
@@ -278,9 +261,7 @@ export function killGroup(child: ChildProcess): Promise<void> {
     }, KILL_AFTER_MS);
   });
 }
-// FACTORY:END kill-group
 
-// FACTORY:BEGIN connect-client
 /**
  * The ACP connection to the child:
  * app.connect(acp.ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as
@@ -343,9 +324,7 @@ export function connectClient(child: ChildProcess, events: Pick<StartOptions, "o
     ),
   );
 }
-// FACTORY:END connect-client
 
-// FACTORY:BEGIN open-session
 /**
  * Sets up the one session and resolves to its id. In order, with connection.agent.request:
  * - acp.methods.agent.initialize, { protocolVersion: acp.PROTOCOL_VERSION,
@@ -380,9 +359,7 @@ async function openSession(connection: acp.ClientConnection, agentDir: string, d
   });
   return sessionId;
 }
-// FACTORY:END open-session
 
-// FACTORY:BEGIN start-claude
 /**
  * Starts the adapter and one session, and resolves to the AgentProcess.
  * Startup: child = spawnAdapter(options.env, options.agentDir); connection =
@@ -481,4 +458,3 @@ export async function startClaude(options: StartOptions): Promise<AgentProcess> 
     throw toChatError(error);
   }
 }
-// FACTORY:END start-claude

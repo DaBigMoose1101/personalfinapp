@@ -76,7 +76,6 @@ class ChatSession implements Chat {
     this.start = start;
   }
 
-  // FACTORY:BEGIN chat-state
   /**
    * A copy of the conversation: status "working" while this.turn is not null, else "idle";
    * messages is a new array of new (shallow-copied) objects; error is this.error. Changing the
@@ -89,9 +88,7 @@ class ChatSession implements Chat {
       error: this.error,
     };
   }
-  // FACTORY:END chat-state
 
-  // FACTORY:BEGIN chat-add-message
   /** Appends `message`, then drops the oldest messages so that at most MAX_MESSAGES remain. */
   private addMessage(message: ChatMessage): void {
     this.messages.push(message);
@@ -99,9 +96,7 @@ class ChatSession implements Chat {
       this.messages.shift();
     }
   }
-  // FACTORY:END chat-add-message
 
-  // FACTORY:BEGIN chat-add-text
   /**
    * Adds text from the agent. If the last message has role "agent", its text becomes
    * (old + text).slice(0, MAX_MESSAGE_CHARS); otherwise this.addMessage a new
@@ -116,9 +111,7 @@ class ChatSession implements Chat {
       this.addMessage({ role: "agent", text: truncated });
     }
   }
-  // FACTORY:END chat-add-text
 
-  // FACTORY:BEGIN chat-new-slot
   /**
    * Starts an agent and returns its slot (does not assign this.slot). The slot's `agent` is
    * new Promise((resolve) => resolve(this.start(events))), so a synchronous throw becomes a
@@ -155,9 +148,7 @@ class ChatSession implements Chat {
     slot.agent.catch(() => {});
     return slot;
   }
-  // FACTORY:END chat-new-slot
 
-  // FACTORY:BEGIN chat-discard
   /**
    * Closes a slot's agent. If this.slot is `slot`, sets this.slot = null at once. Returns a
    * promise that awaits slot.agent and then its close(); it never rejects (a failed start or
@@ -174,9 +165,7 @@ class ChatSession implements Chat {
     p.then(() => this.closing.delete(p));
     return p;
   }
-  // FACTORY:END chat-discard
 
-  // FACTORY:BEGIN chat-finish
   /**
    * Ends `turn` with `error`: only if this.turn is `turn`, clears turn.timer with clearTimeout,
    * sets this.turn = null and this.error = error. Otherwise does nothing.
@@ -189,9 +178,7 @@ class ChatSession implements Chat {
     this.turn = null;
     this.error = error;
   }
-  // FACTORY:END chat-finish
 
-  // FACTORY:BEGIN chat-run-turn
   /**
    * Answers one message. Never rejects. After every await, if this.turn is no longer `turn`,
    * return without doing anything else (except that a failed start still clears its slot).
@@ -240,9 +227,7 @@ class ChatSession implements Chat {
       this.finish(turn, turn.stopped ? null : error instanceof SignInError ? SIGN_IN : UNEXPECTED_EXIT);
     }
   }
-  // FACTORY:END chat-run-turn
 
-  // FACTORY:BEGIN chat-send
   /**
    * Takes a message and returns at once with this.state(). In order:
    * - this.closed: throw new ChatError(CLOSED, 409);
@@ -268,9 +253,7 @@ class ChatSession implements Chat {
     void this.runTurn(this.turn, text);
     return this.state();
   }
-  // FACTORY:END chat-send
 
-  // FACTORY:BEGIN chat-stop
   /**
    * Stops the current turn and returns this.state(). Does nothing if there is no turn or it is
    * already stopped. Else sets turn.stopped = true and:
@@ -296,9 +279,7 @@ class ChatSession implements Chat {
     }
     return this.state();
   }
-  // FACTORY:END chat-stop
 
-  // FACTORY:BEGIN chat-reset
   /**
    * New chat. Synchronously (before any await): if there is a turn, clearTimeout(its timer) and
    * set this.turn = null; set this.messages = [] and this.error = null; if there is a slot,
@@ -326,9 +307,7 @@ class ChatSession implements Chat {
     }
     return this.state();
   }
-  // FACTORY:END chat-reset
 
-  // FACTORY:BEGIN chat-close
   /**
    * Shuts down, for good: sets this.closed = true; ends any turn with this.finish(turn, null);
    * discards the slot if there is one (also an agent still starting); then
@@ -347,12 +326,9 @@ class ChatSession implements Chat {
     // then await Promise.all([...this.closing]). Safe to call more than once. Never rejects.
     await Promise.all([...this.closing]);
   }
-  // FACTORY:END chat-close
 }
 
-// FACTORY:BEGIN create-chat
 /** A new, empty chat that starts its agent with `start`: return new ChatSession(start). */
 export function createChat(start: StartAgent): Chat {
   return new ChatSession(start);
 }
-// FACTORY:END create-chat

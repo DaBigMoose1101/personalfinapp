@@ -21,7 +21,6 @@ export type ChatControls = {
   reset(): void;
 };
 
-// FACTORY:BEGIN request-chat
 /**
  * One chat request. With `body` undefined: a GET of `path` with the header Authorization:
  * "Bearer <token>". Otherwise a POST with also "Content-Type": "application/json" and
@@ -52,9 +51,7 @@ export async function requestChat(token: string, path: string, body: unknown, si
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END request-chat
 
-// FACTORY:BEGIN use-chat
 /**
  * A React hook for the conversation. With a null token it makes no request and send resolves
  * false. Otherwise, in an effect on [token], it loads GET "/api/chat" once. After each reply that
@@ -218,4 +215,3 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
 
   return { chat, problem, send, stop, reset };
 }
-// FACTORY:END use-chat

@@ -18,7 +18,6 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   remove_chart: "Removed a chart",
 };
 
-// FACTORY:BEGIN chat-log
 /**
  * <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0}> holding, in order:
  * - a "user" or "agent" message: <div className="chat-message chat-<role>"> with
@@ -69,9 +68,7 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
     </div>
   );
 }
-// FACTORY:END chat-log
 
-// FACTORY:BEGIN chat-section
 /**
  * <section className="chat" aria-labelledby="chat-heading"> with, in order:
  * - <h2 id="chat-heading">Ask Claude</h2>
@@ -158,4 +155,3 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
     </section>
   );
 }
-// FACTORY:END chat-section
