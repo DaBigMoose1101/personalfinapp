@@ -171,7 +171,7 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Ask Claude", "Accounts", "Money in and out", "Spending by category", "Charts", "Your categories", "Transactions",
+      "Ask Claude", "Accounts", "Money in and out", "Cash forecast", "Spending by category", "Charts", "Your categories", "Transactions",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });

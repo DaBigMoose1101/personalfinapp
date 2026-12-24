@@ -22,7 +22,10 @@ const UNAVAILABLE = {
  * "out" (12000 gives "-$120.00"). amountCents is positive.
  */
 function signedAmount(direction: Direction, amountCents: number): string {
-  throw new Error("not implemented");
+  if (direction === "in") {
+    return formatCents(amountCents);
+  }
+  return formatCents(-amountCents);
 }
 // FACTORY:END signed-amount
 
@@ -47,7 +50,70 @@ function signedAmount(direction: Direction, amountCents: number): string {
  * Names are bank text: only ever React text. No inline styles.
  */
 function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast }): ReactElement {
-  throw new Error("not implemented");
+  const { lowest, points, upcoming, assumptions } = forecast;
+
+  return (
+    <>
+      <p className="note">An estimate for the 90 days after {formatDay(asOf)}.</p>
+      <p>Lowest point: {formatCents(lowest.balanceCents)} on {formatDay(lowest.date)}.</p>
+      {lowest.balanceCents < 0 && <p>You could run short of cash.</p>}
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="Cash forecast">
+          <thead>
+            <tr>
+              <th scope="col">By</th>
+              <th scope="col" className="amount">Money in</th>
+              <th scope="col" className="amount">Bills</th>
+              <th scope="col" className="amount">Other spending</th>
+              <th scope="col" className="amount">Cash left</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((p) => (
+              <tr key={p.days}>
+                <th scope="row">{formatDay(p.date)}</th>
+                <td className="amount">{formatCents(p.inCents)}</td>
+                <td className="amount">{formatCents(p.billsCents)}</td>
+                <td className="amount">{formatCents(p.otherCents)}</td>
+                <td className="amount">{formatCents(p.balanceCents)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>What this assumes</h3>
+      <ul>
+        {assumptions.map((a) => (
+          <li key={a}>{a}</li>
+        ))}
+      </ul>
+      <h3>Expected in the next 30 days</h3>
+      {upcoming.length === 0 ? (
+        <p>Nothing recurring is expected.</p>
+      ) : (
+        <div className="table-scroll" tabIndex={0}>
+          <table aria-label="Expected in the next 30 days">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Name</th>
+                <th scope="col" className="amount">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {upcoming.map((item, idx) => (
+                <tr key={idx}>
+                  <th scope="row">{formatDay(item.date)}</th>
+                  <td>{item.name}</td>
+                  <td className="amount">{signedAmount(item.direction, item.amountCents)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
 }
 // FACTORY:END forecast-details
 
@@ -64,7 +130,39 @@ function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast 
  * Names are bank text: only ever React text. No inline styles.
  */
 function RecurringTable({ recurring }: { recurring: Recurring[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section aria-labelledby="recurring-heading">
+      <h2 id="recurring-heading">Recurring income and bills</h2>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="Recurring income and bills">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Category</th>
+              <th scope="col">Repeats</th>
+              <th scope="col" className="amount">Usual amount</th>
+              <th scope="col">Last</th>
+              <th scope="col">Next</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recurring.map((item) => (
+              <tr key={`${item.direction}-${item.name}`}>
+                <th scope="row">{item.name}</th>
+                <td>{categoryLabel(item.category)}</td>
+                <td>{REPEATS[item.every]}</td>
+                <td className="amount">
+                  {item.varies ? `about ` : ""}{signedAmount(item.direction, item.amountCents)}
+                </td>
+                <td>{formatDay(item.lastDate)}</td>
+                <td>{formatDay(item.nextDate)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 // FACTORY:END recurring-table
 
@@ -78,6 +176,18 @@ function RecurringTable({ recurring }: { recurring: Recurring[] }): ReactElement
  * 2. only if forecast.recurring is not empty: <RecurringTable recurring={forecast.recurring} />
  */
 export function ForecastSection({ forecast }: { forecast: CashForecast }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <section aria-labelledby="forecast-heading">
+        <h2 id="forecast-heading">Cash forecast</h2>
+        {forecast.forecast && forecast.asOf ? (
+          <ForecastDetails asOf={forecast.asOf} forecast={forecast.forecast} />
+        ) : (
+          <p>{UNAVAILABLE[forecast.unavailable ?? "short-history"]}</p>
+        )}
+      </section>
+      {forecast.recurring.length > 0 && <RecurringTable recurring={forecast.recurring} />}
+    </>
+  );
 }
 // FACTORY:END forecast-section

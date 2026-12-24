@@ -538,6 +538,49 @@ export function categoriesReport(
  * are copied. forecast is null when cashForecast's is null. Changes none of its inputs.
  */
 export function forecastReport(data: DataSet): ForecastReport {
-  throw new Error("not implemented");
+  const cf = cashForecast(data);
+
+  const recurring = cf.recurring.map((item) => ({
+    direction: item.direction,
+    category: item.category,
+    every: item.every,
+    amount: formatCents(item.amountCents),
+    varies: item.varies,
+    lastDate: item.lastDate,
+    nextDate: item.nextDate,
+    untrusted: { name: item.name },
+  }));
+
+  const forecast = cf.forecast === null
+    ? null
+    : {
+        start: formatCents(cf.forecast.startCents),
+        points: cf.forecast.points.map((p) => ({
+          days: p.days,
+          date: p.date,
+          in: formatCents(p.inCents),
+          bills: formatCents(p.billsCents),
+          other: formatCents(p.otherCents),
+          balance: formatCents(p.balanceCents),
+        })),
+        lowest: {
+          date: cf.forecast.lowest.date,
+          balance: formatCents(cf.forecast.lowest.balanceCents),
+        },
+        upcoming: cf.forecast.upcoming.map((u) => ({
+          date: u.date,
+          direction: u.direction,
+          amount: formatCents(u.amountCents),
+          untrusted: { name: u.name },
+        })),
+        assumptions: [...cf.forecast.assumptions],
+      };
+
+  return {
+    asOf: cf.asOf,
+    unavailable: cf.unavailable,
+    recurring,
+    forecast,
+  };
 }
 // FACTORY:END forecast-report

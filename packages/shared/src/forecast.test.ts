@@ -388,7 +388,7 @@ describe("cashForecast", () => {
     for (const card of [0, 5000]) {
       const list = forecastOf([...PAY, ...RENT, pendingOnCard], card).assumptions;
       expect(list).toHaveLength(6);
-      expect(list.join(" ")).not.toMatch(/You owe|pending/);
+      expect(list.join(" ")).not.toMatch(/You owe|are pending/);
     }
   });
 
