@@ -1,0 +1,70 @@
+{
+ "functions": [
+  {
+   "id": "main-income",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "savings-data",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-items",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "later-bills",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-assumptions",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "spending-limit",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-summary",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "limit-numbers",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-counted",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "limit-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  }
+ ]
+}

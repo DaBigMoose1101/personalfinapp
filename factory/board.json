@@ -159,6 +159,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "011-spending-limits",
+      "title": "Daily and weekly spending limits",
+      "branch": "factory/011-spending-limits",
+      "builder": "adf1b1527e664d52d",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
