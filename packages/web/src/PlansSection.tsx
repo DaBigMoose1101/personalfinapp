@@ -11,6 +11,7 @@ import type { Change } from "./changes.ts";
 import { categoryLabel, formatDay, formatMonth } from "./format.ts";
 
 const BAD_AMOUNT = "Enter an amount from $0.01 to $10,000,000.00.";
+const BAD_DATE = "Enter a full date, or clear the field for no date.";
 
 type Saving = { saving: boolean; onChange: Change };
 type Props = Saving & {
@@ -172,6 +173,10 @@ export function BudgetSuggestion({
  * focus, error and aria attributes) and <label>Target date (optional) <input type="date"></label>
  * starting as targetDate ?? "". Submit sends { id, targetAmount: text.trim(), targetDate: the
  * date field's value, or null when empty }. The name is bank-derived text: only ever React text.
+ * A half-typed or impossible date has value "" but validity.badInput true (read it from a ref on
+ * the date input at submit). Then send nothing and show <p role="alert" id={`date-error-${id}`}>
+ * with BAD_DATE, give the date input aria-invalid="true" and aria-describedby that id. The amount
+ * is checked too, so both errors can show at once. Opening or cancelling the form clears both.
  */
 export function GoalSuggestion({
   proposal,
@@ -182,7 +187,9 @@ export function GoalSuggestion({
   const [amountValue, setAmountValue] = useState("");
   const [dateValue, setDateValue] = useState("");
   const [error, setError] = useState(false);
+  const [dateError, setDateError] = useState(false);
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const dateInputRef = useRef<HTMLInputElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const cancelled = useRef(false);
   const { id, name, targetCents, targetDate, current } = proposal;
@@ -204,6 +211,7 @@ export function GoalSuggestion({
     setAmountValue(formatCents(targetCents).slice(1));
     setDateValue(targetDate ?? "");
     setError(false);
+    setDateError(false);
   };
 
   const handleCancel = () => {
@@ -212,18 +220,18 @@ export function GoalSuggestion({
     setAmountValue("");
     setDateValue("");
     setError(false);
+    setDateError(false);
     cancelled.current = true;
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const parsed = parseDollars(amountValue);
-    if (parsed === null) {
-      setError(true);
-      return;
-    }
-    setError(false);
+    const badAmount = parseDollars(amountValue) === null;
+    const badDate = dateInputRef.current?.validity.badInput === true;
+    setError(badAmount);
+    setDateError(badDate);
+    if (badAmount || badDate) return;
     const dateFieldValue = dateValue.trim();
     onChange("/api/goals/approve", {
       id,
@@ -262,10 +270,13 @@ export function GoalSuggestion({
             aria-invalid={error ? "true" : undefined}
             aria-describedby={error ? `target-error-${id}` : undefined}
           /></label>
-          <label>Target date (optional) <input type="date" value={dateValue}
+          <label>Target date (optional) <input type="date" ref={dateInputRef} value={dateValue}
             onChange={(e) => setDateValue(e.target.value)}
+            aria-invalid={dateError ? "true" : undefined}
+            aria-describedby={dateError ? `date-error-${id}` : undefined}
           /></label>
           {error && <p role="alert" id={`target-error-${id}`}>{BAD_AMOUNT}</p>}
+          {dateError && <p role="alert" id={`date-error-${id}`}>{BAD_DATE}</p>}
           <button type="submit" aria-disabled={saving ? "true" : undefined}>Approve with changes</button>
           <button type="button" onClick={handleCancel} aria-disabled={saving ? "true" : undefined}>Cancel</button>
         </form>

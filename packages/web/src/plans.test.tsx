@@ -146,6 +146,44 @@ describe("suggestions", () => {
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  // A browser gives value "" and validity.badInput for a half-typed or impossible date; jsdom can't.
+  it("sends nothing for an incomplete date and says why at the date field", () => {
+    const message = "Enter a full date, or clear the field for no date.";
+    show({ goalProposals: [goalProposal] });
+    click("Edit goal Vacation");
+    const date = input("Target date (optional)");
+    let badInput = true;
+    Object.defineProperty(date, "validity", { configurable: true, get: () => ({ badInput }) });
+    type("Target date (optional)", "");
+    click("Approve with changes");
+    expect(onChange).not.toHaveBeenCalled();
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe(message);
+    expect(alert.id).not.toBe("");
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+    expect(date.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(input("Target amount").getAttribute("aria-invalid")).not.toBe("true");
+
+    type("Target amount", "0");
+    click("Approve with changes");
+    expect(screen.getAllByRole("alert").map((a) => a.textContent).sort()).toEqual([BAD_AMOUNT, message].sort());
+
+    click("Cancel");
+    click("Edit goal Vacation");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input("Target date (optional)").getAttribute("aria-invalid")).not.toBe("true");
+
+    const again = input("Target date (optional)");
+    Object.defineProperty(again, "validity", { configurable: true, get: () => ({ badInput }) });
+    type("Target date (optional)", "");
+    click("Approve with changes");
+    badInput = false;
+    click("Approve with changes");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(again.getAttribute("aria-invalid")).not.toBe("true");
+    expect(onChange.mock.calls).toEqual([["/api/goals/approve", { id: "g1", targetAmount: "5,000.00", targetDate: null }]]);
+  });
+
   it("blocks every click and submit while saving", () => {
     const view = show({ budgetProposals: [budgetProposal], goalProposals: [goalProposal] });
     click("Edit budget for Dining");
