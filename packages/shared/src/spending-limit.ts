@@ -48,7 +48,12 @@ const KIND_ORDER: Record<LimitItem["kind"], number> = { income: 0, bill: 1, debt
  * same year, and February of a leap year on the 29th. `date` is a valid date; nothing is thrown.
  */
 function monthBounds(date: string): { first: string; last: string } {
-  throw new Error("not implemented");
+  const [year, month] = date.split('-').map(Number);
+  const first = `${year}-${String(month!).padStart(2, '0')}-01`;
+  const lastDate = new Date(Date.UTC(year!, month!, 0));
+  const lastDay = lastDate.getUTCDate();
+  const last = `${year}-${String(month!).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+  return { first, last };
 }
 // FACTORY:END month-bounds
 
@@ -98,7 +103,85 @@ function limitItems(
   asOf: string,
   periodEnd: string,
 ): LimitItem[] {
-  throw new Error("not implemented");
+  const items: LimitItem[] = [];
+
+  // Process found items
+  for (const item of found) {
+    const kind: LimitItem["kind"] =
+      item.direction === "in"
+        ? "income"
+        : item.category === "loan_payment"
+          ? "debt"
+          : "bill";
+
+    // Transactions from periodStart to asOf
+    for (const tx of data.transactions) {
+      if (item.ids.includes(tx.id) && tx.date >= periodStart && tx.date <= asOf) {
+        items.push({
+          date: tx.date,
+          name: item.name,
+          kind,
+          amountCents: Math.abs(tx.amountCents),
+          expected: false,
+        });
+      }
+    }
+
+    // Recurring dates from asOf to periodEnd
+    const recurring = recurringDates(item, asOf, periodEnd);
+    for (const date of recurring) {
+      items.push({
+        date,
+        name: item.name,
+        kind,
+        amountCents: item.amountCents,
+        expected: true,
+      });
+    }
+  }
+
+  // Process saved items (savings)
+  for (const item of saved) {
+    // Transactions from periodStart to asOf
+    for (const tx of data.transactions) {
+      if (item.ids.includes(tx.id) && tx.date >= periodStart && tx.date <= asOf) {
+        items.push({
+          date: tx.date,
+          name: item.name,
+          kind: "savings",
+          amountCents: Math.abs(tx.amountCents),
+          expected: false,
+        });
+      }
+    }
+
+    // Recurring dates from asOf to periodEnd
+    const recurring = recurringDates(item, asOf, periodEnd);
+    for (const date of recurring) {
+      items.push({
+        date,
+        name: item.name,
+        kind: "savings",
+        amountCents: item.amountCents,
+        expected: true,
+      });
+    }
+  }
+
+  // Sort by date, then kind (KIND_ORDER), then name (plain <), then amountCents ascending
+  items.sort((a, b) => {
+    if (a.date < b.date) return -1;
+    if (a.date > b.date) return 1;
+    const ka = KIND_ORDER[a.kind];
+    const kb = KIND_ORDER[b.kind];
+    if (ka < kb) return -1;
+    if (ka > kb) return 1;
+    if (a.name < b.name) return -1;
+    if (a.name > b.name) return 1;
+    return a.amountCents - b.amountCents;
+  });
+
+  return items;
 }
 // FACTORY:END limit-items
 
@@ -110,7 +193,18 @@ function limitItems(
  * nextMonthStart, for each item of `found` with direction "out". 0 if there are none. Never -0.
  */
 function laterBillsCents(found: DetectedItem[], asOf: string, nextMonthStart: string): number {
-  throw new Error("not implemented");
+  const nextMonthEnd = dayDate(dayNumber(nextMonthStart) + 6);
+  let total = 0;
+  for (const item of found) {
+    if (item.direction !== "out") continue;
+    const dates = recurringDates(item, asOf, nextMonthEnd);
+    for (const date of dates) {
+      if (date >= nextMonthStart) {
+        total += item.amountCents;
+      }
+    }
+  }
+  return total || 0;
 }
 // FACTORY:END later-bills
 
@@ -130,7 +224,37 @@ function laterBillsCents(found: DetectedItem[], asOf: string, nextMonthStart: st
  * 8. "Doesn't look at your account balances."
  */
 function limitAssumptions(data: DataSet, laterCents: number): string[] {
-  throw new Error("not implemented");
+  const assumptions: string[] = [];
+
+  // 1
+  assumptions.push("Counts only recurring income, not gifts, bonuses from others or tax refunds.");
+  // 2
+  assumptions.push("Expects bills and income still to come this month at their usual amounts, so it may count pay you haven't received yet.");
+  // 3
+  assumptions.push("Counts card purchases on the day they are made, so card payments aren't taken off.");
+
+  // 4 - credit card debt
+  const creditBalance = data.accounts
+    .filter(acc => acc.type === "credit")
+    .reduce((sum, acc) => sum + acc.balanceCents, 0);
+  if (creditBalance < 0) {
+    assumptions.push(`You owe ${formatCents(-creditBalance)} on credit cards now. Paying that down would leave less to spend.`);
+  }
+
+  // 5
+  assumptions.push("Savings are your regular transfers into savings accounts. Your savings goals aren't set aside.");
+  // 6
+  assumptions.push("Bills that come less than once a month, such as yearly insurance, count only once they are paid.");
+
+  // 7 - later bills
+  if (laterCents > 0) {
+    assumptions.push(`Leaves ${formatCents(laterCents)} in bills and loan payments due in the first 7 days of next month to next month's limit.`);
+  }
+
+  // 8
+  assumptions.push("Doesn't look at your account balances.");
+
+  return assumptions;
 }
 // FACTORY:END limit-assumptions
 
@@ -157,6 +281,78 @@ function limitAssumptions(data: DataSet, laterCents: number): string[] {
  * keys of SpendingLimit, month first.
  */
 export function spendingLimit(data: DataSet): SpendingLimitResult {
-  throw new Error("not implemented");
+  // Step 1: No transactions
+  if (data.transactions.length === 0) {
+    return { asOf: null, limit: null };
+  }
+
+  // asOf is the newest transaction date
+  const asOf = data.transactions.reduce((max, tx) => (tx.date > max ? tx.date : max), data.transactions[0]!.date);
+
+  // Step 2: detectItems, check for "in" direction
+  const found = detectItems(data, asOf);
+  const hasIncome = found.some(item => item.direction === "in");
+  if (!hasIncome) {
+    return { asOf, limit: null };
+  }
+
+  // Step 3
+  const { first, last } = monthBounds(asOf);
+  const month = asOf.slice(0, 7);
+  const daysLeft = dayNumber(last) - dayNumber(asOf) + 1;
+
+  // Step 4
+  const saved = detectItems(savingsData(data), asOf);
+
+  // Step 5
+  const items = limitItems(data, found, saved, first, asOf, last);
+
+  // Step 6
+  const incomeCents = items.filter(i => i.kind === "income").reduce((s, i) => s + i.amountCents, 0);
+  const billsCents = items.filter(i => i.kind === "bill").reduce((s, i) => s + i.amountCents, 0);
+  const debtCents = items.filter(i => i.kind === "debt").reduce((s, i) => s + i.amountCents, 0);
+  const savingsCents = items.filter(i => i.kind === "savings").reduce((s, i) => s + i.amountCents, 0);
+
+  // spentCents = otherSpending(data, a Set of the ids of all items of found, first, asOf)
+  const ids = new Set<string>();
+  for (const item of found) {
+    for (const id of item.ids) {
+      ids.add(id);
+    }
+  }
+  const spentCents = otherSpending(data, ids, first, asOf);
+
+  const leftCents = incomeCents - billsCents - debtCents - savingsCents - spentCents;
+
+  // Step 7
+  const perDayCents = Math.floor(Math.max(0, leftCents) / daysLeft);
+  const perWeekCents = perDayCents * Math.min(7, daysLeft);
+  const shortfallCents = Math.max(0, -leftCents);
+
+  // Step 8
+  const nextMonthStart = dayDate(dayNumber(last) + 1);
+  const assumptions = limitAssumptions(data, laterBillsCents(found, asOf, nextMonthStart));
+
+  // Ensure no -0
+  const noNegZero = (n: number) => n === 0 ? 0 : n;
+
+  return {
+    asOf,
+    limit: {
+      month,
+      daysLeft,
+      incomeCents: noNegZero(incomeCents),
+      billsCents: noNegZero(billsCents),
+      debtCents: noNegZero(debtCents),
+      savingsCents: noNegZero(savingsCents),
+      spentCents: noNegZero(spentCents),
+      leftCents,
+      perDayCents,
+      perWeekCents,
+      shortfallCents,
+      items,
+      assumptions,
+    },
+  };
 }
 // FACTORY:END spending-limit

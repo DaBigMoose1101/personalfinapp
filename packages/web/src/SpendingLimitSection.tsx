@@ -27,7 +27,40 @@ const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
  * Each sentence is one string. Throws nothing.
  */
 function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): ReactElement {
-  throw new Error("not implemented");
+  const { month, daysLeft, perDayCents, perWeekCents, shortfallCents, leftCents } = limit;
+
+  const paragraphs: ReactElement[] = [];
+
+  if (shortfallCents === 0) {
+    paragraphs.push(
+      <p className="total">
+        {`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}
+      </p>
+    );
+  }
+
+  const weekText = daysLeft < 7 ? "until the end of the month" : "a week";
+  paragraphs.push(
+    <p className="total">
+      {`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} ${weekText}.`}
+    </p>
+  );
+
+  if (shortfallCents > 0) {
+    paragraphs.push(
+      <p className="total">
+        {`You are short by ${formatCents(shortfallCents)} for ${formatMonth(month)}.`}
+      </p>
+    );
+  }
+
+  paragraphs.push(
+    <p className="note">
+      {`As of ${formatDay(asOf)}, with ${days(daysLeft)} left in the month, counting that day.`}
+    </p>
+  );
+
+  return <>{paragraphs}</>;
 }
 // FACTORY:END limit-summary
 
@@ -104,7 +137,41 @@ function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
  * Names are bank text: only ever React text. No inline styles. An empty list gives an empty tbody.
  */
 function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <h3>What is counted this month</h3>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="What is counted this month">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Name</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="amount">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, index) => (
+              <tr key={index}>
+                <th scope="row" className="date">
+                  {formatDay(item.date)}
+                </th>
+                <td className="name-cell">{item.name}</td>
+                <td>{KINDS[item.kind]}</td>
+                <td>{item.expected ? "Expected" : "Done"}</td>
+                <td className="amount">
+                  {item.kind === "income"
+                    ? formatCents(item.amountCents)
+                    : formatCents(-item.amountCents)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 // FACTORY:END limit-items-table
 
