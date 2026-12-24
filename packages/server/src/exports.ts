@@ -28,7 +28,6 @@ const TOO_MANY_ROWS = "That is too many rows for Excel. Export it as CSV instead
 export type BuiltExport = { fileName: string; contentType: string; body: Buffer; rows: number };
 export type SavedExport = { dataSet: ExportDataSet; format: ExportFormat; file: string; rows: number };
 
-// FACTORY:BEGIN read-export-source
 /**
  * The ExportSource for one data set, reading only the files that data set needs, so a damaged
  * file it doesn't use doesn't matter. Start from empty values
@@ -69,9 +68,7 @@ async function readExportSource(dir: string, dataSet: ExportDataSet): Promise<Ex
 
   return source;
 }
-// FACTORY:END read-export-source
 
-// FACTORY:BEGIN build-export
 /**
  * The export of one data set of the directory `dir`, in memory; writes and creates nothing.
  * table = exportTable(await readExportSource(dir, input.dataSet), input.dataSet). body is
@@ -105,9 +102,7 @@ export async function buildExport(dir: string, input: ExportInput): Promise<Buil
 
   return { fileName, contentType, body, rows };
 }
-// FACTORY:END build-export
 
-// FACTORY:BEGIN save-export
 /**
  * Runs inside enqueue (the whole thing): builds the export with buildExport and writes it with
  * writeFileAtomic to join(dir, EXPORTS_DIR, fileName), replacing an earlier one. Resolves to
@@ -122,4 +117,3 @@ export function saveExport(dir: string, input: ExportInput): Promise<SavedExport
     return { dataSet: input.dataSet, format: input.format, file: `exports/${fileName}`, rows };
   });
 }
-// FACTORY:END save-export

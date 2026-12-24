@@ -47,7 +47,6 @@ function tableOf(dataSet: ExportDataSet, rows: Cell[][]): Table {
   return { columns: COLUMNS[dataSet].map((column) => ({ ...column })), rows };
 }
 
-// FACTORY:BEGIN cents-to-decimal
 /**
  * Whole cents as a plain decimal number: -123456 is "-1234.56", 5 is "0.05", -5 is "-0.05",
  * 100 is "1.00", 0 and -0 are "0.00". No "$" and no thousands separators. Integer arithmetic
@@ -70,16 +69,12 @@ export function centsToDecimal(cents: number): string {
   const sign = negative ? "-" : "";
   return sign + dollars + "." + centsStr;
 }
-// FACTORY:END cents-to-decimal
 
-// FACTORY:BEGIN export-file-name
 /** The exported file's name: "<dataSet>.<format>", such as "cash-flow.xlsx". */
 export function exportFileName(dataSet: ExportDataSet, format: ExportFormat): string {
   return dataSet + "." + format;
 }
-// FACTORY:END export-file-name
 
-// FACTORY:BEGIN transaction-rows
 /**
  * One row per transaction of source.data, sorted by date then id, both descending (plain < and >,
  * not localeCompare). Cells: date; account name and institution of the account with id
@@ -113,9 +108,7 @@ function transactionRows(source: ExportSource): Cell[][] {
     return [tx.date, acctName, institution, merchant, description, category, amount, pending];
   });
 }
-// FACTORY:END transaction-rows
 
-// FACTORY:BEGIN account-rows
 /**
  * One row per account of source.data.accounts, in the stored order: cleanBankText(name),
  * cleanBankText(institution), type, balanceCents (never -0), creditLimitCents (null stays
@@ -130,9 +123,7 @@ function accountRows(source: ExportSource): Cell[][] {
     acc.creditLimitCents,
   ]);
 }
-// FACTORY:END account-rows
 
-// FACTORY:BEGIN debt-rows
 /**
  * One row per debt of source.debts, in the given order: cleanBankText(name), owedCents (never
  * -0), aprPercent, minimumCents (null stays null). No ids.
@@ -145,9 +136,7 @@ function debtRows(source: ExportSource): Cell[][] {
     d.minimumCents,
   ]);
 }
-// FACTORY:END debt-rows
 
-// FACTORY:BEGIN cash-flow-rows
 /**
  * One row per entry of monthlyCashFlow(data.accounts, data.transactions, data.labels), in its
  * order: month, inCents, outCents, netCents. No transactions: [].
@@ -158,9 +147,7 @@ function cashFlowRows(source: ExportSource): Cell[][] {
   const monthly = monthlyCashFlow(accounts, transactions, labels);
   return monthly.map((m) => [m.month, m.inCents, m.outCents, m.netCents]);
 }
-// FACTORY:END cash-flow-rows
 
-// FACTORY:BEGIN spending-rows
 /**
  * Spending by month and category. For each transaction, contribution =
  * flowOf(type of its account (undefined if unknown), amountCents, category or null).outCents,
@@ -220,9 +207,7 @@ function spendingRows(source: ExportSource): Cell[][] {
 
   return rows;
 }
-// FACTORY:END spending-rows
 
-// FACTORY:BEGIN plan-rows
 /**
  * The rows of the three stored records, each from Object.entries, sorted by its first cell's
  * key with plain < and > (not localeCompare):
@@ -248,9 +233,7 @@ function planRows(source: ExportSource, dataSet: "budgets" | "goals" | "rules"):
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([merchant, category]) => [cleanMerchant(merchant), category]);
 }
-// FACTORY:END plan-rows
 
-// FACTORY:BEGIN export-table
 /**
  * The table of one data set: tableOf(dataSet, rows), with rows from transactionRows
  * ("transactions"), accountRows ("accounts"), debtRows ("debts"), cashFlowRows ("cash-flow"),
@@ -265,9 +248,7 @@ export function exportTable(source: ExportSource, dataSet: ExportDataSet): Table
   if (dataSet === "spending") return tableOf(dataSet, spendingRows(source));
   return tableOf(dataSet, planRows(source, dataSet));
 }
-// FACTORY:END export-table
 
-// FACTORY:BEGIN csv-cell
 /**
  * One cell of a CSV line. null is "". By `kind`:
  * - "money": centsToDecimal(value);
@@ -309,9 +290,7 @@ function csvCell(value: Cell, kind: ColumnKind): string {
 
   return result;
 }
-// FACTORY:END csv-cell
 
-// FACTORY:BEGIN to-csv
 /**
  * The table as CSV text: a BOM ("\uFEFF"), a header line with the column names (each as
  * csvCell(name, "text")), then one line per row with csvCell(value, column kind). Cells are
@@ -330,4 +309,3 @@ export function toCsv(table: Table): string {
 
   return csv;
 }
-// FACTORY:END to-csv

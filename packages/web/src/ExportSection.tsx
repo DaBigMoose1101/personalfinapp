@@ -18,7 +18,6 @@ const FORMAT_LABELS: Record<ExportFormat, string> = { csv: "CSV", xlsx: "Excel" 
 
 type Props = { token: string; exportsDir: string; onLocked: () => void };
 
-// FACTORY:BEGIN save-blob
 /**
  * Makes the browser download `blob` as `fileName`: url = URL.createObjectURL(blob), a
  * document.createElement("a") with href url and download fileName, appended to document.body,
@@ -38,9 +37,7 @@ function saveBlob(blob: Blob, fileName: string): void {
     URL.revokeObjectURL(url);
   }
 }
-// FACTORY:END save-blob
 
-// FACTORY:BEGIN export-section
 /**
  * <section aria-labelledby={id}> (id from useId) holding, in order:
  * - <h2 id={id}>Export</h2>
@@ -141,4 +138,3 @@ export function ExportSection({ token, exportsDir, onLocked }: Props): ReactElem
     </section>
   );
 }
-// FACTORY:END export-section

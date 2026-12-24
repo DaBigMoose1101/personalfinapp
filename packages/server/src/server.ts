@@ -68,7 +68,6 @@ function respond(
   res.end(body);
 }
 
-// FACTORY:BEGIN respond-to-export
 /**
  * Answers GET or HEAD /api/export, after the token check. `query` is the text after "?", or "".
  * Every reply is sent with respond() and "Cache-Control": "no-store"; errors are TEXT_PLAIN.
@@ -114,7 +113,6 @@ async function respondToExport(res: ServerResponse, dir: string, query: string):
     }
   }
 }
-// FACTORY:END respond-to-export
 
 /**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`

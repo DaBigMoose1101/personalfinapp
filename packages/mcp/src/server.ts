@@ -224,7 +224,6 @@ function registerMetricTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => fetchReport(dataDir, "metrics", args)));
 }
 
-// FACTORY:BEGIN register-export-tools
 /**
  * Registers the export tool on `server`, exactly like the registrations in registerPlanTools
  * (registerTool with { description: DESCRIPTIONS.export_data, inputSchema: exportInput,
@@ -236,7 +235,6 @@ function registerExportTools(server: McpServer, dataDir: string): void {
   server.registerTool("export_data", { description: DESCRIPTIONS.export_data, inputSchema: exportInput, annotations: SAVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "export-data", args)));
 }
-// FACTORY:END register-export-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty

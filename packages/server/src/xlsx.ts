@@ -25,7 +25,6 @@ const WORKBOOK_RELS_XML = `${XML_HEAD}<Relationships xmlns="${PACKAGE_REL_NS}"><
 /** numFmtId 4 is Excel's built-in "#,##0.00". */
 const STYLES_XML = `${XML_HEAD}<styleSheet xmlns="${MAIN_NS}"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
-// FACTORY:BEGIN escape-xml
 /**
  * Text safe inside XML 1.0 element content and double-quoted attributes. First every character
  * XML 1.0 forbids becomes one space: U+0000 to U+0008, U+000B, U+000C, U+000E to U+001F,
@@ -44,9 +43,7 @@ function escapeXml(text: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
-// FACTORY:END escape-xml
 
-// FACTORY:BEGIN column-letters
 /** The letters of the column at 0-based `index`: 0 is "A", 25 "Z", 26 "AA", 27 "AB". */
 function columnLetters(index: number): string {
   let result = "";
@@ -57,9 +54,7 @@ function columnLetters(index: number): string {
   }
   return result;
 }
-// FACTORY:END column-letters
 
-// FACTORY:BEGIN excel-date
 /**
  * The Excel serial number of a "YYYY-MM-DD" date: whole days since 1899-12-30, using Date.UTC
  * (never local time). "2026-12-24" is 46380 and "1900-03-01" is 61. null for a date before
@@ -84,9 +79,7 @@ function excelDate(date: string): number | null {
 
   return diffDays;
 }
-// FACTORY:END excel-date
 
-// FACTORY:BEGIN cell-xml
 /**
  * The XML of one data cell at `ref` (such as "B2"). A null value gives "" (no cell). Otherwise:
  * - "text": textCell(ref, value);
@@ -120,7 +113,6 @@ function cellXml(ref: string, value: Cell, kind: ColumnKind): string {
   // kind === "number"
   return `<c r="${ref}"><v>${value}</v></c>`;
 }
-// FACTORY:END cell-xml
 
 /** An inline string cell, never a formula. `style` is a cellXfs index. */
 function textCell(ref: string, value: string, style?: number): string {
@@ -128,7 +120,6 @@ function textCell(ref: string, value: string, style?: number): string {
   return `<c r="${ref}" t="inlineStr"${attribute}><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
 }
 
-// FACTORY:BEGIN sheet-xml
 /**
  * xl/worksheets/sheet1.xml:
  * XML_HEAD + <worksheet xmlns="MAIN_NS"><cols>…</cols><sheetData>…</sheetData></worksheet>.
@@ -185,9 +176,7 @@ function sheetXml(table: Table): string {
 
   return parts.join("");
 }
-// FACTORY:END sheet-xml
 
-// FACTORY:BEGIN zip-archive
 /**
  * A ZIP file holding `parts` in order, each deflated (method 8, deflateRawSync), with crc32 of
  * the uncompressed bytes. All numbers little endian. Names are ASCII. Every entry has time 0 and
@@ -284,9 +273,7 @@ function zipArchive(parts: { name: string; data: Buffer }[]): Buffer {
   allBuffers.push(...centralDirEntries, endRecord);
   return Buffer.concat(allBuffers);
 }
-// FACTORY:END zip-archive
 
-// FACTORY:BEGIN to-xlsx
 /**
  * The table as the bytes of an .xlsx file with one sheet named `sheetName` (escaped with
  * escapeXml). First: if table.rows.length > MAX_XLSX_ROWS, throw
@@ -320,4 +307,3 @@ export function toXlsx(table: Table, sheetName: string): Buffer {
 
   return zipArchive(parts);
 }
-// FACTORY:END to-xlsx

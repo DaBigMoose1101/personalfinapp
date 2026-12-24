@@ -110,7 +110,6 @@ export type ExportResult =
   | { status: "locked" }
   | { status: "error"; message: string };
 
-// FACTORY:BEGIN load-export
 /**
  * Requests "/api/export?dataSet=<dataSet>&format=<format>" once with fetch (GET) and the header
  * Authorization: "Bearer <token>"; the token is never in the URL. Like loadOverview: status 200:
@@ -139,4 +138,3 @@ export async function loadExport(token: string, dataSet: ExportDataSet, format: 
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END load-export

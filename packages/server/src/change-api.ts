@@ -201,7 +201,6 @@ async function applyMetricChange(dir: string, path: string, data: unknown): Prom
   return null;
 }
 
-// FACTORY:BEGIN apply-export-change
 /**
  * The export route. `data` is the parsed JSON body. Resolves to null for any path other than
  * "/api/agent/export-data". Else: exportInput.safeParse(data) fails: invalidReply(error). Then
@@ -216,7 +215,6 @@ async function applyExportChange(dir: string, path: string, data: unknown): Prom
   }
   return null;
 }
-// FACTORY:END apply-export-change
 
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
