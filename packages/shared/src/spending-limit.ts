@@ -52,7 +52,19 @@ const KIND_ORDER: Record<LimitItem["kind"], number> = { income: 0, bill: 1, debt
  * localeCompare). null if there is no "in" item. `found` may be in any order and is not changed.
  */
 function mainIncome(found: DetectedItem[]): DetectedItem | null {
-  throw new Error("not implemented");
+  const incomeItems = found.filter(item => item.direction === "in");
+  if (incomeItems.length === 0) return null;
+
+  return incomeItems.reduce((best, current) => {
+    if (current.amountCents > best.amountCents) return current;
+    if (current.amountCents < best.amountCents) return best;
+    // Tie: earlier nextDate
+    if (current.nextDate < best.nextDate) return current;
+    if (current.nextDate > best.nextDate) return best;
+    // Tie: smaller name (plain <)
+    if (current.name < best.name) return current;
+    return best;
+  });
 }
 // FACTORY:END main-income
 
@@ -65,7 +77,19 @@ function mainIncome(found: DetectedItem[]): DetectedItem | null {
  * safe). Changes none of its inputs.
  */
 function savingsData(data: DataSet): DataSet {
-  throw new Error("not implemented");
+  const filteredTransactions = data.transactions.filter(tx => {
+    if (tx.amountCents <= 0) return false;
+    const account = data.accounts.find(acc => acc.id === tx.accountId);
+    if (!account || account.type !== "savings") return false;
+    if (!Object.hasOwn(data.labels, tx.id)) return false;
+    return data.labels[tx.id]!.category === "transfer";
+  });
+
+  return {
+    accounts: data.accounts,
+    transactions: filteredTransactions,
+    labels: {},
+  };
 }
 // FACTORY:END savings-data
 
@@ -92,7 +116,67 @@ function limitItems(
   asOf: string,
   nextPayday: string,
 ): LimitItem[] {
-  throw new Error("not implemented");
+  const items: LimitItem[] = [];
+
+  // Helper to determine kind for a found item
+  const getFoundKind = (item: DetectedItem): LimitItem["kind"] => {
+    if (item.direction === "in") return "income";
+    if (item.direction === "out" && item.category === "loan_payment") return "debt";
+    return "bill";
+  };
+
+  // Helper to add entries for an item
+  const addItemEntries = (item: DetectedItem, kind: LimitItem["kind"]) => {
+    // Transactions in the period (periodStart to asOf, both inclusive)
+    for (const tx of data.transactions) {
+      if (item.ids.includes(tx.id) && tx.date >= periodStart && tx.date <= asOf) {
+        items.push({
+          date: tx.date,
+          name: item.name,
+          kind,
+          amountCents: Math.abs(tx.amountCents),
+          expected: false,
+        });
+      }
+    }
+
+    // Recurring dates after asOf up to the day before nextPayday
+    const dayBeforeNextPayday = dayDate(dayNumber(nextPayday) - 1);
+    const recurring = recurringDates(item, asOf, dayBeforeNextPayday);
+    for (const date of recurring) {
+      items.push({
+        date,
+        name: item.name,
+        kind,
+        amountCents: item.amountCents,
+        expected: true,
+      });
+    }
+  };
+
+  // Process found items
+  for (const item of found) {
+    const kind = getFoundKind(item);
+    addItemEntries(item, kind);
+  }
+
+  // Process saved items (all are "savings" kind)
+  for (const item of saved) {
+    addItemEntries(item, "savings");
+  }
+
+  // Sort by date, kind (KIND_ORDER), name (plain <), amountCents ascending
+  items.sort((a, b) => {
+    if (a.date < b.date) return -1;
+    if (a.date > b.date) return 1;
+    const kindCompare = KIND_ORDER[a.kind] - KIND_ORDER[b.kind];
+    if (kindCompare !== 0) return kindCompare;
+    if (a.name < b.name) return -1;
+    if (a.name > b.name) return 1;
+    return a.amountCents - b.amountCents;
+  });
+
+  return items;
 }
 // FACTORY:END limit-items
 
@@ -103,7 +187,18 @@ function limitItems(
  * nextPayday, for each item of `found` with direction "out". 0 if there are none. Never -0.
  */
 function laterBillsCents(found: DetectedItem[], asOf: string, nextPayday: string): number {
-  throw new Error("not implemented");
+  const sixDaysAfter = dayDate(dayNumber(nextPayday) + 6);
+  let total = 0;
+  for (const item of found) {
+    if (item.direction !== "out") continue;
+    const dates = recurringDates(item, asOf, sixDaysAfter);
+    for (const date of dates) {
+      if (date >= nextPayday) {
+        total += item.amountCents;
+      }
+    }
+  }
+  return total || 0;
 }
 // FACTORY:END later-bills
 
@@ -123,7 +218,28 @@ function laterBillsCents(found: DetectedItem[], asOf: string, nextPayday: string
  * formatCents already includes the "$".
  */
 function limitAssumptions(data: DataSet, laterCents: number): string[] {
-  throw new Error("not implemented");
+  const assumptions: string[] = [
+    "Counts only recurring income, not gifts, bonuses from others or tax refunds.",
+    "Expects bills and income still to come at their usual amounts.",
+    "Counts card purchases on the day they are made, so card payments aren't taken off.",
+  ];
+
+  const creditSum = data.accounts
+    .filter(acc => acc.type === "credit")
+    .reduce((sum, acc) => sum + acc.balanceCents, 0);
+  if (creditSum < 0) {
+    assumptions.push(`You owe ${formatCents(-creditSum)} on credit cards now. Paying that down would leave less to spend.`);
+  }
+
+  assumptions.push("Savings are your regular transfers into savings accounts. Your savings goals aren't set aside.");
+
+  if (laterCents > 0) {
+    assumptions.push(`Doesn't set money aside for ${formatCents(laterCents)} in bills and loan payments due in the 7 days from your next payday.`);
+  }
+
+  assumptions.push("Doesn't look at your account balances.");
+
+  return assumptions;
 }
 // FACTORY:END limit-assumptions
 
@@ -150,6 +266,69 @@ function limitAssumptions(data: DataSet, laterCents: number): string[] {
  * keys of SpendingLimit.
  */
 export function spendingLimit(data: DataSet): SpendingLimitResult {
-  throw new Error("not implemented");
+  // Step 1: asOf is the newest transaction date
+  if (data.transactions.length === 0) {
+    return { asOf: null, limit: null };
+  }
+  const asOf = data.transactions.reduce((max, tx) => (tx.date > max ? tx.date : max), data.transactions[0]!.date);
+
+  // Step 2: detect items and find main income
+  const found = detectItems(data, asOf);
+  const income = mainIncome(found);
+  if (income === null) {
+    return { asOf, limit: null };
+  }
+
+  // Step 3: payer, periodStart, nextPayday, daysLeft
+  const payer = income.name;
+  const periodStart = income.lastDate;
+  const nextPayday = income.nextDate;
+  const daysLeft = dayNumber(nextPayday) - dayNumber(asOf);
+
+  // Step 4: savings data
+  const saved = detectItems(savingsData(data), asOf);
+
+  // Step 5: limit items
+  const items = limitItems(data, found, saved, periodStart, asOf, nextPayday);
+
+  // Step 6: sums by kind
+  const incomeCents = items.filter(i => i.kind === "income").reduce((s, i) => s + i.amountCents, 0);
+  const billsCents = items.filter(i => i.kind === "bill").reduce((s, i) => s + i.amountCents, 0);
+  const debtCents = items.filter(i => i.kind === "debt").reduce((s, i) => s + i.amountCents, 0);
+  const savingsCents = items.filter(i => i.kind === "savings").reduce((s, i) => s + i.amountCents, 0);
+
+  const recurringIds = new Set(found.flatMap(item => item.ids));
+  const spentCents = otherSpending(data, recurringIds, periodStart, asOf);
+
+  const leftCents = incomeCents - billsCents - debtCents - savingsCents - spentCents;
+
+  // Step 7: perDayCents, perWeekCents, shortfallCents
+  const perDayCents = Math.floor(Math.max(0, leftCents) / daysLeft);
+  const perWeekCents = perDayCents * Math.min(7, daysLeft);
+  const shortfallCents = Math.max(0, -leftCents);
+
+  // Step 8: assumptions
+  const assumptions = limitAssumptions(data, laterBillsCents(found, asOf, nextPayday));
+
+  return {
+    asOf,
+    limit: {
+      payer,
+      periodStart,
+      nextPayday,
+      daysLeft,
+      incomeCents,
+      billsCents,
+      debtCents,
+      savingsCents,
+      spentCents,
+      leftCents,
+      perDayCents,
+      perWeekCents,
+      shortfallCents,
+      items,
+      assumptions,
+    },
+  };
 }
 // FACTORY:END spending-limit

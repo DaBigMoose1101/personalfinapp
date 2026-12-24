@@ -26,7 +26,21 @@ const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
  * Each sentence is one string. payer is bank text: only ever React text.
  */
 function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): ReactElement {
-  throw new Error("not implemented");
+  const { perDayCents, perWeekCents, shortfallCents, nextPayday, daysLeft, payer } = limit;
+
+  return (
+    <>
+      <p className="total">
+        {daysLeft < 7
+          ? `You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} until your next payday.`
+          : `You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} a week.`}
+      </p>
+      {shortfallCents > 0 && (
+        <p className="total">{`You are short by ${formatCents(shortfallCents)} for this pay period.`}</p>
+      )}
+      <p className="note">{`As of ${formatDay(asOf)}. Next payday: ${formatDay(nextPayday)}, in ${days(daysLeft)}, from ${payer}.`}</p>
+    </>
+  );
 }
 // FACTORY:END limit-summary
 
@@ -44,7 +58,50 @@ function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): 
  * - below it <p>{`Left to spend is divided by ${days(daysLeft)}.`}</p> (one string)
  */
 function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
-  throw new Error("not implemented");
+  const { incomeCents, billsCents, debtCents, savingsCents, spentCents, leftCents, daysLeft } = limit;
+
+  return (
+    <>
+      <h3>The numbers behind it</h3>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="The numbers behind it">
+          <thead>
+            <tr>
+              <th scope="col">Item</th>
+              <th scope="col" className="amount">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Expected income</th>
+              <td className="amount">{formatCents(incomeCents)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Bills</th>
+              <td className="amount">{formatCents(-billsCents)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Debt payments</th>
+              <td className="amount">{formatCents(-debtCents)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Savings</th>
+              <td className="amount">{formatCents(-savingsCents)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Already spent</th>
+              <td className="amount">{formatCents(-spentCents)}</td>
+            </tr>
+            <tr>
+              <th scope="row">Left to spend</th>
+              <td className="amount">{formatCents(leftCents)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Left to spend is divided by {days(daysLeft)}.</p>
+    </>
+  );
 }
 // FACTORY:END limit-numbers
 
@@ -62,7 +119,37 @@ function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
  * Names are bank text: only ever React text. No inline styles.
  */
 function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <h3>What is counted this pay period</h3>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="What is counted this pay period">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Name</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col" className="amount">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, idx) => (
+              <tr key={idx}>
+                <th scope="row" className="date">{formatDay(item.date)}</th>
+                <td className="name-cell">{item.name}</td>
+                <td>{KINDS[item.kind]}</td>
+                <td>{item.expected ? "Expected" : "Done"}</td>
+                <td className="amount">
+                  {item.kind === "income" ? formatCents(item.amountCents) : formatCents(-item.amountCents)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
 }
 // FACTORY:END limit-counted
 
@@ -76,6 +163,29 @@ function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
  * - else <p>A spending limit needs income that repeats, such as a paycheck.</p>
  */
 export function SpendingLimitSection({ result }: { result: SpendingLimitResult }): ReactElement {
-  throw new Error("not implemented");
+  if (result.limit && result.asOf) {
+    const { limit, asOf } = result;
+    return (
+      <section aria-labelledby="spending-limit-heading">
+        <h2 id="spending-limit-heading">Spending limit</h2>
+        <LimitSummary asOf={asOf} limit={limit} />
+        <LimitNumbers limit={limit} />
+        <LimitItems items={limit.items} />
+        <h3>What this limit assumes</h3>
+        <ul>
+          {limit.assumptions.map((a) => (
+            <li key={a}>{a}</li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-labelledby="spending-limit-heading">
+      <h2 id="spending-limit-heading">Spending limit</h2>
+      <p>A spending limit needs income that repeats, such as a paycheck.</p>
+    </section>
+  );
 }
 // FACTORY:END limit-section

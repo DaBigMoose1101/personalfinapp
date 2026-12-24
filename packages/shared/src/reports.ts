@@ -618,6 +618,39 @@ export function forecastReport(data: DataSet): ForecastReport {
  * `untrusted`. Changes none of its inputs.
  */
 export function spendingLimitReport(data: DataSet): SpendingLimitReport {
-  throw new Error("not implemented");
+  const result = spendingLimit(data);
+
+  if (result.limit === null) {
+    return { asOf: result.asOf, limit: null };
+  }
+
+  const limit = result.limit;
+
+  return {
+    asOf: result.asOf,
+    limit: {
+      periodStart: limit.periodStart,
+      nextPayday: limit.nextPayday,
+      daysLeft: limit.daysLeft,
+      income: formatCents(limit.incomeCents),
+      bills: formatCents(limit.billsCents),
+      debt: formatCents(limit.debtCents),
+      savings: formatCents(limit.savingsCents),
+      spent: formatCents(limit.spentCents),
+      left: formatCents(limit.leftCents),
+      perDay: formatCents(limit.perDayCents),
+      perWeek: formatCents(limit.perWeekCents),
+      shortfall: formatCents(limit.shortfallCents),
+      items: limit.items.map((item) => ({
+        date: item.date,
+        kind: item.kind,
+        amount: formatCents(item.amountCents),
+        expected: item.expected,
+        untrusted: { name: item.name },
+      })),
+      assumptions: [...limit.assumptions],
+      untrusted: { payer: limit.payer },
+    },
+  };
 }
 // FACTORY:END limit-report
