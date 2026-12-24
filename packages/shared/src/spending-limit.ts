@@ -45,7 +45,6 @@ export type SpendingLimitResult = { asOf: string | null; limit: SpendingLimit | 
 /** The order of items with the same date. */
 const KIND_ORDER: Record<LimitItem["kind"], number> = { income: 0, bill: 1, debt: 2, savings: 3 };
 
-// FACTORY:BEGIN main-income
 /**
  * The income that sets the pay period: of the items with direction "in", the one with the largest
  * amountCents; a tie goes to the earlier nextDate, then the smaller name (plain <, not
@@ -66,9 +65,7 @@ function mainIncome(found: DetectedItem[]): DetectedItem | null {
     return best;
   });
 }
-// FACTORY:END main-income
 
-// FACTORY:BEGIN savings-data
 /**
  * The data that savings are detected in: { accounts: data.accounts, transactions, labels: {} },
  * where `transactions` is a new array keeping, in order, only those of data.transactions that have
@@ -91,9 +88,7 @@ function savingsData(data: DataSet): DataSet {
     labels: {},
   };
 }
-// FACTORY:END savings-data
 
-// FACTORY:BEGIN limit-items
 /**
  * Everything counted this pay period. `found` are the recurring items of all the data, `saved`
  * those of savingsData(data). The kind of an item is "savings" for every item of `saved`; for an
@@ -178,9 +173,7 @@ function limitItems(
 
   return items;
 }
-// FACTORY:END limit-items
 
-// FACTORY:BEGIN later-bills
 /**
  * The bills and loan payments due in the 7 days from the next payday: the sum of amountCents over
  * every date of recurringDates(item, asOf, the date 6 days after nextPayday) that is on or after
@@ -200,9 +193,7 @@ function laterBillsCents(found: DetectedItem[], asOf: string, nextPayday: string
   }
   return total || 0;
 }
-// FACTORY:END later-bills
 
-// FACTORY:BEGIN limit-assumptions
 /**
  * The assumptions as sentences, in this order, amounts from formatCents:
  * 1. "Counts only recurring income, not gifts, bonuses from others or tax refunds."
@@ -241,9 +232,7 @@ function limitAssumptions(data: DataSet, laterCents: number): string[] {
 
   return assumptions;
 }
-// FACTORY:END limit-assumptions
 
-// FACTORY:BEGIN spending-limit
 /**
  * The spending limit. data.labels holds effective labels. Changes none of its inputs.
  * 1. asOf is the newest transaction date (never the clock). No transactions:
@@ -331,4 +320,3 @@ export function spendingLimit(data: DataSet): SpendingLimitResult {
     },
   };
 }
-// FACTORY:END spending-limit

@@ -14,7 +14,6 @@ const KINDS: Record<LimitItem["kind"], string> = {
 /** 1 gives "1 day", any other number n gives "n days". */
 const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
 
-// FACTORY:BEGIN limit-summary
 /**
  * The headline, as a fragment, in this order:
  * - <p className="total">{`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} a week.`}</p>;
@@ -42,9 +41,7 @@ function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): 
     </>
   );
 }
-// FACTORY:END limit-summary
 
-// FACTORY:BEGIN limit-numbers
 /**
  * A fragment of:
  * - <h3>The numbers behind it</h3>
@@ -103,9 +100,7 @@ function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
     </>
   );
 }
-// FACTORY:END limit-numbers
 
-// FACTORY:BEGIN limit-counted
 /**
  * A fragment of:
  * - <h3>What is counted this pay period</h3>
@@ -151,9 +146,7 @@ function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
     </>
   );
 }
-// FACTORY:END limit-counted
 
-// FACTORY:BEGIN limit-section
 /**
  * <section aria-labelledby="spending-limit-heading"> with
  * <h2 id="spending-limit-heading">Spending limit</h2> and then:
@@ -188,4 +181,3 @@ export function SpendingLimitSection({ result }: { result: SpendingLimitResult }
     </section>
   );
 }
-// FACTORY:END limit-section

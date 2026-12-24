@@ -606,7 +606,6 @@ export function forecastReport(data: DataSet): ForecastReport {
   };
 }
 
-// FACTORY:BEGIN limit-report
 /**
  * spendingLimit(data) for the agent, with exactly the keys of SpendingLimitReport. asOf is copied.
  * limit is null when spendingLimit's is null. Otherwise periodStart, nextPayday and daysLeft are
@@ -653,4 +652,3 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
     },
   };
 }
-// FACTORY:END limit-report
