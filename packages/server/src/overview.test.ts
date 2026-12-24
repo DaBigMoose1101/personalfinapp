@@ -27,6 +27,10 @@ const tx = (id: string, date: string, amountCents = -100): Transaction => ({
 });
 
 describe("readOverview", () => {
+  it.each([["sandbox", "sandbox"], ["sample", "sample"], ["sandbox-2", "sample"]])("names the set of a %s directory", async (name, set) => {
+    expect((await readOverview(join(tmpdir(), "finapp-none", name))).dataSet).toBe(set);
+  });
+
   it("reads accounts in file order and every month, newest first by date then id", async () => {
     await writeDataFile(dir, ACCOUNTS_FILE, [account("z"), account("a")]);
     await writeTransactions(dir, "2025-12", [tx("m", "2025-12-31")]);
@@ -53,7 +57,7 @@ describe("readOverview", () => {
 
   it("gives empty arrays for a missing directory and creates nothing", async () => {
     const missing = join(dir, "sample");
-    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: expect.any(Number), charts: [] });
+    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: expect.any(Number), charts: [], dataSet: "sample" });
     expect(await readdir(dir)).toEqual([]);
   });
 

@@ -2,6 +2,7 @@
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
+import { basename } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
@@ -69,6 +70,15 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
     return 0;
   });
 }
+
+// FACTORY:BEGIN data-set-of
+/**
+ * The data set a directory holds: "sandbox" if basename(dir) is "sandbox", else "sample".
+ */
+function dataSetOf(dir: string): Overview["dataSet"] {
+  throw new Error("not implemented");
+}
+// FACTORY:END data-set-of
 
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
@@ -164,6 +174,7 @@ export async function readOverview(dir: string): Promise<Overview> {
 
   return {
     revision,
+    dataSet: dataSetOf(dir),
     accounts: sources.accounts,
     transactions: overviewTransactions,
     cashFlow,

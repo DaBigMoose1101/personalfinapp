@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { readAgentReport } from "./agent-api.ts";
+import { applyBankRequest, BANK_ROUTES } from "./bank-api.ts";
+import type { Banks } from "./banks.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
 import type { Chat } from "./chat.ts";
@@ -22,9 +24,9 @@ export type RunningServer = {
 /**
  * What /api needs: the token the dashboard's requests must carry, the data set directory to
  * read, optionally the agent's token, which opens only /api/agent/, and optionally the chat
- * behind /api/chat.
+ * behind /api/chat, and in sandbox mode the banks behind /api/banks.
  */
-export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat };
+export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat; banks?: Banks };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -323,6 +325,22 @@ async function respondToChat(
   }
 }
 
+// FACTORY:BEGIN respond-to-banks
+/**
+ * Answers a request to one of BANK_ROUTES that has passed the Host and Origin checks, exactly like
+ * respondToChat above (same order, limits, headers and error forms), with BANK_ROUTES, api.banks in
+ * place of api.chat, and applyBankRequest(api.banks, path, body): method (405 with Allow "GET, HEAD"
+ * or "POST"); api undefined: 404; the dashboard token api.token (the agent's is refused): 401;
+ * api.banks undefined: 404 "Not found"; POST only: readBody(req, MAX_BODY_BYTES), null: 413
+ * "Request too large"; reply with applyBankRequest's status and body (JSON_TYPE for 200, else
+ * TEXT_PLAIN); any failure: 500 "Internal error". Every reply has "Cache-Control": "no-store".
+ * Never rejects. Logs nothing.
+ */
+async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: string, api: ApiOptions | undefined): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END respond-to-banks
+
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -361,6 +379,11 @@ export async function handleRequest(
 
     if (CHAT_ROUTES.has(pathWithoutQuery)) {
       await respondToChat(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    if (BANK_ROUTES.has(pathWithoutQuery)) {
+      await respondToBanks(req, res, pathWithoutQuery, options.api);
       return;
     }
 

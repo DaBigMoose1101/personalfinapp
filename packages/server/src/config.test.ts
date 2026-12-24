@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePort } from "./config.ts";
+import { parsePort, parseDataSet } from "./config.ts";
 
 const MESSAGE = "FINAPP_PORT must be a whole number from 1024 to 65535";
 
@@ -30,5 +30,15 @@ describe("parsePort", () => {
     }
     expect(caught).toBeInstanceOf(RangeError);
     expect((caught as RangeError).message).toBe(MESSAGE);
+  });
+});
+
+describe("parseDataSet", () => {
+  it.each([[undefined, "sample"], ["", "sample"], ["sample", "sample"], ["sandbox", "sandbox"]])("%j is %s", (value, set) => {
+    expect(parseDataSet(value)).toBe(set);
+  });
+
+  it.each(["production", "Sandbox", " sandbox", "sandbox\n", "../x", "constructor"])("refuses %j", (value) => {
+    expect(() => parseDataSet(value)).toThrow(new RangeError("FINAPP_DATA_SET must be sample or sandbox"));
   });
 });

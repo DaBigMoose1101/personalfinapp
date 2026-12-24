@@ -18,7 +18,9 @@
     "./labels": "./src/labels.ts",
     "./charts": "./src/charts.ts",
     "./agent-tools": "./src/agent-tools.ts",
-    "./chat": "./src/chat.ts"
+    "./chat": "./src/chat.ts",
+    "./banks": "./src/banks.ts",
+    "./plaid-map": "./src/plaid-map.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

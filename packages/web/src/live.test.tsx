@@ -16,6 +16,7 @@ const chart = (id: string, title: string): OverviewChart => ({
 });
 
 const overview = (revision: number, charts: OverviewChart[] = []): Overview => ({
+  dataSet: "sample",
   revision,
   charts,
   accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
