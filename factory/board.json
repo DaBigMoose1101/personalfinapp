@@ -95,6 +95,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "007-dashboard-chat",
+      "title": "Dashboard chat",
+      "branch": "factory/007-dashboard-chat",
+      "builder": "abae1f1374c05ce5e",
+      "stage": "merged",
+      "round": 3,
+      "maxRound": 4,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
