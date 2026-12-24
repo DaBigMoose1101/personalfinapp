@@ -2,6 +2,8 @@
 // AC9: the spending limit section.
 import type { SpendingLimit } from "@finapp/shared/spending-limit";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { TOOL_PHRASES } from "./ChatSection.tsx";
 import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
@@ -91,6 +93,14 @@ describe("SpendingLimitSection", () => {
     expect(container.querySelectorAll(".table-scroll")).toHaveLength(2);
     const row = within(screen.getByRole("table", { name: "What is counted this pay period" })).getAllByRole("row")[1]!;
     expect([...row.children].map((c) => c.className)).toEqual(["date", "name-cell", "", "", "amount"]);
+  });
+
+  it("leaves a gap between the numbers table and the line under it", () => {
+    show();
+    const line = screen.getByText("Left to spend is divided by 10 days.");
+    expect(line.previousElementSibling!.className).toBe("table-scroll");
+    const styles = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    expect(styles).toMatch(/\.table-scroll \+ p \{\s*margin-top: 0\.5rem;\s*\}/);
   });
 
   it("always shows the assumptions as a list, after the tables", () => {

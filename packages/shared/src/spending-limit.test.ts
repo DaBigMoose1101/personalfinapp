@@ -199,6 +199,12 @@ describe("savings", () => {
     expect(rows(limit)).toContainEqual(["2026-02-27", "Holiday fund", "savings", 10000, true]);
   });
 
+  it("counts recurring savings interest as income, not savings", () => {
+    const limit = limitOf([...BASE, ...monthly("23", 300, { accountId: "sav", merchant: "Interest" })]);
+    expect(limit).toMatchObject({ savingsCents: 0, incomeCents: 200300 });
+    expect(rows(limit)).toContainEqual(["2026-02-23", "Interest", "income", 300, false]);
+  });
+
   it("ignores a one-off transfer in, and transfers out", () => {
     const limit = limitOf([...BASE,
       { date: "2026-02-22", cents: 15000, accountId: "sav", category: "transfer", merchant: "Once" },
