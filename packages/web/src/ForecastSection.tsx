@@ -16,7 +16,6 @@ const UNAVAILABLE = {
   "short-history": "A forecast needs at least 30 days of transactions.",
 };
 
-// FACTORY:BEGIN signed-amount
 /**
  * An amount as shown in the lists: formatCents(amountCents) for "in", and with a minus sign for
  * "out" (12000 gives "-$120.00"). amountCents is positive.
@@ -27,9 +26,7 @@ function signedAmount(direction: Direction, amountCents: number): string {
   }
   return formatCents(-amountCents);
 }
-// FACTORY:END signed-amount
 
-// FACTORY:BEGIN forecast-details
 /**
  * The inside of the forecast section when there is a forecast, as a fragment, in this order:
  * - <p className="note">{`An estimate for the 90 days after ${formatDay(asOf)}.`}</p>
@@ -115,9 +112,7 @@ function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast 
     </>
   );
 }
-// FACTORY:END forecast-details
 
-// FACTORY:BEGIN recurring-table
 /**
  * <section aria-labelledby="recurring-heading">
  *   <h2 id="recurring-heading">Recurring income and bills</h2>
@@ -164,9 +159,7 @@ function RecurringTable({ recurring }: { recurring: Recurring[] }): ReactElement
     </section>
   );
 }
-// FACTORY:END recurring-table
 
-// FACTORY:BEGIN forecast-section
 /**
  * A fragment of:
  * 1. <section aria-labelledby="forecast-heading"> with <h2 id="forecast-heading">Cash forecast</h2>
@@ -190,4 +183,3 @@ export function ForecastSection({ forecast }: { forecast: CashForecast }): React
     </>
   );
 }
-// FACTORY:END forecast-section

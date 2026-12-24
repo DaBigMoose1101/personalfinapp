@@ -529,7 +529,6 @@ export function categoriesReport(
   };
 }
 
-// FACTORY:BEGIN forecast-report
 /**
  * cashForecast(data) for the agent, with exactly the keys of ForecastReport. Every amount is
  * formatCents text (startCents -> start, inCents -> in, billsCents -> bills, otherCents -> other,
@@ -583,4 +582,3 @@ export function forecastReport(data: DataSet): ForecastReport {
     forecast,
   };
 }
-// FACTORY:END forecast-report

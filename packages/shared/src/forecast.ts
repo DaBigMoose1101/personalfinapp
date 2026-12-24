@@ -90,7 +90,6 @@ const HORIZON_DAYS = 90;
 const POINT_DAYS = [30, 60, 90];
 const UPCOMING_DAYS = 30;
 
-// FACTORY:BEGIN day-number
 /**
  * The days from 1970-01-01 to `date`, in UTC: "1970-01-01" is 0, "1970-01-02" is 1. `date` is a
  * real YYYY-MM-DD date (already validated).
@@ -100,9 +99,7 @@ export function dayNumber(date: string): number {
   const d = new Date(Date.UTC(year!, month! - 1, day!));
   return Math.floor(d.getTime() / (1000 * 60 * 60 * 24));
 }
-// FACTORY:END day-number
 
-// FACTORY:BEGIN day-date
 /**
  * The inverse of dayNumber: the YYYY-MM-DD date (UTC) that is `day` days after 1970-01-01.
  */
@@ -114,9 +111,7 @@ export function dayDate(day: number): string {
   const date = String(d.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${date}`;
 }
-// FACTORY:END day-date
 
-// FACTORY:BEGIN cash-effect
 /**
  * What one transaction does to the user's cash, in signed cents. `accountType` is the type of its
  * account (undefined if unknown); `category` is its label or null. Cases, in order:
@@ -140,9 +135,7 @@ export function cashEffect(
   }
   return amountCents || 0;
 }
-// FACTORY:END cash-effect
 
-// FACTORY:BEGIN name-of
 /**
  * The name a transaction is grouped by: cleanMerchant(merchant); if that is null, the words of
  * cleanBankText(description) that contain no digit, joined by one space ("AUTO LOAN PAYMENT 0405"
@@ -157,9 +150,7 @@ function nameOf(tx: Transaction): string | null {
   if (words.length === 0) return null;
   return words.join(' ');
 }
-// FACTORY:END name-of
 
-// FACTORY:BEGIN median-cents
 /**
  * The median of a non-empty list of whole cents. For an even count, Math.round of the mean of the
  * middle two. Does not change `values` (sort a copy, numerically).
@@ -172,9 +163,7 @@ function medianCents(values: number[]): number {
   }
   return Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
 }
-// FACTORY:END median-cents
 
-// FACTORY:BEGIN amount-fits
 /**
  * Whether a positive amount `a` is close enough to the positive median `m`:
  * - direction "in", or category in WIDE_CATEGORIES: 2a >= m and a <= 2m;
@@ -186,9 +175,7 @@ function amountFits(a: number, m: number, direction: Direction, category: Catego
   }
   return NARROW_DIVISOR * Math.abs(a - m) <= m;
 }
-// FACTORY:END amount-fits
 
-// FACTORY:BEGIN group-by-name
 /**
  * Groups the transactions that move cash. Pending ones count. For each transaction of
  * data.transactions (any order):
@@ -278,9 +265,7 @@ function groupByName(data: DataSet): NameGroup[] {
 
   return result;
 }
-// FACTORY:END group-by-name
 
-// FACTORY:BEGIN match-cadence
 /**
  * The first cadence of CADENCES (in order) that fits these dates (ascending, no duplicates), or null.
  * `fitting` is how many of the occurrences have a fitting amount; it must reach the cadence's
@@ -324,9 +309,7 @@ function matchCadence(dates: string[], fitting: number): Cadence | null {
 
   return null;
 }
-// FACTORY:END match-cadence
 
-// FACTORY:BEGIN days-of-month
 /**
  * The days of the month an item is scheduled on, from the dates (ascending) its cadence matched on:
  * - "month": [the most common day of the month among them]; a tie goes to the tied day seen most
@@ -372,9 +355,7 @@ function daysOfMonth(every: Cadence, dates: string[]): number[] {
 
   return bestDay >= 0 ? [bestDay] : [];
 }
-// FACTORY:END days-of-month
 
-// FACTORY:BEGIN scheduled-dates
 /**
  * The dates an item is scheduled on after its lastDate, up to `until` (inclusive), ascending, with no
  * duplicates. Late items are NOT moved here.
@@ -444,9 +425,7 @@ function scheduledDates(item: Schedule, until: string): string[] {
 
   return result;
 }
-// FACTORY:END scheduled-dates
 
-// FACTORY:BEGIN recurring-dates
 /**
  * The expected dates d with asOf < d <= until, ascending, with no duplicates. They are the
  * scheduledDates, except that a FIRST scheduled date on or before asOf is late: it moves to the day
@@ -470,9 +449,7 @@ export function recurringDates(item: Schedule, asOf: string, until: string): str
   // First scheduled date is after asOf, just filter
   return scheduled.filter(d => d > asOf);
 }
-// FACTORY:END recurring-dates
 
-// FACTORY:BEGIN recurring-from
 /**
  * The recurring item a group makes, or null.
  * 1. m = medianCents of the amounts of all its occurrences; an occurrence fits if
@@ -580,9 +557,7 @@ function recurringFrom(group: NameGroup, asOf: string): DetectedItem | null {
     ids,
   };
 }
-// FACTORY:END recurring-from
 
-// FACTORY:BEGIN detect-items
 /**
  * recurringFrom for every group of groupByName(data), leaving out the nulls, sorted by direction
  * ("in" first), then nextDate, then name (plain <, not localeCompare).
@@ -611,9 +586,7 @@ function detectItems(data: DataSet, asOf: string): DetectedItem[] {
 
   return items;
 }
-// FACTORY:END detect-items
 
-// FACTORY:BEGIN detect-recurring
 /**
  * detectItems(data, asOf) without the extra fields: each result has exactly the keys name, direction,
  * category, every, amountCents, varies, lastDate and nextDate, in the same order of items.
@@ -633,9 +606,7 @@ export function detectRecurring(data: DataSet, asOf: string): Recurring[] {
     nextDate: item.nextDate,
   }));
 }
-// FACTORY:END detect-recurring
 
-// FACTORY:BEGIN other-spending
 /**
  * All other spending over the window firstDate..asOf (both included), as a positive number of cents:
  * minus the sum of cashEffect (account type, amountCents, label or null) over the transactions in the
@@ -662,9 +633,7 @@ function otherSpending(data: DataSet, recurringIds: Set<string>, firstDate: stri
   // If the result is below 0 it is 0. Never -0.
   return total < 0 ? -total : 0;
 }
-// FACTORY:END other-spending
 
-// FACTORY:BEGIN expected-items
 /**
  * Every expected payment and receipt with asOf < date <= until: for each item, one entry per date of
  * recurringDates(item, asOf, until), { date, name, direction, amountCents } and no other keys. Sorted
@@ -693,9 +662,7 @@ function expectedItems(items: DetectedItem[], asOf: string, until: string): Expe
 
   return result;
 }
-// FACTORY:END expected-items
 
-// FACTORY:BEGIN assumptions
 /**
  * The forecast's assumptions as sentences, in this order, amounts from formatCents:
  * 1. `Starts with $X in checking and savings.` (X is startCents)
@@ -760,9 +727,7 @@ function assumptionsFor(data: DataSet, startCents: number, otherCents: number, w
 
   return result;
 }
-// FACTORY:END assumptions
 
-// FACTORY:BEGIN build-forecast
 /**
  * The forecast from asOf. `items` are the recurring items, `windowDays` the number of days (ending on
  * asOf) that other spending is averaged over.
@@ -869,9 +834,7 @@ function buildForecast(data: DataSet, items: DetectedItem[], asOf: string, windo
     assumptions,
   };
 }
-// FACTORY:END build-forecast
 
-// FACTORY:BEGIN cash-forecast
 /**
  * Recurring items and the forecast. data.labels holds effective labels.
  * - asOf: the newest transaction date (not the clock), or null without transactions.
@@ -918,4 +881,3 @@ export function cashForecast(data: DataSet): CashForecast {
 
   return { asOf, recurring, unavailable: null, forecast };
 }
-// FACTORY:END cash-forecast
