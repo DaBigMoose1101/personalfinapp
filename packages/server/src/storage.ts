@@ -129,17 +129,17 @@ function invalidValueMessage(prefix: string, error: z.ZodError): string {
 }
 
 /**
- * Replaces the file at `path` with `text` (UTF-8) so a reader sees the old or the new file.
+ * Replaces the file at `path` with `content` (a string is written as UTF-8) so a reader sees the old or the new file.
  * 1. Creates missing parent directories with mode 0o700 (mkdir recursive).
  * 2. Creates a uniquely named temporary file `<path>.<randomUUID()>.tmp`, in the same
  *    directory, with open(tmp, "wx", 0o600).
- * 3. Writes the text, flushes it to disk (handle.sync()), closes the handle.
+ * 3. Writes the content, flushes it to disk (handle.sync()), closes the handle.
  * 4. Renames the temporary file over `path`.
  * If anything after the temporary file's creation fails, closes the handle, removes the
  * temporary file and rejects with the original error (a cleanup failure must not replace it).
  * The old file is then untouched.
  */
-export async function writeFileAtomic(path: string, text: string): Promise<void> {
+export async function writeFileAtomic(path: string, content: string | Buffer): Promise<void> {
   const parentDir = dirname(path);
   await mkdir(parentDir, { recursive: true, mode: 0o700 });
 
@@ -148,7 +148,7 @@ export async function writeFileAtomic(path: string, text: string): Promise<void>
 
   try {
     handle = await open(tmpPath, "wx", 0o600);
-    await handle.writeFile(text, "utf8");
+    await handle.writeFile(content, "utf8");
     await handle.sync();
     await handle.close();
     await rename(tmpPath, path);

@@ -74,4 +74,6 @@ export interface Overview {
   costCuts: CostCuts;
   /** Two ways to pay off cards and loans, from the same data and the user's saved inputs. */
   debtPayoff: DebtPayoff;
+  /** The full path of the folder the agent's exports are written to; for the dashboard only. */
+  exportsDir: string;
 }

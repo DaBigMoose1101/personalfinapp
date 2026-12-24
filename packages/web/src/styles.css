@@ -518,3 +518,16 @@ rect.series-net,
 .chart-card > button + button {
   margin-left: 0.5rem;
 }
+
+.export-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.export-form button[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}

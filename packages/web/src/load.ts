@@ -1,4 +1,5 @@
 // Fetching the dashboard's data.
+import type { ExportDataSet, ExportFormat } from "@finapp/shared/export";
 import type { Overview } from "@finapp/shared/overview";
 
 export type LoadState =
@@ -101,5 +102,39 @@ export async function loadRevision(token: string, signal: AbortSignal): Promise<
     return null;
   } catch {
     return null;
+  }
+}
+
+export type ExportResult =
+  | { status: "loaded"; blob: Blob }
+  | { status: "locked" }
+  | { status: "error"; message: string };
+
+/**
+ * Requests "/api/export?dataSet=<dataSet>&format=<format>" once with fetch (GET) and the header
+ * Authorization: "Bearer <token>"; the token is never in the URL. Like loadOverview: status 200:
+ * { status: "loaded", blob: await response.blob() }; 401: { status: "locked" }; any other status:
+ * { status: "error", message: the reply's text }; fetch or reading the reply failing:
+ * { status: "error", message: NOT_RUNNING }. Never rejects.
+ */
+export async function loadExport(token: string, dataSet: ExportDataSet, format: ExportFormat): Promise<ExportResult> {
+  try {
+    const response = await fetch(`/api/export?dataSet=${dataSet}&format=${format}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (response.status === 200) {
+      const blob = await response.blob();
+      return { status: "loaded", blob };
+    }
+
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
   }
 }

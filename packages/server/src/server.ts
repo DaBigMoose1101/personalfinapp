@@ -2,12 +2,15 @@ import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
-import { readAgentReport } from "./agent-api.ts";
+import { exportInput } from "@finapp/shared/agent-inputs";
+import { parseQuery, readAgentReport } from "./agent-api.ts";
 import { applyBankRequest, BANK_ROUTES } from "./bank-api.ts";
 import type { Banks } from "./banks.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
 import type { Chat } from "./chat.ts";
+import { buildExport } from "./exports.ts";
+import { ChangeError } from "./labeling.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { currentRevision } from "./queue.ts";
@@ -66,6 +69,52 @@ function respond(
 }
 
 /**
+ * Answers GET or HEAD /api/export, after the token check. `query` is the text after "?", or "".
+ * Every reply is sent with respond() and "Cache-Control": "no-store"; errors are TEXT_PLAIN.
+ * In order:
+ * - parseQuery(query) is null (a repeated key or "__proto__"): 400 "Invalid input";
+ * - exportInput.safeParse of it fails: 400 "Invalid input: <path of the first issue joined with
+ *   '.'>", or "Invalid input" if that path is empty. Never a value, key name from the request
+ *   or zod's message;
+ * - file = await buildExport(dir, data): 200 with file.body, file.contentType and also the header
+ *   "Content-Disposition": `attachment; filename="<file.fileName>"`;
+ * - a ChangeError: its status and message; a DataFileError: 500 with its message; any other
+ *   failure: 500 "Internal error".
+ * Never rejects. Writes nothing.
+ */
+async function respondToExport(res: ServerResponse, dir: string, query: string): Promise<void> {
+  try {
+    const parsed = parseQuery(query);
+    if (parsed === null) {
+      respond(res, 400, TEXT_PLAIN, "Invalid input", { "Cache-Control": "no-store" });
+      return;
+    }
+
+    const result = exportInput.safeParse(parsed);
+    if (!result.success) {
+      const path = result.error.issues[0]?.path.join(".") ?? "";
+      const message = path ? `Invalid input: ${path}` : "Invalid input";
+      respond(res, 400, TEXT_PLAIN, message, { "Cache-Control": "no-store" });
+      return;
+    }
+
+    const file = await buildExport(dir, result.data);
+    respond(res, 200, file.contentType, file.body, {
+      "Cache-Control": "no-store",
+      "Content-Disposition": `attachment; filename="${file.fileName}"`,
+    });
+  } catch (err) {
+    if (err instanceof ChangeError) {
+      respond(res, err.status, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else if (err instanceof DataFileError) {
+      respond(res, 500, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
+}
+
+/**
  * Answers one /api request that has already passed the Host, Origin and method checks. `path`
  * is the request path without its query: "/api" or starting with "/api/". `query` is the text
  * after the first "?" of the request URL, or "". Cases, in order:
@@ -85,6 +134,7 @@ function respond(
  * One more case, after the agent paths and before the overview: `path` exactly "/api/revision":
  * 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), with no-store like every reply.
  * It reads no data, so it works when a data file is damaged.
+ * And `path` exactly "/api/export": respondToExport(res, api.dir, query).
  */
 async function respondToApi(
   res: ServerResponse,
@@ -121,6 +171,8 @@ async function respondToApi(
     }
   } else if (path === "/api/revision") {
     respond(res, 200, JSON_TYPE, JSON.stringify({ revision: currentRevision() }), { "Cache-Control": "no-store" });
+  } else if (path === "/api/export") {
+    await respondToExport(res, api.dir, query);
   } else if (path !== "/api/overview") {
     respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
   } else {

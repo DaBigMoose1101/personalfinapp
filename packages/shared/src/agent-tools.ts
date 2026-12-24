@@ -20,6 +20,7 @@ export const AGENT_TOOL_NAMES = [
   "get_cost_cuts",
   "propose_metric",
   "get_metrics",
+  "export_data",
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

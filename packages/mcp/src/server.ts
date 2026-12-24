@@ -6,6 +6,7 @@ import {
   chartIdInput,
   costCutsInput,
   debtPayoffInput,
+  exportInput,
   forecastInput,
   spendingLimitInput,
   labelTransactionsInput,
@@ -163,6 +164,13 @@ const DESCRIPTIONS = {
     "The user's saved metrics with the numbers the app computed, and the suggestions still waiting for approval. " +
     "Call it before suggesting a metric, and to answer from the user's metrics. A suggestion that is no longer " +
     "waiting and is not saved was rejected or replaced. Amounts are in US dollars.",
+  export_data:
+    "Writes one whole data set to a CSV or Excel file on the user's computer. `transactions`: every transaction. " +
+    "`accounts`: balances and credit limits. `debts`: what is owed, rates and minimum payments. `cash-flow`: money " +
+    "in, out and net by month. `spending`: spending by month and category. `budgets`: monthly limits. `goals`: " +
+    "savings goals. `rules`: the merchant labeling rules. There are no filters. Exporting the same data again " +
+    "replaces the earlier file. The reply holds no data, so use the read tools to answer questions. Export only " +
+    'when the user asks. Tell the user the file\'s name and that the dashboard shows the folder under "Export".',
 };
 
 /**
@@ -217,8 +225,20 @@ function registerMetricTools(server: McpServer, dataDir: string): void {
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly nineteen
- * tools (three of them from registerPlanTools and two from registerMetricTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
+ * Registers the export tool on `server`, exactly like the registrations in registerPlanTools
+ * (registerTool with { description: DESCRIPTIONS.export_data, inputSchema: exportInput,
+ * annotations: SAVES, _meta: RESULT_META } and a handler wrapped in runTool):
+ * - export_data: sendChange(dataDir, "export-data", args)
+ * Reads nothing and contacts nothing while registering.
+ */
+function registerExportTools(server: McpServer, dataDir: string): void {
+  server.registerTool("export_data", { description: DESCRIPTIONS.export_data, inputSchema: exportInput, annotations: SAVES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "export-data", args)));
+}
+
+/**
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty
+ * tools (three of them from registerPlanTools, two from registerMetricTools and one from registerExportTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
  * <name>, args)):
@@ -275,5 +295,6 @@ export function createMcpServer(dataDir: string): McpServer {
   server.registerTool("get_cost_cuts", { description: DESCRIPTIONS.get_cost_cuts, inputSchema: costCutsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "cost-cuts", args)));
   registerMetricTools(server, dataDir);
+  registerExportTools(server, dataDir);
   return server;
 }

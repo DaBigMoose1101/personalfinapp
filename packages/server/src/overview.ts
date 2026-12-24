@@ -4,7 +4,7 @@ import { chartData } from "@finapp/shared/charts";
 import { costCuts } from "@finapp/shared/cost-cuts";
 import { cashForecast } from "@finapp/shared/forecast";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
@@ -203,7 +203,8 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
  * - spendingLimit: spendingLimit of that same data;
  * - costCuts: costCuts of that same data;
  * - metrics, metricProposals: readMetrics(dir, that same data);
- * - debtPayoff: readDebtPayoff(dir, those accounts and transactions).
+ * - debtPayoff: readDebtPayoff(dir, those accounts and transactions);
+ * - exportsDir: join(dir, "exports"). Reading does not create that folder.
  */
 export async function readOverview(dir: string): Promise<Overview> {
   const revision = currentRevision();
@@ -299,5 +300,6 @@ export async function readOverview(dir: string): Promise<Overview> {
     spendingLimit: spendingLimit({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
     costCuts: costCuts({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
     debtPayoff: await readDebtPayoff(dir, { accounts: sources.accounts, transactions: sortedTransactions }),
+    exportsDir: join(dir, "exports"),
   };
 }

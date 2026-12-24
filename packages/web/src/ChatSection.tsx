@@ -25,6 +25,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_cost_cuts: "Looked for ways to cut costs",
   propose_metric: "Suggested a metric",
   get_metrics: "Looked at your metrics",
+  export_data: "Exported data",
 };
 
 /**
