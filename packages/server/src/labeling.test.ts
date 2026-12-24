@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { readDataSet, readLabelSources, readOverview } from "./overview.ts";
 import {
-  ACCOUNTS_FILE, CATEGORIES_FILE, DataFileError, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeRuleProposal,
+  ACCOUNTS_FILE, CATEGORIES_FILE, DataFileError, LABELS_FILE, listRuleProposals, readDataFile, RULES_FILE, writeDataFile, writeProposal,
   writeTransactions,
 } from "./storage.ts";
 
@@ -75,8 +75,8 @@ describe("readLabelSources", () => {
 describe("readOverview", () => {
   it("lists rules and proposals by plain merchant order with their counts", async () => {
     await writeDataFile(dir, RULES_FILE, { cafe: "fees", Shop: "shopping", Cafe: "dining" });
-    await writeRuleProposal(dir, "11111111-1111-4111-8111-111111111111", { kind: "rule", merchant: "Shop", category: "fees" });
-    await writeRuleProposal(dir, "22222222-2222-4222-8222-222222222222", { kind: "rule", merchant: "Cafe", category: "dining" });
+    await writeProposal(dir, "11111111-1111-4111-8111-111111111111", { kind: "rule", merchant: "Shop", category: "fees" });
+    await writeProposal(dir, "22222222-2222-4222-8222-222222222222", { kind: "rule", merchant: "Cafe", category: "dining" });
     const overview = await readOverview(dir);
     expect(overview.rules).toEqual([
       { merchant: "Cafe", category: "dining", matching: 1 },

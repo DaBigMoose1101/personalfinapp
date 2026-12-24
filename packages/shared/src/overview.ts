@@ -12,6 +12,18 @@ export type OverviewRule = { merchant: string; category: Category; matching: num
 /** A suggested rule waiting for the user; `matching` and `changing` are ruleEffect's counts. */
 export type OverviewRuleProposal = OverviewRule & { id: string; changing: number };
 
+/** An approved monthly budget; `spentCents` is for the newest month with data. */
+export type OverviewBudget = { category: Category; limitCents: number; spentCents: number };
+/** An approved savings goal. */
+export type OverviewGoal = { name: string; targetCents: number; targetDate: string | null };
+/** A suggested budget; `currentLimitCents` is the limit approval would replace, or null. */
+export type OverviewBudgetProposal = OverviewBudget & { id: string; currentLimitCents: number | null };
+/** A suggested goal; `current` is the goal approval would replace, or null. */
+export type OverviewGoalProposal = OverviewGoal & {
+  id: string;
+  current: { targetCents: number; targetDate: string | null } | null;
+};
+
 /** A saved chart with its numbers. */
 export type OverviewChart = { id: string; spec: ChartSpec; data: ChartData };
 
@@ -32,4 +44,12 @@ export interface Overview {
   ruleProposals: OverviewRuleProposal[];
   /** Sorted by title, then id (plain <). */
   charts: OverviewChart[];
+  /** Sorted by category (plain <). */
+  budgets: OverviewBudget[];
+  /** Sorted by name (plain <). */
+  goals: OverviewGoal[];
+  /** Sorted by category (plain <). */
+  budgetProposals: OverviewBudgetProposal[];
+  /** Sorted by name (plain <). */
+  goalProposals: OverviewGoalProposal[];
 }

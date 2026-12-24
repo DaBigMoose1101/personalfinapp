@@ -32,6 +32,7 @@ const BEFORE: Overview = {
   spending: [spent("2026-12", "$2.00", "dining"), spent("2026-11", "$7.00", null), { month: "2026-10", total: "$0.00", groups: [] }],
   rules: [{ merchant: "Old Shop", category: "fees", matching: 1 }],
   ruleProposals: [{ id: "p1", merchant: HOSTILE, category: "card_payment", matching: 2, changing: 1 }],
+  budgets: [], goals: [], budgetProposals: [], goalProposals: [],
 };
 const AFTER: Overview = {
   ...BEFORE,
@@ -40,7 +41,7 @@ const AFTER: Overview = {
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 900, netCents: -900 }],
   spending: [spent("2026-12", "$9.00", "travel"), spent("2026-11", "$8.00", "travel")],
   rules: [],
-  ruleProposals: [],
+  ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
 };
 
 const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>();
@@ -210,7 +211,7 @@ describe("rules", () => {
   });
 
   it("shows only the list that has something", async () => {
-    await open({ ...BEFORE, ruleProposals: [] });
+    await open({ ...BEFORE, ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [] });
     expect(headings()).not.toContain("Suggested rules");
     expect(headings()).toContain("Your rules");
   });

@@ -4,10 +4,12 @@ import { join } from "node:path";
 import type { Account, Category, Label, Liability, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
+  BUDGETS_FILE,
   CATEGORIES_FILE,
   dataSetDir,
   deleteChart,
-  deleteRuleProposal,
+  deleteProposal,
+  GOALS_FILE,
   LABELS_FILE,
   LIABILITIES_FILE,
   listChartIds,
@@ -665,15 +667,21 @@ export function generateSampleData(today: string): SampleData {
   };
 }
 
+/** Writes BUDGETS_FILE and GOALS_FILE of data set directory `dir` as {} with writeDataFile. */
+async function clearPlans(dir: string): Promise<void> {
+  await writeDataFile(dir, BUDGETS_FILE, {});
+  await writeDataFile(dir, GOALS_FILE, {});
+}
+
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
  * 1. removes the transactions/<month>.jsonl files already there (the months from
  *    listTransactionMonths) and no other file,
  * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, RULES_FILE as {} and CATEGORIES_FILE as [] with
- *    writeDataFile,
+ *    writeDataFile, and BUDGETS_FILE and GOALS_FILE as {} with clearPlans,
  * 3. writes each month's transactions with writeTransactions,
- * 4. deletes the sample set's waiting proposals: deleteRuleProposal for each id from
+ * 4. deletes the sample set's waiting proposals: deleteProposal for each id from
  *    listProposalIds (so damaged ones too, and no other file),
  * 5. deletes the sample set's charts: deleteChart for each id from listChartIds (so damaged ones
  *    too, and no other file).
@@ -695,6 +703,7 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
   await writeDataFile(dir, LABELS_FILE, data.labels);
   await writeDataFile(dir, RULES_FILE, {});
   await writeDataFile(dir, CATEGORIES_FILE, []);
+  await clearPlans(dir);
 
   // 3. Write each month's transactions
   const monthMap: Record<string, Transaction[]> = {};
@@ -713,7 +722,7 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
   // 4. Delete the sample set's waiting proposals
   const proposalIds = await listProposalIds(dir);
   for (const id of proposalIds) {
-    await deleteRuleProposal(dir, id);
+    await deleteProposal(dir, id);
   }
 
   // 5. Delete the sample set's charts

@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, listChartsInput, moneyFlowInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, listChartsInput, moneyFlowInput, plansInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -9,6 +9,7 @@ import {
   transactionsReport,
 } from "@finapp/shared/reports";
 import { readDataSet, readLabelSources, sortCharts } from "./overview.ts";
+import { plansReport } from "./plans.ts";
 import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
 
 export type AgentReply = { status: 200 | 400 | 404; body: string };
@@ -106,9 +107,10 @@ export async function chartsReport(dir: string): Promise<{
  * Storage errors (DataFileError and others) are not caught; they pass through.
  * Also `name` "charts": the schema is listChartsInput (checked like the others), and success is
  * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
+ * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans") {
     return { status: 404, body: "Not found" };
   }
 
@@ -184,6 +186,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
       }
       throw err;
     }
+  }
+
+  if (name === "plans") {
+    const result = plansInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(await plansReport(dir)) };
   }
 
   if (name === "charts") {

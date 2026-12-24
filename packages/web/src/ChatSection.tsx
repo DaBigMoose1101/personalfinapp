@@ -16,6 +16,9 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   list_charts: "Looked at your charts",
   save_chart: "Saved a chart",
   remove_chart: "Removed a chart",
+  propose_budget: "Suggested a budget",
+  propose_goal: "Suggested a goal",
+  get_plans: "Looked at your budgets and goals",
 };
 
 /**

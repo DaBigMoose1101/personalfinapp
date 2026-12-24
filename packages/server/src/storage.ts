@@ -8,13 +8,17 @@ import {
   labelsSchema,
   liabilitiesSchema,
   chartSpecSchema,
-  ruleProposalSchema,
+  budgetsSchema,
+  goalsSchema,
+  proposalSchema,
   rulesSchema,
   transactionSchema,
   type Account,
   type Category,
   type Label,
   type Liability,
+  type Goal,
+  type Proposal,
   type RuleProposal,
   type Transaction,
   type ChartSpec,
@@ -61,6 +65,19 @@ export const CATEGORIES_FILE: DataFile<Category[]> = {
 export const RULES_FILE: DataFile<Record<string, Category>> = {
   name: "rules.json",
   schema: rulesSchema,
+  empty: () => ({}),
+};
+
+/** Category to monthly limit in cents. */
+export const BUDGETS_FILE: DataFile<Record<string, number>> = {
+  name: "budgets.json",
+  schema: budgetsSchema,
+  empty: () => ({}),
+};
+
+export const GOALS_FILE: DataFile<Record<string, Goal>> = {
+  name: "goals.json",
+  schema: goalsSchema,
   empty: () => ({}),
 };
 
@@ -367,21 +384,20 @@ export async function listProposalIds(dir: string): Promise<string[]> {
 }
 
 /**
- * The waiting rule proposals, in listProposalIds order (sorted by id). Each file
+ * Every waiting proposal of any kind, in listProposalIds order (sorted by id). Each file
  * proposals/<id>.json is read with readDataFile and a DataFile whose name is
- * "proposals/<id>.json", whose schema is ruleProposalSchema (or ruleProposalSchema.nullable())
- * and whose empty() gives null. So a file that disappears after the listing gives null and is
- * skipped, and a damaged one rejects with DataFileError like other data files. Other errors pass
- * through.
+ * "proposals/<id>.json", whose schema is proposalSchema.nullable() and whose empty() gives null.
+ * So a file that disappears after the listing gives null and is skipped, and a damaged one
+ * rejects with DataFileError like other data files. Other errors pass through.
  */
-export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
+export async function listProposals(dir: string): Promise<{ id: string; proposal: Proposal }[]> {
   const ids = await listProposalIds(dir);
-  const results: { id: string; proposal: RuleProposal }[] = [];
+  const results: { id: string; proposal: Proposal }[] = [];
 
   for (const id of ids) {
-    const file: DataFile<RuleProposal | null> = {
+    const file: DataFile<Proposal | null> = {
       name: `proposals/${id}.json`,
-      schema: ruleProposalSchema.nullable(),
+      schema: proposalSchema.nullable(),
       empty: () => null,
     };
     const proposal = await readDataFile(dir, file);
@@ -394,18 +410,29 @@ export async function listRuleProposals(dir: string): Promise<{ id: string; prop
 }
 
 /**
+ * The waiting rule proposals: the entries of listProposals(dir) whose proposal.kind is "rule", in
+ * the same order. Errors pass through (so any damaged proposal file rejects).
+ */
+export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
+  const proposals = await listProposals(dir);
+  return proposals
+    .filter((p): p is { id: string; proposal: RuleProposal } => p.proposal.kind === "rule")
+    .map(({ id, proposal }) => ({ id, proposal }));
+}
+
+/**
  * Writes <dir>/proposals/<id>.json with writeDataFile (name "proposals/<id>.json", schema
- * ruleProposalSchema), which validates, creates directories and writes atomically. If `id` does
+ * proposalSchema), which validates, creates directories and writes atomically. If `id` does
  * not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before touching the disk.
  */
-export async function writeRuleProposal(dir: string, id: string, proposal: RuleProposal): Promise<void> {
+export async function writeProposal(dir: string, id: string, proposal: Proposal): Promise<void> {
   if (!PROPOSAL_ID.test(id)) {
     throw new RangeError("Bad proposal id");
   }
 
-  const file: DataFile<RuleProposal> = {
+  const file: DataFile<Proposal> = {
     name: `proposals/${id}.json`,
-    schema: ruleProposalSchema,
+    schema: proposalSchema,
     empty: () => {
       throw new Error("unreachable");
     },
@@ -418,7 +445,7 @@ export async function writeRuleProposal(dir: string, id: string, proposal: RuleP
  * through. If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad proposal id") before
  * touching the disk.
  */
-export async function deleteRuleProposal(dir: string, id: string): Promise<void> {
+export async function deleteProposal(dir: string, id: string): Promise<void> {
   if (!PROPOSAL_ID.test(id)) {
     throw new RangeError("Bad proposal id");
   }
@@ -455,7 +482,7 @@ export async function listChartIds(dir: string): Promise<string[]> {
  * The saved charts, in listChartIds order. Each charts/<id>.json is read with readDataFile and
  * a DataFile named "charts/<id>.json" whose schema is chartSpecSchema.nullable() and whose
  * empty() gives null, so a file that disappears after the listing is skipped and a damaged one
- * rejects with DataFileError. Like listRuleProposals.
+ * rejects with DataFileError. Like listProposals.
  */
 export async function listCharts(dir: string): Promise<{ id: string; spec: ChartSpec }[]> {
   const ids = await listChartIds(dir);
