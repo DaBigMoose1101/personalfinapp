@@ -207,6 +207,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "014-cost-cutting",
+      "title": "Cost-cutting recommendations",
+      "branch": "factory/014-cost-cutting",
+      "builder": "a61ed929cfa1c21e2",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

@@ -1,0 +1,68 @@
+target: packages/web/src/CostCutsSection.tsx
+markers: cut-title, cuts-table, cost-cuts-section
+
+## Functions
+```ts
+// FACTORY:BEGIN cut-title
+/**
+ * What to cut, as one string: kind "subscription" gives `Cancel ${name}` (for example
+ * "Cancel Streamhaven"); "category" gives `Spend less on ${category}, as in ${formatMonth(lowestMonth)}`
+ * (for example "Spend less on dining, as in February 2026"; the category stays lowercase); "fees"
+ * gives "Avoid fees". name is not null for a subscription and lowestMonth is not null for a
+ * category. The name is bank text: returned unchanged.
+ */
+function cutTitle(cut: CostCut): string {
+  throw new Error("not implemented");
+}
+// FACTORY:END cut-title
+
+
+// FACTORY:BEGIN cuts-table
+/**
+ * <div className="table-scroll" tabIndex={0}> holding <table aria-label="Ways to cut costs">:
+ * a <thead> row of <th scope="col">: What to cut, Now, After, Saves (the last three have
+ * className="amount"); a <tbody> with one <tr> per cut, in order (key: its index): first
+ * <th scope="row" className="name-cell">{cutTitle(cut)}</th>, then three <td className="amount">:
+ * formatCents of currentCents, targetCents and savingCents. Names are bank text: only ever React
+ * text, never HTML. No inline styles.
+ */
+function CutsTable({ cuts }: { cuts: CostCut[] }): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END cuts-table
+
+
+// FACTORY:BEGIN cost-cuts-section
+/**
+ * <section aria-labelledby="cost-cuts-heading"> with
+ * <h2 id="cost-cuts-heading">Ways to cut costs</h2> and then, in this order:
+ * 1. with cuts (cuts.length > 0): <p className="total">You could save about $76.67 a month.</p>
+ *    (formatCents(totalCents)); without: <p>No savings found in your labeled spending.</p>
+ * 2. <p className="note">: if months is not empty, `Based on 3 full months, January 2026 to March 2026.`
+ *    (months.length, then formatMonth of the first and of the last month); if it is empty,
+ *    `Comparing categories and fees needs two full calendar months of transactions.`
+ * 3. with cuts: <CutsTable cuts={cuts} />
+ * 4. if unlabeledCents > 0: <p>About $20.00 a month of spending has no label, so it isn't looked at.
+ *    Label it to improve this list.</p> (formatCents(unlabeledCents); one sentence pair, one space
+ *    between them)
+ * 5. with cuts: <h3>What these estimates assume</h3> and a <ul> with one <li> per assumption (key:
+ *    the text), always visible (never hidden or in <details>).
+ * Each sentence of text is one string. Throws nothing.
+ */
+export function CostCutsSection({ costCuts }: { costCuts: CostCuts }): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END cost-cuts-section
+
+```
+
+## Context
+- Types CostCut, CostCuts: packages/shared/src/cost-cuts.ts.
+- formatCents and formatMonth ("2026-02" -> "February 2026") are already imported.
+- packages/web/src/SpendingLimitSection.tsx shows the same section, table-scroll and assumptions-list style.
+
+## Tests
+packages/web/src/cost-cuts.test.tsx
+
+## Constraints
+Only existing imports. No new components or functions beyond the three. No dangerouslySetInnerHTML, no inline styles. Each sentence is a single string (use template literals) so tests can match it.

@@ -22,7 +22,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Recurring income and bill detection, and a cash flow forecast with visible assumptions (010-recurring-cash-forecast)
 - [x] Daily and weekly spending limits, showing the numbers behind them (011-spending-limits)
 - [x] Debt payoff plans comparing highest rate first with smallest balance first (013-debt-payoff-plans)
-- [ ] Cost-cutting recommendations with estimated monthly savings, based on labeled spending
+- [x] Cost-cutting recommendations with estimated monthly savings, based on labeled spending (014-cost-cutting)
 - [ ] Custom metrics from definition files, proposed by the agent or added by the user, without new code
 
 ## Data in and out
