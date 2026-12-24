@@ -107,7 +107,7 @@ function TermsForm({ debt, saving, onChange }: Saving & { debt: Debt }): ReactEl
     let minimumPayment: string | null = null;
 
     if (showRate) {
-      const trimmed = (typedRate ?? "").trim();
+      const trimmed = (typedRate ?? savedRate).trim();
       if (trimmed !== "") {
         if (parsePercent(trimmed) === null) {
           hasError = true;
@@ -122,7 +122,7 @@ function TermsForm({ debt, saving, onChange }: Saving & { debt: Debt }): ReactEl
     }
 
     if (showMin) {
-      const trimmed = (typedMin ?? "").trim();
+      const trimmed = (typedMin ?? savedMin).trim();
       if (trimmed !== "") {
         if (parseDollarsOrZero(trimmed) === null) {
           hasError = true;
@@ -205,7 +205,7 @@ function ExtraForm({ extraCents, saving, onChange }: Saving & { extraCents: numb
     e.preventDefault();
     if (saving) return;
 
-    const trimmed = (typed ?? "").trim();
+    const trimmed = (typed ?? saved).trim();
     if (trimmed === "") {
       setError(false);
       onChange("/api/debts/extra", { extraPayment: "0" });
@@ -350,10 +350,10 @@ function PayoffOrder({ title, plan }: { title: string; plan: PayoffPlan }): Reac
  * 4. if some debts aren't included (aprPercent or minimumCents is null), one string:
  *    <p>{`Not included until you enter the missing rate or payment: ${names.join(", ")}.`}</p>
  * 5. if any debt is included (both not null; 0 counts): <Comparison payoff={payoff} />
- *    (it covers step 6 of the spec too)
- * 7. <PayoffOrder title="Order: highest rate first" plan={payoff.highestRate}> if that plan is not
+ *    (its sentence about which order saves interest included)
+ * 6. <PayoffOrder title="Order: highest rate first" plan={payoff.highestRate}> if that plan is not
  *    null, then <PayoffOrder title="Order: smallest balance first" ...> likewise
- * 8. if any debt is included: <h3>What this comparison assumes</h3> and a <ul> with one
+ * 7. if any debt is included: <h3>What this comparison assumes</h3> and a <ul> with one
  *    <li key={text}> per assumption (never hidden or in <details>)
  * `saving` and `onChange` are passed to both kinds of form. No inline styles.
  */

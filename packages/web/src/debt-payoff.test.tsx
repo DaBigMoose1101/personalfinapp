@@ -247,6 +247,40 @@ describe("DebtPayoffSection", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  const SAVED = debt("auto", "Auto Loan", { lenderApr: false, lenderMinimum: false, aprPercent: 6.9, minimumCents: 100000 });
+  const terms = (apr: string | null, minimumPayment: string | null) => ["/api/debts/terms", { accountId: "auto", apr, minimumPayment }];
+
+  it("sends the saved values of fields nobody has touched", () => {
+    const { onChange } = show({ debts: [SAVED], extraCents: 20000 });
+    fireEvent.click(button("Save terms for Auto Loan"));
+    expect(onChange.mock.lastCall).toEqual(terms("6.9", "1,000.00"));
+    fireEvent.click(button("Save extra payment"));
+    expect(onChange.mock.lastCall).toEqual(["/api/debts/extra", { extraPayment: "200.00" }]);
+  });
+
+  it.each([
+    [RATE, "7", "7", "1,000.00"],
+    [MIN, "300", "6.9", "300"],
+  ])("keeps the other saved term when only %s is edited", (label, typed, apr, minimum) => {
+    const { onChange } = show({ debts: [SAVED] });
+    type(label, typed);
+    fireEvent.click(button("Save terms for Auto Loan"));
+    expect(onChange.mock.lastCall).toEqual(terms(apr, minimum));
+  });
+
+  it("removes a saved value only when its field is cleared", () => {
+    const { onChange } = show({ debts: [SAVED], extraCents: 20000 });
+    type(RATE, "");
+    fireEvent.click(button("Save terms for Auto Loan"));
+    expect(onChange.mock.lastCall).toEqual(terms(null, "1,000.00"));
+    type(MIN, "");
+    fireEvent.click(button("Save terms for Auto Loan"));
+    expect(onChange.mock.lastCall).toEqual(terms(null, null));
+    type(EXTRA, "");
+    fireEvent.click(button("Save extra payment"));
+    expect(onChange.mock.lastCall).toEqual(["/api/debts/extra", { extraPayment: "0" }]);
+  });
+
   it("does nothing while saving", () => {
     const { onChange } = show({ debts: [AUTO] }, true);
     for (const name of ["Save terms for Auto Loan", "Save extra payment"]) {
