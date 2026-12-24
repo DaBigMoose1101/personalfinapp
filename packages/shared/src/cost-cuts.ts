@@ -50,7 +50,6 @@ const ASSUMPTIONS: readonly string[] = [
   "Finds only subscriptions that repeat at least monthly, not yearly ones.",
 ];
 
-// FACTORY:BEGIN monthly-amount
 /**
  * What a recurring amount comes to in a month, in whole cents. `every` is its cadence:
  * "month" gives amountCents as is; "half-month" amountCents * 2; "two-weeks"
@@ -69,9 +68,7 @@ export function monthlyAmount(amountCents: number, every: Cadence): number {
       return Math.round(amountCents * 52 / 12);
   }
 }
-// FACTORY:END monthly-amount
 
-// FACTORY:BEGIN full-months
 /**
  * The full calendar months to compare, as "YYYY-MM" strings, oldest first. They are every calendar
  * month strictly after the month of the earliest transaction date and strictly before the month of
@@ -121,9 +118,7 @@ export function fullMonths(transactions: Transaction[], asOf: string): string[] 
 
   return months;
 }
-// FACTORY:END full-months
 
-// FACTORY:BEGIN subscription-cuts
 /**
  * One cut per item of `items` (from detectItems) with direction "out" and category
  * "subscriptions", in the items' order; every other item is left out. Each cut is
@@ -148,9 +143,7 @@ export function subscriptionCuts(items: DetectedItem[]): CostCut[] {
   }
   return cuts;
 }
-// FACTORY:END subscription-cuts
 
-// FACTORY:BEGIN category-cuts
 /**
  * The cuts for the COMPARED categories. `months` are "YYYY-MM" strings, oldest first (0, 2 or 3 of
  * them), and `sums[i]` is what was spent per category in months[i] (from spentByCategory); a
@@ -203,9 +196,7 @@ export function categoryCuts(months: string[], sums: Map<string, number>[]): Cos
 
   return cuts;
 }
-// FACTORY:END category-cuts
 
-// FACTORY:BEGIN fee-cuts
 /**
  * At most one cut, for the category "fees". `sums` holds one map per compared month (from
  * spentByCategory); "fees" absent counts as 0. Empty `sums` gives []. average =
@@ -234,9 +225,7 @@ export function feeCuts(sums: Map<string, number>[]): CostCut[] {
     lowestMonth: null,
   }];
 }
-// FACTORY:END fee-cuts
 
-// FACTORY:BEGIN unlabeled-average
 /**
  * Average unlabeled spending a month over `months` ("YYYY-MM"). Sums
  * flowOf(account type, amountCents, null).outCents over the transactions of data.transactions
@@ -271,9 +260,7 @@ export function unlabeledAverage(data: DataSet, months: string[]): number {
   const avg = Math.round(sum / months.length);
   return avg > 0 ? avg : 0;
 }
-// FACTORY:END unlabeled-average
 
-// FACTORY:BEGIN sort-cuts
 /**
  * A new array with the cuts sorted by savingCents descending, then kind, then category, then
  * (name ?? "") ascending. Strings are compared with plain < (never localeCompare). The input array
@@ -297,9 +284,7 @@ export function sortCuts(cuts: CostCut[]): CostCut[] {
     return 0;
   });
 }
-// FACTORY:END sort-cuts
 
-// FACTORY:BEGIN cost-cuts
 /**
  * Every cut found in `data` (data.labels holds effective labels). The result has exactly the keys
  * of CostCuts.
@@ -389,4 +374,3 @@ export function costCuts(data: DataSet): CostCuts {
     assumptions: [...ASSUMPTIONS],
   };
 }
-// FACTORY:END cost-cuts

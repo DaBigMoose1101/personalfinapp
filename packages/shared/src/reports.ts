@@ -757,7 +757,6 @@ export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
   };
 }
 
-// FACTORY:BEGIN cost-cuts-report
 /**
  * costCuts(data) for the agent, with exactly the keys asOf, months, cuts, total, unlabeled and
  * assumptions, in that order. asOf is copied; months and assumptions are copies; totalCents ->
@@ -802,4 +801,3 @@ export function costCutsReport(data: DataSet): CostCutsReport {
     assumptions: [...cuts.assumptions],
   };
 }
-// FACTORY:END cost-cuts-report

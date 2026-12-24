@@ -4,7 +4,6 @@ import { formatCents } from "@finapp/shared/money";
 import type { ReactElement } from "react";
 import { formatMonth } from "./format.ts";
 
-// FACTORY:BEGIN cut-title
 /**
  * What to cut, as one string: kind "subscription" gives `Cancel ${name}` (for example
  * "Cancel Streamhaven"); "category" gives `Spend less on ${category}, as in ${formatMonth(lowestMonth)}`
@@ -22,9 +21,7 @@ function cutTitle(cut: CostCut): string {
       return "Avoid fees";
   }
 }
-// FACTORY:END cut-title
 
-// FACTORY:BEGIN cuts-table
 /**
  * <div className="table-scroll" tabIndex={0}> holding <table aria-label="Ways to cut costs">:
  * a <thead> row of <th scope="col">: What to cut, Now, After, Saves (the last three have
@@ -59,9 +56,7 @@ function CutsTable({ cuts }: { cuts: CostCut[] }): ReactElement {
     </div>
   );
 }
-// FACTORY:END cuts-table
 
-// FACTORY:BEGIN cost-cuts-section
 /**
  * <section aria-labelledby="cost-cuts-heading"> with
  * <h2 id="cost-cuts-heading">Ways to cut costs</h2> and then, in this order:
@@ -108,4 +103,3 @@ export function CostCutsSection({ costCuts }: { costCuts: CostCuts }): ReactElem
     </section>
   );
 }
-// FACTORY:END cost-cuts-section
