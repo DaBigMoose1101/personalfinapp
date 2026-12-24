@@ -41,7 +41,6 @@ export type SpendingLimitResult = { asOf: string | null; limit: SpendingLimit | 
 /** The order of items with the same date. */
 const KIND_ORDER: Record<LimitItem["kind"], number> = { income: 0, bill: 1, debt: 2, savings: 3 };
 
-// FACTORY:BEGIN month-bounds
 /**
  * The first and last day of the month of `date` ("YYYY-MM-DD"), worked out in UTC:
  * "2026-02-24" gives { first: "2026-02-01", last: "2026-02-28" }. December ends on the 31st of the
@@ -55,7 +54,6 @@ function monthBounds(date: string): { first: string; last: string } {
   const last = `${year}-${String(month!).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
   return { first, last };
 }
-// FACTORY:END month-bounds
 
 /**
  * The data that savings are detected in: { accounts: data.accounts, transactions, labels: {} },
@@ -80,7 +78,6 @@ function savingsData(data: DataSet): DataSet {
   };
 }
 
-// FACTORY:BEGIN limit-items
 /**
  * Everything counted this calendar month. `periodStart` is the first day of the month and
  * `periodEnd` its last day, INCLUDED. `found` are the recurring items of all the data, `saved`
@@ -183,9 +180,7 @@ function limitItems(
 
   return items;
 }
-// FACTORY:END limit-items
 
-// FACTORY:BEGIN later-bills
 /**
  * The bills and loan payments due in the first 7 days of next month. `nextMonthStart` is the first
  * day of the month after asOf's. The result is the sum of amountCents over every date of
@@ -206,9 +201,7 @@ function laterBillsCents(found: DetectedItem[], asOf: string, nextMonthStart: st
   }
   return total || 0;
 }
-// FACTORY:END later-bills
 
-// FACTORY:BEGIN limit-assumptions
 /**
  * The assumptions as sentences, in this order, amounts from formatCents (which includes the "$"):
  * 1. "Counts only recurring income, not gifts, bonuses from others or tax refunds."
@@ -256,9 +249,7 @@ function limitAssumptions(data: DataSet, laterCents: number): string[] {
 
   return assumptions;
 }
-// FACTORY:END limit-assumptions
 
-// FACTORY:BEGIN spending-limit
 /**
  * The spending limit for the calendar month of asOf. data.labels holds effective labels. Changes
  * none of its inputs; never reads the clock; throws nothing.
@@ -355,4 +346,3 @@ export function spendingLimit(data: DataSet): SpendingLimitResult {
     },
   };
 }
-// FACTORY:END spending-limit

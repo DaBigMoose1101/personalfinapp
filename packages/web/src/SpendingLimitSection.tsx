@@ -14,7 +14,6 @@ const KINDS: Record<LimitItem["kind"], string> = {
 /** 1 gives "1 day", any other number n gives "n days". */
 const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
 
-// FACTORY:BEGIN limit-summary
 /**
  * The headline, as a fragment, in this order:
  * - only if shortfallCents is 0: <p className="total">{`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}</p>
@@ -52,7 +51,6 @@ function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): 
     </>
   );
 }
-// FACTORY:END limit-summary
 
 /**
  * A fragment of:
@@ -113,7 +111,6 @@ function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
   );
 }
 
-// FACTORY:BEGIN limit-items-table
 /**
  * A fragment of:
  * - <h3>What is counted this month</h3>
@@ -163,7 +160,6 @@ function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
     </>
   );
 }
-// FACTORY:END limit-items-table
 
 /**
  * <section aria-labelledby="spending-limit-heading"> with

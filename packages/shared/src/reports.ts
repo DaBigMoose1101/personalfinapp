@@ -604,7 +604,6 @@ export function forecastReport(data: DataSet): ForecastReport {
   };
 }
 
-// FACTORY:BEGIN limit-report
 /**
  * spendingLimit(data) for the agent, with exactly the keys of SpendingLimitReport. asOf is copied.
  * limit is null when spendingLimit's is null. Otherwise month and daysLeft are copied;
@@ -647,4 +646,3 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
     limit,
   };
 }
-// FACTORY:END limit-report
