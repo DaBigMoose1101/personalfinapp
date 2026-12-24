@@ -42,7 +42,7 @@ const OVERVIEW: Overview = {
   ],
   rules: [],
   ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 
 const many = (count: number): Overview => ({

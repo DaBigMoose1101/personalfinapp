@@ -199,3 +199,24 @@ export type GoalProposal = z.infer<typeof goalProposalSchema>;
 /** proposals/<uuid>.json: any suggestion waiting for the user. */
 export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema]);
 export type Proposal = z.infer<typeof proposalSchema>;
+
+const planCentsOrZero = z.int().min(0).max(MAX_PLAN_CENTS);
+
+/**
+ * debt-inputs.json: what the user typed for the debt payoff comparison. `terms` are used only
+ * where the lender supplies no value.
+ */
+export const debtInputsSchema = z.strictObject({
+  extraCents: planCentsOrZero,
+  terms: z
+    .array(
+      z.strictObject({
+        accountId: id,
+        /** 22.99 means 22.99%. */
+        aprPercent: z.number().min(0).max(100).nullable(),
+        minimumPaymentCents: planCentsOrZero.nullable(),
+      }),
+    )
+    .refine((items) => new Set(items.map((item) => item.accountId)).size === items.length),
+});
+export type DebtInputs = z.infer<typeof debtInputsSchema>;

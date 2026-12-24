@@ -8,8 +8,11 @@ import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/l
 import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import { spendingLimit } from "@finapp/shared/spending-limit";
+import { debtPayoff, type DebtPayoff } from "@finapp/shared/debt-payoff";
 import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
 import {
+  DEBT_INPUTS_FILE,
+  LIABILITIES_FILE,
   ACCOUNTS_FILE,
   BUDGETS_FILE,
   CATEGORIES_FILE,
@@ -157,6 +160,17 @@ export async function readPlans(
   return { budgets, goals, budgetProposals, goalProposals };
 }
 
+// FACTORY:BEGIN read-debt-payoff
+/**
+ * debtPayoff(data.accounts, data.transactions, <LIABILITIES_FILE>, <DEBT_INPUTS_FILE>), the two
+ * files read with readDataFile (both imported from storage.ts). Writes nothing. A damaged file
+ * rejects with DataFileError.
+ */
+export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts" | "transactions">): Promise<DebtPayoff> {
+  throw new Error("not implemented");
+}
+// FACTORY:END read-debt-payoff
+
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
@@ -182,7 +196,8 @@ export async function readPlans(
  * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
  *   transactions: the sorted transactions, labels: effective }, spec) };
  * - forecast: cashForecast of the same accounts, transactions and effective labels;
- * - spendingLimit: spendingLimit of that same data.
+ * - spendingLimit: spendingLimit of that same data;
+ * - debtPayoff: readDebtPayoff(dir, those accounts and transactions).
  */
 export async function readOverview(dir: string): Promise<Overview> {
   const revision = currentRevision();
@@ -273,5 +288,6 @@ export async function readOverview(dir: string): Promise<Overview> {
     charts,
     forecast: cashForecast({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
     spendingLimit: spendingLimit({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
+    debtPayoff: await readDebtPayoff(dir, { accounts: sources.accounts, transactions: sortedTransactions }),
   };
 }

@@ -244,6 +244,10 @@ select {
   gap: 0.25rem;
 }
 
+.plan-form + .plan-form {
+  margin-top: 0.75rem;
+}
+
 .save-line {
   position: sticky;
   bottom: 0;

@@ -21,6 +21,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_plans: "Looked at your budgets and goals",
   get_forecast: "Looked at your cash forecast",
   get_spending_limit: "Looked at your spending limit",
+  get_debt_payoff: "Compared ways to pay off your debts",
 };
 
 /**

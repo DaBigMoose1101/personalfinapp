@@ -99,3 +99,26 @@ export function parseDollars(text: string): number | null {
 
   return totalCents;
 }
+
+// FACTORY:BEGIN parse-dollars-or-zero
+/**
+ * Like parseDollars, but zero is allowed: 0 when the trimmed text fully matches
+ * /^\$?0+(\.0{1,2})?$/ ("0", "$0.00", "000.0"), else parseDollars(text) ("450" gives 45000;
+ * "", "-0", "-1", "1.234" give null). Never gives -0. Never throws.
+ */
+export function parseDollarsOrZero(text: string): number | null {
+  throw new Error("not implemented");
+}
+// FACTORY:END parse-dollars-or-zero
+
+// FACTORY:BEGIN parse-percent
+/**
+ * Typed percent text as a number from 0 to 100, or null. The text is trimmed, then must be, in
+ * full: 1 to 3 ASCII digits, optionally "." and 1 to 3 digits, optionally a final "%"; and the
+ * value at most 100. "22.99" and "22.99%" give 22.99, "0" gives 0, "100" gives 100. Null for
+ * "", "-1", ".5", "5.", "1e1", "5 %", "100.1", "1000". Never throws.
+ */
+export function parsePercent(text: string): number | null {
+  throw new Error("not implemented");
+}
+// FACTORY:END parse-percent

@@ -23,7 +23,8 @@
     "./plaid-map": "./src/plaid-map.ts",
     "./plans": "./src/plans.ts",
     "./forecast": "./src/forecast.ts",
-    "./spending-limit": "./src/spending-limit.ts"
+    "./spending-limit": "./src/spending-limit.ts",
+    "./debt-payoff": "./src/debt-payoff.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

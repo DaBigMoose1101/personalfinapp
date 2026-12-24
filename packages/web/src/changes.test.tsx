@@ -33,7 +33,7 @@ const BEFORE: Overview = {
   rules: [{ merchant: "Old Shop", category: "fees", matching: 1 }],
   ruleProposals: [{ id: "p1", merchant: HOSTILE, category: "card_payment", matching: 2, changing: 1 }],
   budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 const AFTER: Overview = {
   ...BEFORE,
@@ -43,7 +43,7 @@ const AFTER: Overview = {
   spending: [spent("2026-12", "$9.00", "travel"), spent("2026-11", "$8.00", "travel")],
   rules: [],
   ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 
 const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>();

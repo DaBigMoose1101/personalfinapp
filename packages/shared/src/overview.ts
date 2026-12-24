@@ -1,6 +1,7 @@
 // What GET /api/overview replies with. Types only.
 import type { MonthlyCashFlow } from "./cash-flow.ts";
 import type { ChartData } from "./charts.ts";
+import type { DebtPayoff } from "./debt-payoff.ts";
 import type { CashForecast } from "./forecast.ts";
 import type { MonthlySpending } from "./reports.ts";
 import type { SpendingLimitResult } from "./spending-limit.ts";
@@ -58,4 +59,6 @@ export interface Overview {
   forecast: CashForecast;
   /** What is left to spend until the end of the month, from the same data as `forecast`. */
   spendingLimit: SpendingLimitResult;
+  /** Two ways to pay off cards and loans, from the same data and the user's saved inputs. */
+  debtPayoff: DebtPayoff;
 }

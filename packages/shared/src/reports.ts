@@ -5,6 +5,7 @@ import type { CashFlowInput, CategoriesInput, MoneyFlowInput, TransactionsInput 
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES } from "./categories.ts";
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
+import type { DebtPayoff, PayoffPlan } from "./debt-payoff.ts";
 import { cashForecast, type Cadence, type CashForecast, type Direction } from "./forecast.ts";
 import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
@@ -646,3 +647,58 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
     limit,
   };
 }
+
+export type DebtPlanReport = {
+  months: number;
+  payoffMonth: string | null;
+  interest: string;
+  paid: string;
+  firstPaidMonths: number;
+  debts: { accountId: string; months: number; payoffMonth: string | null; interest: string; untrusted: { name: string } }[];
+};
+
+export type DebtPayoffReport = {
+  asOf: string | null;
+  extraPayment: string;
+  monthlyPayment: string;
+  debts: {
+    accountId: string;
+    owed: string;
+    aprPercent: number | null;
+    minimumPayment: string | null;
+    included: boolean;
+    untrusted: { name: string };
+  }[];
+  highestRate: DebtPlanReport | null;
+  smallestBalance: DebtPlanReport | null;
+  interestSaved: string | null;
+  assumptions: string[];
+};
+
+// FACTORY:BEGIN debt-plan-report
+/**
+ * One plan for the agent, or null for null. Exactly these keys, in this order: months,
+ * payoffMonth, interest (formatCents(interestCents)), paid (formatCents(paidCents)),
+ * firstPaidMonths, debts: each, in order, { accountId, months, payoffMonth, interest:
+ * formatCents(interestCents), untrusted: { name } }. Changes no input.
+ */
+function debtPlanReport(plan: PayoffPlan | null): DebtPlanReport | null {
+  throw new Error("not implemented");
+}
+// FACTORY:END debt-plan-report
+
+// FACTORY:BEGIN debt-payoff-report
+/**
+ * The comparison for the agent, with exactly the keys of DebtPayoffReport, in that order. asOf is
+ * copied; extraPayment and monthlyPayment are formatCents of extraCents and monthlyCents. Each
+ * debt, in order, is { accountId, owed: formatCents(owedCents), aprPercent, minimumPayment:
+ * formatCents(minimumCents) or null when unknown, included: aprPercent and minimumCents are both
+ * not null (0 counts as known), untrusted: { name } }; no lenderApr/lenderMinimum. highestRate and
+ * smallestBalance are debtPlanReport of each plan. interestSaved is formatCents(smallestBalance
+ * interestCents - highestRate interestCents) (may be negative or "$0.00"), null if either plan is
+ * null. assumptions is a copy. No *Cents key, and no name outside `untrusted`. Changes no input.
+ */
+export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
+  throw new Error("not implemented");
+}
+// FACTORY:END debt-payoff-report

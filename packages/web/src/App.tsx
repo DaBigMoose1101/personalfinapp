@@ -8,6 +8,7 @@ import { CategoriesSection } from "./CategoriesSection.tsx";
 import { useChanges, type Change } from "./changes.ts";
 import { ChartsSection } from "./ChartsSection.tsx";
 import { ChatSection } from "./ChatSection.tsx";
+import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { loadOverview, type LoadState } from "./load.ts";
@@ -35,6 +36,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      <AccountsSection accounts>, <SpendingLimitSection result={overview.spendingLimit}>,
  *      <CashFlowSection cashFlow>,
  *      <ForecastSection forecast>,
+ *      <DebtPayoffSection payoff={overview.debtPayoff} saving onChange>,
  *      <SpendingSection spending>,
  *      <ChartsSection charts={overview.charts} saving onChange>,
  *      <PlansSection> with the four plan lists, the newest month of cashFlow or null, saving and
@@ -74,6 +76,7 @@ function Dashboard({
           <SpendingLimitSection result={overview.spendingLimit} />
           <CashFlowSection cashFlow={overview.cashFlow} />
           <ForecastSection forecast={overview.forecast} />
+          <DebtPayoffSection payoff={overview.debtPayoff} saving={saving} onChange={onChange} />
           <SpendingSection spending={overview.spending} />
           <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
           <PlansSection
