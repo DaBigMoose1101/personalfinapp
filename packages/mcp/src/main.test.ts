@@ -73,7 +73,7 @@ describe("main", () => {
       await handshake(process_);
       send(process_.child, { id: 2, method: "tools/call", params: { name: "get_accounts", arguments: {} } });
       const reply = await replyTo(process_, 2);
-      expect(reply.result.content[0].text).toMatch(/^Sample data:.*\n\{"ok":true\}$/);
+      expect(reply.result.content[0].text).toMatch(/^Test data:.*\n\{"ok":true\}$/);
       const lines = process_.out.stdout.split("\n");
       expect(lines.pop()).toBe("");
       expect(lines.length).toBe(2);

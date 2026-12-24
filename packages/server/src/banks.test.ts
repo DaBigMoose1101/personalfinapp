@@ -340,6 +340,23 @@ describe("cancel", () => {
   });
 });
 
+describe("a cancelled connect", () => {
+  it.each(["resolves", "fails"])("does not disturb the next one when its link request %s late", async (how) => {
+    hold = true;
+    const first: { resolve?: (link: { linkToken: string; url: string }) => void; reject?: (e: Error) => void } = {};
+    client.createLink.mockImplementationOnce(() => new Promise((resolve, reject) => Object.assign(first, { resolve, reject })));
+    const banks = await open();
+    const old = banks.connect().catch(() => null);
+    banks.cancel();
+    await banks.connect();
+    if (how === "resolves") first.resolve!({ linkToken: "old", url: "https://plaid.com/old" });
+    else first.reject!(new PlaidError("UNREACHABLE"));
+    await old;
+    expect(banks.state()).toMatchObject({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/x" });
+    expect(waits).toEqual([2000]);
+  });
+});
+
 describe("sync", () => {
   it("stays idle with no banks", async () => {
     const banks = await open();

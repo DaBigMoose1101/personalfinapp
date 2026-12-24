@@ -139,7 +139,57 @@ export type PlaidPost = <T>(path: string, body: object, schema: z.ZodType<T>, si
  * Never puts keys, tokens, the body or a caught error (no `cause`) in the error, and logs nothing.
  */
 export function plaidPost(keys: PlaidKeys, baseUrl: string): PlaidPost {
-  throw new Error("not implemented");
+  return async <T>(path: string, body: object, schema: z.ZodType<T>, signal: AbortSignal): Promise<T> => {
+    const combinedSignal = AbortSignal.any([signal, AbortSignal.timeout(PLAID_TIMEOUT_MS)]);
+    let response: Response;
+    try {
+      response = await fetch(baseUrl + path, {
+        method: "POST",
+        body: JSON.stringify(body),
+        redirect: "error",
+        headers: {
+          "Content-Type": "application/json",
+          "PLAID-CLIENT-ID": keys.clientId,
+          "PLAID-SECRET": keys.secret,
+          "Plaid-Version": "2020-09-14",
+        },
+        signal: combinedSignal,
+      });
+    } catch {
+      throw new PlaidError("UNREACHABLE");
+    }
+
+    let text: string;
+    try {
+      text = await response.text();
+    } catch {
+      throw new PlaidError("UNREACHABLE");
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new PlaidError(null);
+    }
+
+    if (!response.ok) {
+      const errorCode =
+        typeof parsed === "object" && parsed !== null && "error_code" in parsed && typeof parsed.error_code === "string"
+          ? parsed.error_code
+          : null;
+      if (typeof errorCode === "string" && /^[A-Z_]{1,80}$/.test(errorCode)) {
+        throw new PlaidError(errorCode);
+      }
+      throw new PlaidError(null);
+    }
+
+    const result = schema.safeParse(parsed);
+    if (!result.success) {
+      throw new PlaidError(null);
+    }
+    return result.data;
+  };
 }
 // FACTORY:END plaid-post
 
@@ -149,7 +199,16 @@ export function plaidPost(keys: PlaidKeys, baseUrl: string): PlaidPost {
  * or ends with ".plaid.com". Never throws.
  */
 export function isPlaidUrl(url: string): boolean {
-  throw new Error("not implemented");
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:") return false;
+    const hostname = parsed.hostname;
+    if (hostname === "plaid.com") return true;
+    if (hostname.endsWith(".plaid.com")) return true;
+    return false;
+  } catch {
+    return false;
+  }
 }
 // FACTORY:END is-plaid-url
 
@@ -164,7 +223,25 @@ export function isPlaidUrl(url: string): boolean {
  * !isPlaidUrl(hosted_link_url). The client id and secret are sent as headers by `post`, not here.
  */
 export async function createLink(post: PlaidPost, signal: AbortSignal): Promise<{ linkToken: string; url: string }> {
-  throw new Error("not implemented");
+  const result = await post(
+    "/link/token/create",
+    {
+      client_name: "Personal Finance",
+      language: "en",
+      country_codes: ["US"],
+      user: { client_user_id: "local-user" },
+      products: ["transactions"],
+      required_if_supported_products: ["liabilities"],
+      transactions: { days_requested: 730 },
+      hosted_link: {},
+    },
+    linkTokenReply,
+    signal,
+  );
+  if (!isPlaidUrl(result.hosted_link_url)) {
+    throw new PlaidError(null);
+  }
+  return { linkToken: result.link_token, url: result.hosted_link_url };
 }
 // FACTORY:END create-link
 
@@ -179,7 +256,40 @@ export async function createLink(post: PlaidPost, signal: AbortSignal): Promise<
  * { status: "waiting" }.
  */
 export async function linkResult(post: PlaidPost, linkToken: string, signal: AbortSignal): Promise<LinkResult> {
-  throw new Error("not implemented");
+  const result = await post("/link/token/get", { link_token: linkToken }, linkGetReply, signal);
+  const sessions = result.link_sessions;
+  if (!sessions || sessions.length === 0) {
+    return { status: "waiting" };
+  }
+
+  for (const session of sessions) {
+    const itemAddResults = session.results?.item_add_results;
+    if (itemAddResults && itemAddResults.length > 0) {
+      const item = itemAddResults[0]!;
+      const institution = item.institution;
+      const institutionId =
+        institution && typeof institution.institution_id === "string" && institution.institution_id.length > 0
+          ? institution.institution_id
+          : null;
+      const institutionName =
+        institution && typeof institution.name === "string" && institution.name.trim().length > 0
+          ? institution.name
+          : "Bank";
+      return {
+        status: "done",
+        publicToken: item.public_token,
+        institutionId,
+        institution: institutionName,
+      };
+    }
+  }
+
+  // No "done" item found; check if any session finished
+  const hasFinished = sessions.some((s) => s.finished_at !== null && typeof s.finished_at === "string" && s.finished_at.length > 0);
+  if (hasFinished) {
+    return { status: "ended" };
+  }
+  return { status: "waiting" };
 }
 // FACTORY:END link-result
 
@@ -202,6 +312,29 @@ export async function linkResult(post: PlaidPost, linkToken: string, signal: Abo
  * when written as arrow properties (createLink: (signal) => createLink(post, signal)).
  */
 export function createPlaidClient(options: { keys: PlaidKeys; baseUrl?: string }): PlaidClient {
-  throw new Error("not implemented");
+  const post = plaidPost(options.keys, options.baseUrl ?? PLAID_SANDBOX_URL);
+
+  return {
+    createLink: (signal: AbortSignal) => createLink(post, signal),
+    linkResult: (linkToken: string, signal: AbortSignal) => linkResult(post, linkToken, signal),
+    exchange: (publicToken: string, signal: AbortSignal) =>
+      post("/item/public_token/exchange", { public_token: publicToken }, exchangeReply, signal).then((r) => ({
+        itemId: r.item_id,
+        accessToken: r.access_token,
+      })),
+    accounts: (accessToken: string, signal: AbortSignal) =>
+      post("/accounts/get", { access_token: accessToken }, accountsReply, signal).then((r) => r.accounts),
+    liabilities: (accessToken: string, signal: AbortSignal) =>
+      post("/liabilities/get", { access_token: accessToken }, liabilitiesReply, signal).then((r) => r.liabilities),
+    refresh: (accessToken: string, signal: AbortSignal) =>
+      post("/transactions/refresh", { access_token: accessToken }, refreshReply, signal).then(() => undefined),
+    transactionPage: (accessToken: string, cursor: string | null, signal: AbortSignal) =>
+      post(
+        "/transactions/sync",
+        cursor !== null ? { access_token: accessToken, count: 500, cursor } : { access_token: accessToken, count: 500 },
+        syncReply,
+        signal,
+      ),
+  };
 }
 // FACTORY:END create-plaid-client

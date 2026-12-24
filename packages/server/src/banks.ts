@@ -56,7 +56,22 @@ type LinkDone = Extract<LinkResult, { status: "done" }>;
  * A DataFileError: its message. Anything else: "Couldn't save the bank's data."
  */
 export function bankErrorMessage(error: unknown): string {
-  throw new Error("not implemented");
+  if (error instanceof PlaidError) {
+    switch (error.code) {
+      case "UNREACHABLE":
+        return "Couldn't reach Plaid. Try again.";
+      case "INVALID_API_KEYS":
+        return "Plaid refused the keys. Check ~/.config/personalfinapp/.env, then restart the app.";
+      case "ITEM_LOGIN_REQUIRED":
+        return "This bank needs a new sign-in, which the app can't do yet.";
+      default:
+        return "Plaid couldn't complete the request. Try again later.";
+    }
+  }
+  if (error instanceof DataFileError) {
+    return error.message;
+  }
+  return "Couldn't save the bank's data.";
 }
 // FACTORY:END bank-error-message
 
@@ -66,7 +81,26 @@ export function bankErrorMessage(error: unknown): string {
  * becomes aborted, clearing the timer. Removes its abort listener when the timer fires.
  */
 export function delay(ms: number, signal: AbortSignal): Promise<void> {
-  throw new Error("not implemented");
+  return new Promise<void>((resolve) => {
+    const abortHandler = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abortHandler);
+      resolve();
+    };
+
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", abortHandler);
+      resolve();
+    }, ms);
+
+    if (signal.aborted) {
+      clearTimeout(timer);
+      resolve();
+      return;
+    }
+
+    signal.addEventListener("abort", abortHandler);
+  });
 }
 // FACTORY:END delay
 
@@ -110,7 +144,24 @@ class BankManager implements Banks {
    * null }. Never contains an access token, link token or public token.
    */
   state(): BankState {
-    throw new Error("not implemented");
+    const banks = this.items.map((item) => {
+      const syncState = this.syncStates.find((s) => s.itemId === item.itemId);
+      return {
+        id: item.itemId,
+        name: item.institution,
+        syncedAt: syncState?.syncedAt ?? null,
+        skippedAccounts: syncState?.skippedAccounts ?? 0,
+        error: this.errors.get(item.itemId) ?? null,
+      };
+    });
+
+    return {
+      status: this.status,
+      setup: this.setup,
+      linkUrl: this.linkUrl,
+      banks,
+      error: this.error,
+    };
   }
   // FACTORY:END banks-state
 
@@ -126,7 +177,34 @@ class BankManager implements Banks {
    * this.track(this.watchLink(linkToken, signal)) without awaiting it, and resolve with this.state().
    */
   async connect(): Promise<BankState> {
-    throw new Error("not implemented");
+    if (this.setup) throw new BankError(this.setup, 409);
+    if (this.closed || this.status !== "idle") throw new BankError(BUSY_MESSAGE, 409);
+
+    this.status = "connecting";
+    this.error = null;
+    this.linkUrl = null;
+    const abort = new AbortController();
+    this.linkAbort = abort;
+
+    const linkPromise = this.track(
+      this.client!.createLink(abort.signal)
+    );
+
+    let linkResult: { linkToken: string; url: string };
+    try {
+      linkResult = await linkPromise;
+    } catch (error) {
+      if (abort.signal.aborted) return this.state();
+      this.status = "idle";
+      throw new BankError(bankErrorMessage(error), 502);
+    }
+
+    if (abort.signal.aborted) return this.state();
+
+    this.linkUrl = linkResult.url;
+    this.track(this.watchLink(linkResult.linkToken, abort.signal));
+
+    return this.state();
   }
   // FACTORY:END banks-connect
 
@@ -136,7 +214,15 @@ class BankManager implements Banks {
    * error null. In every other status does nothing. Returns this.state().
    */
   cancel(): BankState {
-    throw new Error("not implemented");
+    if (this.status !== "connecting") {
+      return this.state();
+    }
+    this.linkAbort?.abort();
+    this.linkAbort = null;
+    this.status = "idle";
+    this.linkUrl = null;
+    this.error = null;
+    return this.state();
   }
   // FACTORY:END banks-cancel
 
@@ -148,7 +234,16 @@ class BankManager implements Banks {
    * this.track(this.syncAll(options.refresh)) without awaiting it, and returns this.state().
    */
   sync(options: { refresh: boolean }): BankState {
-    throw new Error("not implemented");
+    if (this.setup) throw new BankError(this.setup, 409);
+    if (this.closed || this.status !== "idle") throw new BankError(BUSY_MESSAGE, 409);
+
+    if (this.items.length === 0) return this.state();
+
+    this.status = "syncing";
+    this.error = null;
+    this.track(this.syncAll(options.refresh));
+
+    return this.state();
   }
   // FACTORY:END banks-sync
 
@@ -159,7 +254,11 @@ class BankManager implements Banks {
    * Never rejects; calling it twice is fine.
    */
   async close(): Promise<void> {
-    throw new Error("not implemented");
+    this.closed = true;
+    this.closing.abort();
+    this.linkAbort?.abort();
+
+    await Promise.allSettled(this.running);
   }
   // FACTORY:END banks-close
 
@@ -169,7 +268,12 @@ class BankManager implements Banks {
    * itself. Adds no unhandled rejection (the derived promise used for removal must catch).
    */
   private track<T>(work: Promise<T>): Promise<T> {
-    throw new Error("not implemented");
+    this.running.add(work);
+    work.then(
+      () => this.running.delete(work),
+      () => this.running.delete(work)
+    );
+    return work;
   }
   // FACTORY:END banks-track
 
@@ -178,7 +282,9 @@ class BankManager implements Banks {
    * Ends a connect attempt: status "idle", linkUrl null, error = `error`.
    */
   private endConnect(error: string | null): void {
-    throw new Error("not implemented");
+    this.status = "idle";
+    this.linkUrl = null;
+    this.error = error;
   }
   // FACTORY:END banks-end-connect
 
@@ -197,7 +303,59 @@ class BankManager implements Banks {
    * Never rejects.
    */
   private async watchLink(linkToken: string, signal: AbortSignal): Promise<void> {
-    throw new Error("not implemented");
+    const start = this.now();
+
+    while (true) {
+      await this.wait(LINK_CHECK_MS, signal);
+      if (signal.aborted) return;
+
+      let result: LinkResult;
+      try {
+        result = await this.client!.linkResult(linkToken, signal);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (
+          error instanceof PlaidError &&
+          error.code === "UNREACHABLE"
+        ) {
+          if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+            this.endConnect(NOT_CONNECTED_MESSAGE);
+            return;
+          }
+          continue;
+        }
+        this.endConnect(bankErrorMessage(error));
+        return;
+      }
+
+      if (signal.aborted) return;
+
+      if (result.status === "waiting") {
+        if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+          this.endConnect(NOT_CONNECTED_MESSAGE);
+          return;
+        }
+        continue;
+      }
+
+      if (result.status === "ended") {
+        this.endConnect(NOT_CONNECTED_MESSAGE);
+        return;
+      }
+
+      // result.status === "done"
+      const done = result as LinkDone;
+      if (
+        done.institutionId !== null &&
+        this.items.some((item) => item.institutionId === done.institutionId)
+      ) {
+        this.endConnect(ALREADY_CONNECTED_MESSAGE);
+        return;
+      }
+
+      await this.finishLink(done);
+      return;
+    }
   }
   // FACTORY:END banks-watch-link
 
@@ -214,7 +372,38 @@ class BankManager implements Banks {
    * again (a failed sync is repeated too). Finally status "idle". Never rejects.
    */
   private async finishLink(result: LinkDone): Promise<void> {
-    throw new Error("not implemented");
+    this.status = "syncing";
+    this.linkUrl = null;
+    this.error = null;
+
+    let item: PlaidItem;
+    try {
+      const exchangeResult = await this.client!.exchange(result.publicToken, this.closing.signal);
+      item = {
+        itemId: exchangeResult.itemId,
+        accessToken: exchangeResult.accessToken,
+        institutionId: result.institutionId,
+        institution: result.institution,
+      };
+      await writeDataFile(this.configDir, PLAID_ITEMS_FILE, [...this.items, item]);
+      this.items = [...this.items, item];
+    } catch (error) {
+      if (!this.closing.signal.aborted) {
+        this.endConnect(bankErrorMessage(error));
+      } else {
+        this.endConnect(null);
+      }
+      return;
+    }
+
+    let done = await this.syncOne(item);
+    for (let i = 0; !done && i < HISTORY_REPEATS && !this.closing.signal.aborted; i++) {
+      await this.wait(HISTORY_WAIT_MS, this.closing.signal);
+      if (this.closing.signal.aborted) break;
+      done = await this.syncOne(item);
+    }
+
+    this.status = "idle";
   }
   // FACTORY:END banks-finish-link
 
@@ -229,7 +418,28 @@ class BankManager implements Banks {
    * this.errors.set(item.itemId, bankErrorMessage(error)); return false. Never rejects.
    */
   private async syncOne(item: PlaidItem): Promise<boolean> {
-    throw new Error("not implemented");
+    try {
+      const states: SyncState[] = await readDataFile(this.dir, SYNC_STATE_FILE);
+      const entry = states.find((s) => s.itemId === item.itemId);
+      const cursor = entry?.cursor ?? null;
+
+      const update = await fetchBank(this.client!, item, cursor, this.closing.signal);
+
+      if (this.closing.signal.aborted) {
+        return false;
+      }
+
+      await applyBankUpdate(this.dir, item.itemId, update, this.now());
+
+      this.syncStates = await readDataFile(this.dir, SYNC_STATE_FILE);
+      this.errors.delete(item.itemId);
+      return update.historyComplete;
+    } catch (error) {
+      if (!this.closing.signal.aborted) {
+        this.errors.set(item.itemId, bankErrorMessage(error));
+      }
+      return false;
+    }
   }
   // FACTORY:END banks-sync-one
 
@@ -241,7 +451,26 @@ class BankManager implements Banks {
    * (one failure doesn't stop the rest), stopping if closing. Finally status "idle". Never rejects.
    */
   private async syncAll(refresh: boolean): Promise<void> {
-    throw new Error("not implemented");
+    if (refresh) {
+      for (const item of this.items) {
+        if (this.closing.signal.aborted) break;
+        try {
+          await this.client!.refresh(item.accessToken, this.closing.signal);
+        } catch {
+          // ignore failures
+        }
+      }
+      if (!this.closing.signal.aborted) {
+        await this.wait(REFRESH_WAIT_MS, this.closing.signal);
+      }
+    }
+
+    for (const item of this.items) {
+      if (this.closing.signal.aborted) break;
+      await this.syncOne(item);
+    }
+
+    this.status = "idle";
   }
   // FACTORY:END banks-sync-all
 }
@@ -255,6 +484,32 @@ class BankManager implements Banks {
  * Makes no request.
  */
 export async function createBanks(options: BanksOptions): Promise<Banks> {
-  throw new Error("not implemented");
+  let items: PlaidItem[] = [];
+  let syncStates: SyncState[] = [];
+  let setup: string | null = options.setup;
+
+  try {
+    items = await readDataFile(options.configDir, PLAID_ITEMS_FILE);
+  } catch (error) {
+    if (error instanceof DataFileError) {
+      setup = bankErrorMessage(error);
+      items = [];
+    } else {
+      throw error;
+    }
+  }
+
+  try {
+    syncStates = await readDataFile(options.dir, SYNC_STATE_FILE);
+  } catch (error) {
+    if (error instanceof DataFileError) {
+      setup = bankErrorMessage(error);
+      syncStates = [];
+    } else {
+      throw error;
+    }
+  }
+
+  return new BankManager({ ...options, setup }, items, syncStates);
 }
 // FACTORY:END create-banks

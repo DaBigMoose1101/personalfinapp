@@ -61,7 +61,11 @@ export type PlaidLiabilities = {
  * Throws RangeError if the result is not a safe integer (also for NaN and infinities).
  */
 export function toCents(amount: number): number {
-  throw new Error("not implemented");
+  const cents = Math.round(amount * 100);
+  if (!Number.isSafeInteger(cents)) {
+    throw new RangeError("not a safe integer");
+  }
+  return Object.is(cents, -0) ? 0 : cents;
 }
 // FACTORY:END to-cents
 
@@ -81,7 +85,69 @@ export function toCents(amount: number): number {
  * Account (never mask or anything else).
  */
 export function mapAccount(account: PlaidAccount, institution: string): Account | null {
-  throw new Error("not implemented");
+  // Currency check
+  if (account.balances.iso_currency_code !== "USD") {
+    return null;
+  }
+
+  // Determine account type
+  let type: Account["type"];
+  if (account.type === "depository") {
+    const sub = account.subtype;
+    if (sub === "savings" || sub === "cd" || sub === "money market" || sub === "hsa") {
+      type = "savings";
+    } else {
+      type = "checking";
+    }
+  } else if (account.type === "credit") {
+    type = "credit";
+  } else if (account.type === "loan") {
+    type = "loan";
+  } else {
+    return null;
+  }
+
+  // Calculate balanceCents
+  let balanceCents: number | null;
+  if (type === "checking" || type === "savings") {
+    if (account.balances.current != null) {
+      balanceCents = toCents(account.balances.current);
+    } else if (account.balances.available != null) {
+      balanceCents = toCents(account.balances.available);
+    } else {
+      balanceCents = null;
+    }
+  } else {
+    // credit or loan
+    if (account.balances.current != null) {
+      balanceCents = toCents(-account.balances.current);
+    } else {
+      balanceCents = null;
+    }
+  }
+
+  if (balanceCents === null) {
+    return null;
+  }
+
+  // creditLimitCents
+  const creditLimitCents =
+    type === "credit" && account.balances.limit != null && account.balances.limit >= 0
+      ? toCents(account.balances.limit)
+      : null;
+
+  // name
+  const rawName = account.name;
+  const name = rawName == null || rawName.trim() === "" ? "Account" : rawName;
+
+  return {
+    id: account.account_id,
+    name,
+    institution,
+    type,
+    balanceCents,
+    creditLimitCents,
+  };
 }
 // FACTORY:END map-account
 
@@ -94,7 +160,29 @@ export function mapAccount(account: PlaidAccount, institution: string): Account 
  * The result has exactly the keys of Transaction.
  */
 export function mapTransaction(t: PlaidTransaction): Transaction | null {
-  throw new Error("not implemented");
+  if (t.iso_currency_code !== "USD") {
+    return null;
+  }
+
+  const amountCents = toCents(-t.amount);
+  const date = t.authorized_date ?? t.date;
+  const description = t.name;
+  const merchant =
+    t.merchant_name != null && t.merchant_name.trim() !== ""
+      ? t.merchant_name.trim()
+      : null;
+  const pendingTransactionId = t.pending_transaction_id ?? null;
+
+  return {
+    id: t.transaction_id,
+    accountId: t.account_id,
+    amountCents,
+    date,
+    description,
+    merchant,
+    pending: t.pending,
+    pendingTransactionId,
+  };
 }
 // FACTORY:END map-transaction
 
@@ -112,7 +200,90 @@ export function mapTransaction(t: PlaidTransaction): Transaction | null {
  * percentage as Plaid sends it (22.99 stays 22.99).
  */
 export function mapLiabilities(liabilities: PlaidLiabilities): Liability[] {
-  throw new Error("not implemented");
+  const seen = new Set<string>();
+  const result: Liability[] = [];
+
+  const addIfNew = (entry: Liability): boolean => {
+    if (seen.has(entry.accountId)) {
+      return false;
+    }
+    seen.add(entry.accountId);
+    result.push(entry);
+    return true;
+  };
+
+  const toCentsOrNone = (val: number | null | undefined): number | null => {
+    if (val == null || val < 0) return null;
+    return toCents(val);
+  };
+
+  // Local helper for aprPercent: null when missing, null, or negative
+  const toAprPercentOrNone = (val: number | null | undefined): number | null => {
+    if (val == null || val < 0) return null;
+    return val;
+  };
+
+  // Credit cards
+  const creditList = liabilities.credit;
+  if (creditList) {
+    for (const c of creditList) {
+      if (c.account_id == null) continue;
+      // aprPercent: first aprs item with apr_type "purchase_apr"
+      let aprPercent: number | null = null;
+      if (c.aprs) {
+        for (const a of c.aprs) {
+          if (a.apr_type === "purchase_apr" && a.apr_percentage != null) {
+            aprPercent = toAprPercentOrNone(a.apr_percentage);
+            break;
+          }
+        }
+      }
+      const minimumPaymentCents = toCentsOrNone(c.minimum_payment_amount);
+      const nextPaymentDueDate = c.next_payment_due_date ?? null;
+      addIfNew({
+        accountId: c.account_id,
+        aprPercent,
+        minimumPaymentCents,
+        nextPaymentDueDate,
+      });
+    }
+  }
+
+  // Student loans
+  const studentList = liabilities.student;
+  if (studentList) {
+    for (const s of studentList) {
+      if (s.account_id == null) continue;
+      const aprPercent = toAprPercentOrNone(s.interest_rate_percentage);
+      const minimumPaymentCents = toCentsOrNone(s.minimum_payment_amount);
+      const nextPaymentDueDate = s.next_payment_due_date ?? null;
+      addIfNew({
+        accountId: s.account_id,
+        aprPercent,
+        minimumPaymentCents,
+        nextPaymentDueDate,
+      });
+    }
+  }
+
+  // Mortgages
+  const mortgageList = liabilities.mortgage;
+  if (mortgageList) {
+    for (const m of mortgageList) {
+      if (m.account_id == null) continue;
+      const aprPercent = toAprPercentOrNone(m.interest_rate?.percentage);
+      const minimumPaymentCents = toCentsOrNone(m.next_monthly_payment);
+      const nextPaymentDueDate = m.next_payment_due_date ?? null;
+      addIfNew({
+        accountId: m.account_id,
+        aprPercent,
+        minimumPaymentCents,
+        nextPaymentDueDate,
+      });
+    }
+  }
+
+  return result;
 }
 // FACTORY:END map-liabilities
 
@@ -125,6 +296,23 @@ export function mapLiabilities(liabilities: PlaidLiabilities): Liability[] {
  * null: null.
  */
 export function moveCategory(detailed: string | null): Category | null {
-  throw new Error("not implemented");
+  if (detailed === null) {
+    return null;
+  }
+  if (detailed === "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT") {
+    return "card_payment";
+  }
+  if (detailed.startsWith("LOAN_PAYMENTS_")) {
+    return "loan_payment";
+  }
+  if (
+    detailed === "TRANSFER_IN_ACCOUNT_TRANSFER" ||
+    detailed === "TRANSFER_IN_SAVINGS" ||
+    detailed === "TRANSFER_OUT_ACCOUNT_TRANSFER" ||
+    detailed === "TRANSFER_OUT_SAVINGS"
+  ) {
+    return "transfer";
+  }
+  return null;
 }
 // FACTORY:END move-category

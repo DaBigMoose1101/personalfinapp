@@ -58,7 +58,24 @@ function createAppChat(dataDir: string): Chat {
  * configDir }). Never passes baseUrl.
  */
 async function createAppBanks(dataDir: string, home: string): Promise<Banks> {
-  throw new Error("not implemented");
+  const configDir = join(home, ".config", "personalfinapp");
+  const dir = dataSetDir(dataDir, "sandbox");
+
+  let client: PlaidClient | null = null;
+  let setup: string | null = null;
+
+  try {
+    const keys = await readPlaidKeys(configDir);
+    client = createPlaidClient({ keys });
+  } catch (err) {
+    if (err instanceof PlaidSetupError) {
+      setup = err.message;
+    } else {
+      throw err;
+    }
+  }
+
+  return createBanks({ client, setup, dir, configDir });
 }
 // FACTORY:END create-app-banks
 

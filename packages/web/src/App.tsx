@@ -50,7 +50,46 @@ function Dashboard({
   token: string;
   onLocked: () => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  const isSandbox = overview.dataSet === "sandbox";
+  const hasData = overview.accounts.length > 0 || overview.transactions.length > 0;
+
+  return (
+    <>
+      {isSandbox ? <BanksSection token={token} onLocked={onLocked} /> : null}
+      {hasData ? (
+        <>
+          <p className="note">
+            {isSandbox
+              ? "Showing Plaid sandbox data. These banks and transactions are made up."
+              : "Showing sample data. These accounts and transactions are made up."}
+          </p>
+          <ChatSection token={token} onLocked={onLocked} />
+          <AccountsSection accounts={overview.accounts} />
+          <CashFlowSection cashFlow={overview.cashFlow} />
+          <SpendingSection spending={overview.spending} />
+          <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
+          <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
+          <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
+          <TransactionsSection
+            transactions={overview.transactions}
+            accounts={overview.accounts}
+            categories={overview.categories}
+            saving={saving}
+            onChange={onChange}
+          />
+        </>
+      ) : (
+        <section className="empty-state">
+          <h2>No accounts yet</h2>
+          <p>
+            {isSandbox
+              ? "Connect a bank to see its accounts and transactions."
+              : "Run npm run sample-data in the project folder, then reload this page."}
+          </p>
+        </section>
+      )}
+    </>
+  );
 }
 // FACTORY:END dashboard
 

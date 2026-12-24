@@ -25,6 +25,39 @@ export const BANK_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
  * - any other path: 404 "Not found". Other errors are not caught.
  */
 export async function applyBankRequest(banks: Banks, path: string, text: string): Promise<BankReply> {
-  throw new Error("not implemented");
+  if (path === "/api/banks") {
+    return { status: 200, body: JSON.stringify(banks.state()) };
+  }
+
+  if (path === "/api/banks/connect" || path === "/api/banks/cancel" || path === "/api/banks/sync") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { status: 400, body: "Invalid input" };
+    }
+    const parsedResult = chatEmptyInput.safeParse(parsed);
+    if (!parsedResult.success) {
+      return { status: 400, body: "Invalid input" };
+    }
+
+    try {
+      if (path === "/api/banks/connect") {
+        return { status: 200, body: JSON.stringify(await banks.connect()) };
+      }
+      if (path === "/api/banks/cancel") {
+        return { status: 200, body: JSON.stringify(banks.cancel()) };
+      }
+      // path === "/api/banks/sync"
+      return { status: 200, body: JSON.stringify(banks.sync({ refresh: true })) };
+    } catch (error) {
+      if (error instanceof BankError) {
+        return { status: error.status, body: error.message };
+      }
+      throw error;
+    }
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END apply-bank-request

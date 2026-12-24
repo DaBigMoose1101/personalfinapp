@@ -76,7 +76,7 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
  * The data set a directory holds: "sandbox" if basename(dir) is "sandbox", else "sample".
  */
 function dataSetOf(dir: string): Overview["dataSet"] {
-  throw new Error("not implemented");
+  return basename(dir) === "sandbox" ? "sandbox" : "sample";
 }
 // FACTORY:END data-set-of
 

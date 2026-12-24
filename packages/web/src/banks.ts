@@ -29,7 +29,26 @@ export type BankControls = {
  * rejects.
  */
 export async function requestBanks(token: string, path: string, post: boolean, signal: AbortSignal): Promise<BankResult> {
-  throw new Error("not implemented");
+  try {
+    const init: RequestInit = { signal, headers: { Authorization: `Bearer ${token}` } };
+    if (post) {
+      init.method = "POST";
+      init.headers = { ...init.headers, "Content-Type": "application/json" };
+      init.body = "{}";
+    }
+    const response = await fetch(path, init);
+    if (response.status === 200) {
+      const banks: BankState = await response.json();
+      return { status: "ok", banks };
+    }
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END request-banks
 
@@ -56,6 +75,276 @@ export async function requestBanks(token: string, path: string, post: boolean, s
  * never use stale state.
  */
 export function useBanks(token: string, onLocked: () => void): BankControls {
-  throw new Error("not implemented");
+  const [banks, setBanks] = useState<BankState | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const onLockedRef = useRef(onLocked);
+  onLockedRef.current = onLocked;
+
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestNumberRef = useRef(0);
+  const appliedRequestNumberRef = useRef(-1);
+  const connectSyncInFlightRef = useRef(false);
+
+  const clearTimer = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  };
+
+  const applyResult = (result: BankResult, requestNumber: number) => {
+    if (requestNumber <= appliedRequestNumberRef.current) {
+      return;
+    }
+    clearTimer();
+    if (result.status === "ok") {
+      appliedRequestNumberRef.current = requestNumber;
+      setBanks(result.banks);
+      // Clear GET problem but not action problem
+      // We need to distinguish: only clear if there's no action message
+      // Actually, a successful GET clears the GET message. The action message stays until next action.
+      // But how do we know if the current problem is from GET or action?
+      // The rule says: "the next successful reply clears that message" for GET failures.
+      // For POST failures: "that message stays until the user's next action is sent"
+      // So we need separate tracking. Let's track actionProblem separately.
+    } else if (result.status === "error") {
+      appliedRequestNumberRef.current = requestNumber;
+      setProblem(result.message);
+      timerRef.current = setTimeout(() => {
+        loadBanks();
+      }, BANKS_POLL_MS);
+    } else if (result.status === "locked") {
+      onLockedRef.current();
+    }
+  };
+
+  // We need separate tracking for action problem vs GET problem
+  // But the state only has one `problem` field. Let me re-read the requirements.
+  // "problem is the action's message if there is one, else the GET's, else null. Keep the two apart."
+  // So we need internal state to track which is active.
+  // Actually, let me use a ref for actionProblem.
+
+  const actionProblemRef = useRef<string | null>(null);
+
+  // Redefine applyResult with proper problem handling
+  const applyOk = (result: BankResult & { status: "ok" }, requestNumber: number) => {
+    if (requestNumber <= appliedRequestNumberRef.current) {
+      return;
+    }
+    clearTimer();
+    appliedRequestNumberRef.current = requestNumber;
+    setBanks(result.banks);
+    // Clear GET problem (not action problem)
+    if (actionProblemRef.current === null) {
+      setProblem(null);
+    }
+    if (result.banks.status !== "idle") {
+      timerRef.current = setTimeout(() => {
+        loadBanks();
+      }, BANKS_POLL_MS);
+    }
+  };
+
+  const applyError = (result: BankResult & { status: "error"; message: string }, requestNumber: number) => {
+    if (requestNumber <= appliedRequestNumberRef.current) {
+      return;
+    }
+    clearTimer();
+    appliedRequestNumberRef.current = requestNumber;
+    setProblem(result.message);
+    timerRef.current = setTimeout(() => {
+      loadBanks();
+    }, BANKS_POLL_MS);
+  };
+
+  const applyLocked = () => {
+    onLockedRef.current();
+  };
+
+  const loadBanks = () => {
+    clearTimer();
+    const requestNumber = ++requestNumberRef.current;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    requestBanks(token, "/api/banks", false, signal).then((result) => {
+      if (signal.aborted) return;
+      if (result.status === "ok") {
+        applyOk(result, requestNumber);
+      } else if (result.status === "error") {
+        applyError(result, requestNumber);
+      } else {
+        applyLocked();
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!token) {
+      clearTimer();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      abortControllerRef.current = null;
+      return;
+    }
+
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
+    appliedRequestNumberRef.current = -1;
+    actionProblemRef.current = null;
+    setProblem(null);
+
+    loadBanks();
+
+    return () => {
+      clearTimer();
+      abortController.abort();
+    };
+  }, [token]);
+
+  const connect = async () => {
+    if (!token) return;
+    if (connectSyncInFlightRef.current) return;
+
+    connectSyncInFlightRef.current = true;
+    actionProblemRef.current = null;
+    setProblem(null);
+
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) {
+      connectSyncInFlightRef.current = false;
+      return;
+    }
+
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestBanks(token, "/api/banks/connect", true, signal);
+
+    if (signal.aborted) {
+      connectSyncInFlightRef.current = false;
+      return;
+    }
+
+    if (result.status === "ok") {
+      applyOk(result, requestNumber);
+    } else if (result.status === "error") {
+      actionProblemRef.current = result.message;
+      setProblem(result.message);
+      // Do a GET to learn current state
+      const getSignal = abortControllerRef.current?.signal;
+      if (getSignal) {
+        const getNumber = ++requestNumberRef.current;
+        requestBanks(token, "/api/banks", false, getSignal).then((getResult) => {
+          if (getSignal.aborted) return;
+          if (getResult.status === "ok") {
+            applyOk(getResult, getNumber);
+          } else if (getResult.status === "error") {
+            applyError(getResult, getNumber);
+          } else {
+            applyLocked();
+          }
+        });
+      }
+    } else {
+      applyLocked();
+    }
+
+    connectSyncInFlightRef.current = false;
+  };
+
+  const cancel = async () => {
+    if (!token) return;
+
+    actionProblemRef.current = null;
+    setProblem(null);
+
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestBanks(token, "/api/banks/cancel", true, signal);
+
+    if (signal.aborted) return;
+
+    if (result.status === "ok") {
+      applyOk(result, requestNumber);
+    } else if (result.status === "error") {
+      actionProblemRef.current = result.message;
+      setProblem(result.message);
+      // Do a GET to learn current state
+      const getSignal = abortControllerRef.current?.signal;
+      if (getSignal) {
+        const getNumber = ++requestNumberRef.current;
+        requestBanks(token, "/api/banks", false, getSignal).then((getResult) => {
+          if (getSignal.aborted) return;
+          if (getResult.status === "ok") {
+            applyOk(getResult, getNumber);
+          } else if (getResult.status === "error") {
+            applyError(getResult, getNumber);
+          } else {
+            applyLocked();
+          }
+        });
+      }
+    } else {
+      applyLocked();
+    }
+  };
+
+  const sync = async () => {
+    if (!token) return;
+    if (connectSyncInFlightRef.current) return;
+
+    connectSyncInFlightRef.current = true;
+    actionProblemRef.current = null;
+    setProblem(null);
+
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) {
+      connectSyncInFlightRef.current = false;
+      return;
+    }
+
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestBanks(token, "/api/banks/sync", true, signal);
+
+    if (signal.aborted) {
+      connectSyncInFlightRef.current = false;
+      return;
+    }
+
+    if (result.status === "ok") {
+      applyOk(result, requestNumber);
+    } else if (result.status === "error") {
+      actionProblemRef.current = result.message;
+      setProblem(result.message);
+      // Do a GET to learn current state
+      const getSignal = abortControllerRef.current?.signal;
+      if (getSignal) {
+        const getNumber = ++requestNumberRef.current;
+        requestBanks(token, "/api/banks", false, getSignal).then((getResult) => {
+          if (getSignal.aborted) return;
+          if (getResult.status === "ok") {
+            applyOk(getResult, getNumber);
+          } else if (getResult.status === "error") {
+            applyError(getResult, getNumber);
+          } else {
+            applyLocked();
+          }
+        });
+      }
+    } else {
+      applyLocked();
+    }
+
+    connectSyncInFlightRef.current = false;
+  };
+
+  return { banks, problem, connect, cancel, sync };
 }
 // FACTORY:END use-banks

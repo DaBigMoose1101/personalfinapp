@@ -49,6 +49,52 @@ export const PLAID_ITEMS_FILE: DataFile<PlaidItem[]> = {
  *   "Couldn't read ~/.config/personalfinapp/.env."
  */
 export async function readPlaidKeys(configDir: string): Promise<PlaidKeys> {
-  throw new Error("not implemented");
+  const path = join(configDir, ".env");
+  let handle: Awaited<ReturnType<typeof open>>;
+  try {
+    handle = await open(path, "r");
+  } catch (err: unknown) {
+    if (
+      err != null &&
+      typeof err === "object" &&
+      "code" in err &&
+      (err as { code: string }).code === "ENOENT"
+    ) {
+      throw new PlaidSetupError(
+        "Add PLAID_CLIENT_ID and PLAID_SECRET to ~/.config/personalfinapp/.env, then restart the app.",
+      );
+    }
+    throw new PlaidSetupError("Couldn't read ~/.config/personalfinapp/.env.");
+  }
+
+  try {
+    const mode = (await handle.stat()).mode;
+    if ((mode & 0o077) !== 0) {
+      throw new PlaidSetupError(
+        "Other users can read ~/.config/personalfinapp/.env. Run chmod 600 on it, then restart the app.",
+      );
+    }
+
+    const text = await handle.readFile("utf8");
+    const parsed = parseEnv(text);
+
+    const clientId = (parsed.PLAID_CLIENT_ID ?? "").trim();
+    const secret = (parsed.PLAID_SECRET ?? "").trim();
+
+    if (!clientId || !secret) {
+      throw new PlaidSetupError(
+        "Add PLAID_CLIENT_ID and PLAID_SECRET to ~/.config/personalfinapp/.env, then restart the app.",
+      );
+    }
+
+    return { clientId, secret };
+  } catch (err: unknown) {
+    if (err instanceof PlaidSetupError) {
+      throw err;
+    }
+    throw new PlaidSetupError("Couldn't read ~/.config/personalfinapp/.env.");
+  } finally {
+    await handle.close();
+  }
 }
 // FACTORY:END read-plaid-keys
