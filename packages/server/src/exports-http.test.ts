@@ -188,6 +188,8 @@ describe("POST /api/agent/export-data", () => {
     [{ dataSet: "accounts", zzsecret: 1 }, "Invalid input"],
     ["zzsecret{", "Invalid input"],
   ])("refuses %j and writes nothing", async (body, message) => {
+    // So a refusal only counts when the route itself works.
+    expect((await post({ dataSet: "rules" })).status).toBe(200);
     const before = await listing();
     const reply = await post(body);
     expect(reply.status).toBe(400);
