@@ -1,4 +1,5 @@
 // Fetching the dashboard's data.
+import type { ExportDataSet, ExportFormat } from "@finapp/shared/export";
 import type { Overview } from "@finapp/shared/overview";
 
 export type LoadState =
@@ -103,3 +104,21 @@ export async function loadRevision(token: string, signal: AbortSignal): Promise<
     return null;
   }
 }
+
+export type ExportResult =
+  | { status: "loaded"; blob: Blob }
+  | { status: "locked" }
+  | { status: "error"; message: string };
+
+// FACTORY:BEGIN load-export
+/**
+ * Requests "/api/export?dataSet=<dataSet>&format=<format>" once with fetch (GET) and the header
+ * Authorization: "Bearer <token>"; the token is never in the URL. Like loadOverview: status 200:
+ * { status: "loaded", blob: await response.blob() }; 401: { status: "locked" }; any other status:
+ * { status: "error", message: the reply's text }; fetch or reading the reply failing:
+ * { status: "error", message: NOT_RUNNING }. Never rejects.
+ */
+export async function loadExport(token: string, dataSet: ExportDataSet, format: ExportFormat): Promise<ExportResult> {
+  throw new Error("not implemented");
+}
+// FACTORY:END load-export

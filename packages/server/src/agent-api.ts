@@ -28,7 +28,7 @@ const NUMBER_KEYS = new Set(["limit", "offset", "months"]);
  * it matches /^\d{1,7}$/; otherwise, and for all other keys, it stays a string. Build the object
  * with Object.fromEntries, so that no key is treated specially. "" gives {}. Never throws.
  */
-function parseQuery(query: string): Record<string, unknown> | null {
+export function parseQuery(query: string): Record<string, unknown> | null {
   const params = new URLSearchParams(query);
   const entries: [string, string][] = [];
 

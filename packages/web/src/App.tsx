@@ -10,6 +10,7 @@ import { ChartsSection } from "./ChartsSection.tsx";
 import { ChatSection } from "./ChatSection.tsx";
 import { CostCutsSection } from "./CostCutsSection.tsx";
 import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
+import { ExportSection } from "./ExportSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { MetricsSection } from "./MetricsSection.tsx";
@@ -48,7 +49,8 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      onChange,
  *      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
  *      <CategoriesSection categories={overview.categories} saving onChange>,
- *      <TransactionsSection transactions accounts categories={overview.categories} saving onChange>.
+ *      <TransactionsSection transactions accounts categories={overview.categories} saving onChange>,
+ *      <ExportSection token exportsDir={overview.exportsDir} onLocked>.
  */
 function Dashboard({
   overview,
@@ -111,6 +113,7 @@ function Dashboard({
             saving={saving}
             onChange={onChange}
           />
+          <ExportSection token={token} exportsDir={overview.exportsDir} onLocked={onLocked} />
         </>
       ) : (
         <section className="empty-state">

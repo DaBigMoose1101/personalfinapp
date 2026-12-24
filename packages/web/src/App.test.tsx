@@ -18,7 +18,7 @@ const tx = (n: number, fields: Partial<OverviewTransaction> = {}): OverviewTrans
 });
 
 const OVERVIEW: Overview = {
-  dataSet: "sample", revision: 1,
+  dataSet: "sample", exportsDir: "/data/sample/exports", revision: 1,
   charts: [],
   accounts: [
     account("chk", "Everyday", "checking", 123456),
@@ -171,7 +171,7 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions",
+      "Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions", "Export",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });

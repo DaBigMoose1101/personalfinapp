@@ -2,6 +2,7 @@
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
 import { MAX_CHAT_TEXT } from "./chat.ts";
+import { EXPORT_DATA_SETS, EXPORT_FORMATS } from "./export.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
 import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, checkMetricFields, goalNameSchema, metricFields, metricSpecSchema } from "./schemas.ts";
 
@@ -167,3 +168,9 @@ export type SetExtraPaymentInput = z.output<typeof setExtraPaymentInput>;
 export type SetDebtTermsInput = z.output<typeof setDebtTermsInput>;
 export type ApproveBudgetInput = z.output<typeof approveBudgetInput>;
 export type ApproveGoalInput = z.output<typeof approveGoalInput>;
+
+export const exportInput = z.strictObject({
+  dataSet: z.enum(EXPORT_DATA_SETS).describe("Which data set to write, all of it"),
+  format: z.enum(EXPORT_FORMATS).default("csv").describe('"csv", or "xlsx" for Excel'),
+});
+export type ExportInput = z.output<typeof exportInput>;
