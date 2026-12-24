@@ -126,7 +126,8 @@ const DESCRIPTIONS = {
     "the next 90 days with its lowest point. It is an estimate: tell the user the main assumptions with any " +
     "figure from it. Amounts are positive and `direction` says which way. Labeling bills improves detection.",
   get_spending_limit:
-    "How much is left to spend per day and per week until the next payday, with the numbers behind it. It is an " +
+    "How much is left to spend per day and per week until the end of the calendar month, after the whole month's " +
+    "income, bills, debt payments and savings, with the numbers behind it. It is an " +
     "estimate as of `asOf`, so give the main numbers and assumptions with any figure from it. `limit` is null when " +
     "no recurring income was found. A `shortfall` above zero means the money is already committed. Amounts are " +
     "in US dollars.",

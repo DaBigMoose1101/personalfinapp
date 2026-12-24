@@ -1,8 +1,8 @@
-// How much can still be spent until the next payday, and every number behind it.
+// How much can still be spent this calendar month, and every number behind it.
 import { formatCents } from "@finapp/shared/money";
 import type { LimitItem, SpendingLimit, SpendingLimitResult } from "@finapp/shared/spending-limit";
 import type { ReactElement } from "react";
-import { formatDay } from "./format.ts";
+import { formatDay, formatMonth } from "./format.ts";
 
 const KINDS: Record<LimitItem["kind"], string> = {
   income: "Income",
@@ -16,28 +16,38 @@ const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
 
 /**
  * The headline, as a fragment, in this order:
+ * - only if shortfallCents is 0: <p className="total">{`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}</p>
  * - <p className="total">{`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} a week.`}</p>;
  *   when daysLeft < 7 the sentence is instead
- *   `You can spend $80.00 a day, or $240.00 until your next payday.` (second amount: perWeekCents);
- *   daysLeft of exactly 7 says "a week";
- * - only if shortfallCents > 0: <p className="total">{`You are short by ${formatCents(shortfallCents)} for this pay period.`}</p>;
- * - <p className="note">{`As of ${formatDay(asOf)}. Next payday: ${formatDay(nextPayday)}, in ${days(daysLeft)}, from ${payer}.`}</p>
- * Each sentence is one string. payer is bank text: only ever React text.
+ *   `You can spend $80.00 a day, or $240.00 until the end of the month.` (second amount:
+ *   perWeekCents); daysLeft of exactly 7 says "a week";
+ * - only if shortfallCents > 0: <p className="total">{`You are short by ${formatCents(shortfallCents)} for ${formatMonth(month)}.`}</p>
+ * - <p className="note">{`As of ${formatDay(asOf)}, with ${days(daysLeft)} left in the month, counting that day.`}</p>
+ * Each sentence is one string. Throws nothing.
  */
 function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): ReactElement {
-  const { perDayCents, perWeekCents, shortfallCents, nextPayday, daysLeft, payer } = limit;
+  const { month, daysLeft, perDayCents, perWeekCents, shortfallCents, leftCents } = limit;
+
+  const weekText = daysLeft < 7 ? "until the end of the month" : "a week";
 
   return (
     <>
+      {shortfallCents === 0 && (
+        <p className="total">
+          {`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}
+        </p>
+      )}
       <p className="total">
-        {daysLeft < 7
-          ? `You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} until your next payday.`
-          : `You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} a week.`}
+        {`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} ${weekText}.`}
       </p>
       {shortfallCents > 0 && (
-        <p className="total">{`You are short by ${formatCents(shortfallCents)} for this pay period.`}</p>
+        <p className="total">
+          {`You are short by ${formatCents(shortfallCents)} for ${formatMonth(month)}.`}
+        </p>
       )}
-      <p className="note">{`As of ${formatDay(asOf)}. Next payday: ${formatDay(nextPayday)}, in ${days(daysLeft)}, from ${payer}.`}</p>
+      <p className="note">
+        {`As of ${formatDay(asOf)}, with ${days(daysLeft)} left in the month, counting that day.`}
+      </p>
     </>
   );
 }
@@ -103,22 +113,22 @@ function LimitNumbers({ limit }: { limit: SpendingLimit }): ReactElement {
 
 /**
  * A fragment of:
- * - <h3>What is counted this pay period</h3>
- * - <div className="table-scroll" tabIndex={0}> with <table aria-label="What is counted this pay period">:
+ * - <h3>What is counted this month</h3>
+ * - <div className="table-scroll" tabIndex={0}> with <table aria-label="What is counted this month">:
  *   a <thead> row of <th scope="col">: Date, Name, Type, Status, Amount (Amount has
  *   className="amount"); a <tbody> with one <tr> per item, in order (key: its index):
  *   <th scope="row" className="date">formatDay(date)</th>, <td className="name-cell">{name}</td>,
  *   <td>KINDS[kind]</td>, <td>"Expected" if expected else "Done"</td>,
  *   <td className="amount">: formatCents(amountCents) for "income", formatCents(-amountCents) for
  *   every other kind</td>.
- * Names are bank text: only ever React text. No inline styles.
+ * Names are bank text: only ever React text. No inline styles. An empty list gives an empty tbody.
  */
 function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
   return (
     <>
-      <h3>What is counted this pay period</h3>
+      <h3>What is counted this month</h3>
       <div className="table-scroll" tabIndex={0}>
-        <table aria-label="What is counted this pay period">
+        <table aria-label="What is counted this month">
           <thead>
             <tr>
               <th scope="col">Date</th>
@@ -129,14 +139,18 @@ function LimitItems({ items }: { items: LimitItem[] }): ReactElement {
             </tr>
           </thead>
           <tbody>
-            {items.map((item, idx) => (
-              <tr key={idx}>
-                <th scope="row" className="date">{formatDay(item.date)}</th>
+            {items.map((item, index) => (
+              <tr key={index}>
+                <th scope="row" className="date">
+                  {formatDay(item.date)}
+                </th>
                 <td className="name-cell">{item.name}</td>
                 <td>{KINDS[item.kind]}</td>
                 <td>{item.expected ? "Expected" : "Done"}</td>
                 <td className="amount">
-                  {item.kind === "income" ? formatCents(item.amountCents) : formatCents(-item.amountCents)}
+                  {item.kind === "income"
+                    ? formatCents(item.amountCents)
+                    : formatCents(-item.amountCents)}
                 </td>
               </tr>
             ))}

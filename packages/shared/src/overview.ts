@@ -56,6 +56,6 @@ export interface Overview {
   goalProposals: OverviewGoalProposal[];
   /** Recurring items and the forecast, from the effective labels. */
   forecast: CashForecast;
-  /** What is left to spend until the next payday, from the same data as `forecast`. */
+  /** What is left to spend until the end of the month, from the same data as `forecast`. */
   spendingLimit: SpendingLimitResult;
 }

@@ -120,19 +120,23 @@ Your agent can read the same figures with `get_forecast`.
 
 ### Spending limit
 
-The dashboard shows how much you can still spend per day and per week until your next payday,
-with every number behind it. The pay period runs from the last payday of your largest recurring
-income to the day before the next one. What you can spend is the income for that period, minus
-bills, loan payments, your regular transfers into savings accounts and what you have already
-spent. It is divided by the days left until payday; the weekly figure is that daily figure for
-the next 7 days, or fewer if payday comes sooner. If the money is already committed, the limit is
-$0.00 and the shortfall is shown.
+The dashboard shows how much you have left to spend in the current calendar month, broken down
+to a daily and a weekly limit, with every number behind it. What you can spend is the whole
+month's recurring income, received or still expected, minus its bills, loan payments, your
+regular transfers into savings accounts and what you have already spent. Every monthly bill, rent
+included, comes off once, whichever paycheck it falls after. The daily figure is what is left
+divided by the days left in the month, counting today's; the weekly figure is that daily figure
+for the next 7 days, or for the days left if fewer. If the money is already committed, the limit
+is $0.00 and the shortfall is shown.
 
 It is an estimate from your newest transaction, not from today, and what it assumes is listed
-under it. Only recurring income counts. Bills due just after your next payday aren't set aside,
-but the amount due in that week is shown. Budgets, goals and account balances aren't used, and
-nothing is saved: the same detection as the cash forecast is used, so labeling your transactions
-corrects it. Your agent can read the same figures with `get_spending_limit`.
+under it. Only recurring income counts, and it counts before it arrives, so early in a month the
+limit can run ahead of the money in your account. Money left over isn't carried into the next
+month. Bills due early next month aren't taken off, but the amount due in its first 7 days is
+shown. Quarterly and yearly bills count only once they are paid, and a bill paid a few days early
+can fall in the previous month. Budgets, goals and account balances aren't used, and nothing is
+saved: the same detection as the cash forecast is used, so labeling your transactions corrects it.
+Your agent can read the same figures with `get_spending_limit`.
 
 ### Charts
 
@@ -177,7 +181,7 @@ The app has an MCP server with fifteen tools. Nine only read: the categories and
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), and the spending limit
-until your next payday (`get_spending_limit`).
+for the rest of the calendar month (`get_spending_limit`).
 Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
