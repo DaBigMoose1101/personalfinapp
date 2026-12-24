@@ -175,6 +175,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "012-monthly-spending-limit",
+      "title": "Monthly budget behind the spending limits",
+      "branch": "factory/012-monthly-spending-limit",
+      "builder": "ae92169c6adcb574d",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
