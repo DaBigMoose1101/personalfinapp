@@ -100,6 +100,24 @@ tracked yet. There is one budget per category and one goal per name, so approvin
 it, and there can be up to 20 goal names. Remove a plan with its "Remove" button. You can't create
 one by hand or edit an approved one: ask your agent for a new suggestion.
 
+### Cash forecast
+
+The dashboard finds income and bills that repeat (weekly, every two weeks, twice a month or
+monthly) and estimates your checking plus savings for the next 90 days: the balance after 30, 60
+and 90 days, the lowest point, and what is expected in the next 30 days. It needs a checking or
+savings account and at least 30 days of transactions.
+
+It is an estimate, and what it assumes is listed under it. Recurring items are expected to repeat
+at their usual amounts, and everything else you spend is taken off as a daily average over the last
+90 days. Income that doesn't repeat is left out. It counts from your newest transaction, not from
+today. Card purchases count on the day they are made, so debt already on a card isn't paid off in
+the forecast.
+
+Nothing is saved, and you can't yet add, edit or hide a recurring item. Labeling your transactions
+improves detection: rent, utilities, insurance, subscriptions and loan payments may vary more in
+amount than other bills and still be found. Quarterly and yearly bills aren't treated as recurring.
+Your agent can read the same figures with `get_forecast`.
+
 ### Charts
 
 Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
@@ -117,7 +135,7 @@ app: charts, labels, categories, budgets, goals and suggestions. They appear wit
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's thirteen tools (listed below): it has no shell, can't read or
+your first message, with only the app's fourteen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -139,10 +157,11 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with thirteen tools. Seven only read: the categories and your earlier
+The app has an MCP server with fourteen tools. Eight only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
-waiting (`get_plans`). Six change things:
+waiting (`get_plans`), and the recurring income and bills with a cash forecast (`get_forecast`).
+Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.

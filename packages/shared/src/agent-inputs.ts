@@ -119,6 +119,7 @@ export const proposeGoalInput = z.strictObject({
   targetDate: date.optional().describe("When to have it by, YYYY-MM-DD, in the future; leave out for no date"),
 });
 export const plansInput = z.strictObject({});
+export const forecastInput = z.strictObject({});
 export const approveBudgetInput = z.strictObject({ id: z.uuid(), monthlyLimit: dollars });
 export const approveGoalInput = z.strictObject({ id: z.uuid(), targetAmount: dollars, targetDate: date.nullable() });
 export const removeBudgetInput = z.strictObject({ category: budgetCategorySchema });

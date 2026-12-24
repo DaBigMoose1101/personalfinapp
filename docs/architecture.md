@@ -56,7 +56,7 @@ agent-session.json                # while the app runs: its port and the agent's
   labels.json                     # transaction id → category, who set it
   rules.json                      # merchant → category
   categories.json                 # the user's own categories, in the order created
-  budgets.json  goals.json  recurring.json
+  budgets.json  goals.json
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
   proposals/<id>.json             # agent suggestions awaiting approval
@@ -153,10 +153,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the thirteen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the fourteen tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`), read from
+  `propose_goal`, `get_plans`, `get_forecast`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -203,7 +203,17 @@ or the user can replace.
 - **Transfers:** moves between the user's own accounts, including credit card payments,
   are not income or spending. A card purchase counts once, on the day it is made.
 - **Forecast:** current balances plus detected recurring income and bills, plus typical
-  variable spending. Always show the assumptions.
+  variable spending. Always show the assumptions. The rules are in
+  `packages/shared/src/forecast.ts`, with the detection limits as named constants:
+  - Recurring items are computed from the transactions on each read; nothing is stored. An item
+    repeats weekly, every two weeks, twice a month or monthly, has at most one odd amount among its
+    newest six, and is dropped once it is overdue past a grace period.
+  - `asOf` is the newest transaction date, not the clock, so the forecast matches the balances.
+  - The forecast covers checking plus savings for 90 days. Card purchases reduce cash on the day
+    they are made, so card payments are ignored and existing card debt isn't paid off. Loan
+    payments count as bills (unlike in money in and out); loan accounts and transfers are ignored.
+  - Other spending is the daily average of what isn't recurring over up to the last 90 days. Income
+    that doesn't recur is left out.
 - **Debt payoff:** compare highest-rate-first with smallest-balance-first, using Plaid's
   rates and minimums. Ask the user for any the lender doesn't supply.
 - **Spending limit** (a first version, expected to change; keep it in one function):

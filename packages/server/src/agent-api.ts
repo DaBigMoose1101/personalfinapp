@@ -1,9 +1,10 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, listChartsInput, moneyFlowInput, plansInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
   categoriesReport,
+  forecastReport,
   moneyFlowReport,
   ReportInputError,
   transactionsReport,
@@ -108,9 +109,10 @@ export async function chartsReport(dir: string): Promise<{
  * Also `name` "charts": the schema is listChartsInput (checked like the others), and success is
  * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
  * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
+ * Also `name` "forecast": forecastInput, 200 with JSON.stringify(forecastReport(await readDataSet(dir))).
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast") {
     return { status: 404, body: "Not found" };
   }
 
@@ -186,6 +188,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
       }
       throw err;
     }
+  }
+
+  if (name === "forecast") {
+    const result = forecastInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(forecastReport(await readDataSet(dir))) };
   }
 
   if (name === "plans") {

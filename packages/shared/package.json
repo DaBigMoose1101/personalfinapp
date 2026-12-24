@@ -21,7 +21,8 @@
     "./chat": "./src/chat.ts",
     "./banks": "./src/banks.ts",
     "./plaid-map": "./src/plaid-map.ts",
-    "./plans": "./src/plans.ts"
+    "./plans": "./src/plans.ts",
+    "./forecast": "./src/forecast.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

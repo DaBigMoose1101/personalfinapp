@@ -8,6 +8,7 @@ import { CategoriesSection } from "./CategoriesSection.tsx";
 import { useChanges, type Change } from "./changes.ts";
 import { ChartsSection } from "./ChartsSection.tsx";
 import { ChatSection } from "./ChatSection.tsx";
+import { ForecastSection } from "./ForecastSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { loadOverview, type LoadState } from "./load.ts";
 import { PlansSection } from "./PlansSection.tsx";
@@ -31,6 +32,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      made up.",
  *      <ChatSection token onLocked>,
  *      <AccountsSection accounts>, <CashFlowSection cashFlow>,
+ *      <ForecastSection forecast>,
  *      <SpendingSection spending>,
  *      <ChartsSection charts={overview.charts} saving onChange>,
  *      <PlansSection> with the four plan lists, the newest month of cashFlow or null, saving and
@@ -68,6 +70,7 @@ function Dashboard({
           <ChatSection token={token} onLocked={onLocked} />
           <AccountsSection accounts={overview.accounts} />
           <CashFlowSection cashFlow={overview.cashFlow} />
+          <ForecastSection forecast={overview.forecast} />
           <SpendingSection spending={overview.spending} />
           <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
           <PlansSection

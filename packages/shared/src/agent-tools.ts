@@ -14,6 +14,7 @@ export const AGENT_TOOL_NAMES = [
   "propose_budget",
   "propose_goal",
   "get_plans",
+  "get_forecast",
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

@@ -4,6 +4,7 @@ import {
   cashFlowInput,
   categoriesInput,
   chartIdInput,
+  forecastInput,
   labelTransactionsInput,
   listChartsInput,
   moneyFlowInput,
@@ -119,6 +120,10 @@ const DESCRIPTIONS = {
     "The user's approved monthly budgets (with what was spent and is left in the newest month) and savings " +
     "goals, and the suggestions still waiting for approval. Call it before suggesting a budget or goal. A " +
     "suggestion that is no longer waiting and is not approved was rejected or replaced.",
+  get_forecast:
+    "The recurring income and bills found in the transactions, and a forecast of checking plus savings over " +
+    "the next 90 days with its lowest point. It is an estimate: tell the user the main assumptions with any " +
+    "figure from it. Amounts are positive and `direction` says which way. Labeling bills improves detection.",
 };
 
 /**
@@ -158,7 +163,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly thirteen
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly fourteen
  * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
@@ -168,6 +173,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
  * - list_transactions: transactionsInput, "transactions"
  * - get_cash_flow: cashFlowInput, "cash-flow"
  * - get_money_flow: moneyFlowInput, "money-flow"
+ * - get_forecast: forecastInput, "forecast"
  * Changing tools, annotations CHANGES, handler runTool(() => sendChange(dataDir, <name>, args)):
  * - label_transactions: labelTransactionsInput, "label-transactions"
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
@@ -203,5 +209,7 @@ export function createMcpServer(dataDir: string): McpServer {
   server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   registerPlanTools(server, dataDir);
+  server.registerTool("get_forecast", { description: DESCRIPTIONS.get_forecast, inputSchema: forecastInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "forecast", args)));
   return server;
 }
