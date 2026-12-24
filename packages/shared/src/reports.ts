@@ -768,6 +768,38 @@ export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
  * name outside `untrusted`. Changes none of its inputs.
  */
 export function costCutsReport(data: DataSet): CostCutsReport {
-  throw new Error("not implemented");
+  const cuts = costCuts(data);
+
+  return {
+    asOf: cuts.asOf,
+    months: [...cuts.months],
+    cuts: cuts.cuts.map((cut) => {
+      const entry: {
+        kind: CostCut["kind"];
+        category: Category;
+        current: string;
+        target: string;
+        saving: string;
+        lowestMonth: string | null;
+        untrusted?: { name: string };
+      } = {
+        kind: cut.kind,
+        category: cut.category,
+        current: formatCents(cut.currentCents),
+        target: formatCents(cut.targetCents),
+        saving: formatCents(cut.savingCents),
+        lowestMonth: cut.lowestMonth,
+      };
+
+      if (cut.kind === "subscription" && cut.name !== null) {
+        entry.untrusted = { name: cleanBankText(cut.name) };
+      }
+
+      return entry;
+    }),
+    total: formatCents(cuts.totalCents),
+    unlabeled: formatCents(cuts.unlabeledCents),
+    assumptions: [...cuts.assumptions],
+  };
 }
 // FACTORY:END cost-cuts-report

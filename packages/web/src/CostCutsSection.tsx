@@ -13,7 +13,14 @@ import { formatMonth } from "./format.ts";
  * category. The name is bank text: returned unchanged.
  */
 function cutTitle(cut: CostCut): string {
-  throw new Error("not implemented");
+  switch (cut.kind) {
+    case "subscription":
+      return `Cancel ${cut.name}`;
+    case "category":
+      return `Spend less on ${cut.category}, as in ${formatMonth(cut.lowestMonth!)}`;
+    case "fees":
+      return "Avoid fees";
+  }
 }
 // FACTORY:END cut-title
 
@@ -27,7 +34,30 @@ function cutTitle(cut: CostCut): string {
  * text, never HTML. No inline styles.
  */
 function CutsTable({ cuts }: { cuts: CostCut[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label="Ways to cut costs">
+        <thead>
+          <tr>
+            <th scope="col">What to cut</th>
+            <th scope="col" className="amount">Now</th>
+            <th scope="col" className="amount">After</th>
+            <th scope="col" className="amount">Saves</th>
+          </tr>
+        </thead>
+        <tbody>
+          {cuts.map((cut, index) => (
+            <tr key={index}>
+              <th scope="row" className="name-cell">{cutTitle(cut)}</th>
+              <td className="amount">{formatCents(cut.currentCents)}</td>
+              <td className="amount">{formatCents(cut.targetCents)}</td>
+              <td className="amount">{formatCents(cut.savingCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 // FACTORY:END cuts-table
 
@@ -49,6 +79,33 @@ function CutsTable({ cuts }: { cuts: CostCut[] }): ReactElement {
  * Each sentence of text is one string. Throws nothing.
  */
 export function CostCutsSection({ costCuts }: { costCuts: CostCuts }): ReactElement {
-  throw new Error("not implemented");
+  const { cuts, totalCents, unlabeledCents, months, assumptions } = costCuts;
+  const hasCuts = cuts.length > 0;
+
+  return (
+    <section aria-labelledby="cost-cuts-heading">
+      <h2 id="cost-cuts-heading">Ways to cut costs</h2>
+      {hasCuts
+        ? <p className="total">{`You could save about ${formatCents(totalCents)} a month.`}</p>
+        : <p>No savings found in your labeled spending.</p>}
+      {months.length > 0
+        ? <p className="note">{`Based on ${months.length} full months, ${formatMonth(months[0]!)} to ${formatMonth(months[months.length - 1]!)}.`}</p>
+        : <p className="note">Comparing categories and fees needs two full calendar months of transactions.</p>}
+      {hasCuts && <CutsTable cuts={cuts} />}
+      {unlabeledCents > 0 && (
+        <p>{`About ${formatCents(unlabeledCents)} a month of spending has no label, so it isn't looked at. Label it to improve this list.`}</p>
+      )}
+      {hasCuts && (
+        <>
+          <h3>What these estimates assume</h3>
+          <ul>
+            {assumptions.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 }
 // FACTORY:END cost-cuts-section

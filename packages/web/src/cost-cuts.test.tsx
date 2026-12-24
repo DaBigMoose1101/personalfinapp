@@ -54,7 +54,7 @@ describe("CostCutsSection", () => {
 
   it("says when nothing was found", () => {
     show({ cuts: [], totalCents: 0, unlabeledCents: 0 });
-    expect(screen.getByText(NONE)).toBeTruthy();
+    expect(screen.getByText(NONE).className).toBe("");
     expect(screen.getByText("Based on 3 full months, January 2026 to March 2026.")).toBeTruthy();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
