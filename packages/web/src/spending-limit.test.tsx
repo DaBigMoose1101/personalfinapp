@@ -4,7 +4,7 @@ import type { SpendingLimit } from "@finapp/shared/spending-limit";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOOL_PHRASES } from "./ChatSection.tsx";
 import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
 
@@ -29,6 +29,15 @@ const cells = (name: string) =>
   within(screen.getByRole("table", { name })).getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));
 
 describe("SpendingLimitSection", () => {
+  // Keep first: React reports a missing key only once per component.
+  it("renders without React warnings", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    show();
+    show({ daysLeft: 3, leftCents: -100, perDayCents: 0, perWeekCents: 0, shortfallCents: 100 });
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
   const note = (n: string) => `As of Dec 22, 2026, with ${n} left in the month, counting that day.`;
 
   it("gives what is left for the month, then the daily and weekly limit", () => {

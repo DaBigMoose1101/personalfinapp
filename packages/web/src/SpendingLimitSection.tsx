@@ -29,38 +29,28 @@ const days = (n: number): string => (n === 1 ? "1 day" : `${n} days`);
 function LimitSummary({ asOf, limit }: { asOf: string; limit: SpendingLimit }): ReactElement {
   const { month, daysLeft, perDayCents, perWeekCents, shortfallCents, leftCents } = limit;
 
-  const paragraphs: ReactElement[] = [];
-
-  if (shortfallCents === 0) {
-    paragraphs.push(
-      <p className="total">
-        {`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}
-      </p>
-    );
-  }
-
   const weekText = daysLeft < 7 ? "until the end of the month" : "a week";
-  paragraphs.push(
-    <p className="total">
-      {`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} ${weekText}.`}
-    </p>
-  );
 
-  if (shortfallCents > 0) {
-    paragraphs.push(
+  return (
+    <>
+      {shortfallCents === 0 && (
+        <p className="total">
+          {`You have ${formatCents(leftCents)} left to spend in ${formatMonth(month)}.`}
+        </p>
+      )}
       <p className="total">
-        {`You are short by ${formatCents(shortfallCents)} for ${formatMonth(month)}.`}
+        {`You can spend ${formatCents(perDayCents)} a day, or ${formatCents(perWeekCents)} ${weekText}.`}
       </p>
-    );
-  }
-
-  paragraphs.push(
-    <p className="note">
-      {`As of ${formatDay(asOf)}, with ${days(daysLeft)} left in the month, counting that day.`}
-    </p>
+      {shortfallCents > 0 && (
+        <p className="total">
+          {`You are short by ${formatCents(shortfallCents)} for ${formatMonth(month)}.`}
+        </p>
+      )}
+      <p className="note">
+        {`As of ${formatDay(asOf)}, with ${days(daysLeft)} left in the month, counting that day.`}
+      </p>
+    </>
   );
-
-  return <>{paragraphs}</>;
 }
 // FACTORY:END limit-summary
 
