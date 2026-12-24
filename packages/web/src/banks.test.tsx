@@ -145,7 +145,8 @@ describe("BanksSection", () => {
     await open();
     expect(button("Sync").getAttribute("aria-disabled")).toBe("false");
     expect(screen.getByText("Platypus")).toBeTruthy();
-    expect(screen.getByText(`Last synced ${new Date(bank.syncedAt).toLocaleString()}`)).toBeTruthy();
+    // Noon UTC, so March 1 or 2 in every time zone.
+    expect(screen.getByText(/^Last synced Mar [12], 2026, \d{1,2}:00\s(AM|PM)$/)).toBeTruthy();
   });
 
   it("shows the setup message instead of the buttons", async () => {
@@ -208,6 +209,40 @@ describe("BanksSection", () => {
     replies["/api/banks/connect"] = () => json(state());
     await click("Connect a bank");
     expect(alerts()).toEqual([]);
+  });
+
+  it.each(["connect", "sync", "cancel"])("shows a failed %s through a failed check and its retry", async (action) => {
+    const before = action === "cancel" ? linking : state({ banks: [bank] });
+    replies["/api/banks"] = () => json(before);
+    replies[`/api/banks/${action}`] = () => {
+      replies["/api/banks"] = () => text("Internal error", 500);
+      return text("Plaid down", 502);
+    };
+    await open();
+    await click({ connect: "Connect a bank", sync: "Sync", cancel: "Cancel" }[action]!);
+    expect(alerts()).toEqual(["Plaid down"]);
+    replies["/api/banks"] = () => json(state({ banks: [bank] }));
+    await pass(BANKS_POLL_MS);
+    expect(alerts()).toEqual(["Plaid down"]);
+    await pass(60_000);
+    expect(alerts()).toEqual(["Plaid down"]);
+  });
+
+  it("drops a failed check's message once a check succeeds after an action", async () => {
+    replies["/api/banks"] = () => text("Internal error", 500);
+    const hook = renderHook(() => useBanks(TOKEN, () => {}));
+    await pass();
+    replies["/api/banks/sync"] = () => text("Plaid down", 502);
+    await act(async () => hook.result.current.sync());
+    await pass();
+    expect(hook.result.current.problem).toBe("Plaid down");
+    replies["/api/banks"] = () => json(state());
+    await pass(BANKS_POLL_MS);
+    expect(hook.result.current.problem).toBe("Plaid down");
+    replies["/api/banks/sync"] = () => json(state());
+    await act(async () => hook.result.current.sync());
+    await pass();
+    expect(hook.result.current.problem).toBeNull();
   });
 
   it("shows the section's and each bank's errors as alerts", async () => {

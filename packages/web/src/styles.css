@@ -435,6 +435,11 @@ rect.series-net,
 .chat form, .chat-working, .chat-error { margin-top: 0.75rem; }
 .chat-working p { margin: 0; }
 
+/* The next note or card must not butt against the bank list. */
+.banks {
+  margin-bottom: 2rem;
+}
+
 .bank-actions,
 .bank-link {
   display: flex;

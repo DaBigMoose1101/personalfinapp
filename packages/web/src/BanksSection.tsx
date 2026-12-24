@@ -2,12 +2,13 @@
 import type { ConnectedBank } from "@finapp/shared/banks";
 import { useRef, type ReactElement } from "react";
 import { useBanks } from "./banks.ts";
+import { formatDateTime } from "./format.ts";
 
 // FACTORY:BEGIN bank-row
 /**
  * One bank, as <li> holding, in order:
  * - <p className="merchant">{bank.name}</p>
- * - <p className="note">Last synced {new Date(bank.syncedAt).toLocaleString()}</p>, or the text
+ * - <p className="note">Last synced {formatDateTime(bank.syncedAt)}</p>, or the text
  *   "Not synced yet" when syncedAt is null (one text node: use a template string);
  * - when bank.error: <p role="alert" className="banks-error">{bank.error}</p>
  * - when skippedAccounts > 0: <p className="note"> with exactly
@@ -22,7 +23,7 @@ export function BankRow({ bank }: { bank: ConnectedBank }): ReactElement {
       <p className="note">
         {bank.syncedAt == null
           ? "Not synced yet"
-          : `Last synced ${new Date(bank.syncedAt).toLocaleString()}`}
+          : `Last synced ${formatDateTime(bank.syncedAt)}`}
       </p>
       {bank.error != null && <p role="alert" className="banks-error">{bank.error}</p>}
       {bank.skippedAccounts > 0 && (
