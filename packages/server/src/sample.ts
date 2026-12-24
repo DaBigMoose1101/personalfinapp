@@ -667,13 +667,11 @@ export function generateSampleData(today: string): SampleData {
   };
 }
 
-// FACTORY:BEGIN clear-plans
 /** Writes BUDGETS_FILE and GOALS_FILE of data set directory `dir` as {} with writeDataFile. */
 async function clearPlans(dir: string): Promise<void> {
   await writeDataFile(dir, BUDGETS_FILE, {});
   await writeDataFile(dir, GOALS_FILE, {});
 }
-// FACTORY:END clear-plans
 
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes

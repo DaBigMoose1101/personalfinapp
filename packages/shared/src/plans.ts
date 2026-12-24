@@ -5,7 +5,6 @@ import type { DataSet } from "./reports.ts";
 /** The most goal names, approved and suggested together. */
 export const MAX_GOALS = 20;
 
-// FACTORY:BEGIN spent-by-category
 /**
  * What was spent per category in one calendar month ("YYYY-MM", the first 7 characters of a
  * transaction's date): the sum of flowOf(account type, amountCents, category).outCents over that
@@ -44,4 +43,3 @@ export function spentByCategory(data: DataSet, month: string | null): Map<string
 
   return result;
 }
-// FACTORY:END spent-by-category

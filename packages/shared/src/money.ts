@@ -26,7 +26,6 @@ export function formatCents(cents: number): string {
 /** The largest amount a budget or goal can have: $10,000,000.00. */
 export const MAX_PLAN_CENTS = 1_000_000_000;
 
-// FACTORY:BEGIN parse-dollars
 /**
  * Typed dollar text as whole cents, or null. The text is trimmed, then must be, in full: an
  * optional "$", the digits of the dollars (either plain digits, or 1 to 3 digits followed by one
@@ -100,4 +99,3 @@ export function parseDollars(text: string): number | null {
 
   return totalCents;
 }
-// FACTORY:END parse-dollars

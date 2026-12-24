@@ -43,7 +43,6 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/goals/remove",
 ]);
 
-// FACTORY:BEGIN apply-plan-change
 /**
  * The budget and goal routes. `data` is the parsed JSON body. Resolves to null for any other
  * path. Else: the path's schema safeParse fails: 400, with invalidReply(error). Then:
@@ -108,7 +107,6 @@ async function applyPlanChange(dir: string, path: string, data: unknown): Promis
   }
   return null;
 }
-// FACTORY:END apply-plan-change
 
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {

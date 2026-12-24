@@ -82,7 +82,6 @@ function dataSetOf(dir: string): Overview["dataSet"] {
   return basename(dir) === "sandbox" ? "sandbox" : "sample";
 }
 
-// FACTORY:BEGIN read-plans
 /**
  * The budget and goal lists of an Overview, from BUDGETS_FILE, GOALS_FILE and listProposals(dir).
  * `data` holds effective labels and `month` is the newest month with data, or null.
@@ -155,7 +154,6 @@ export async function readPlans(
 
   return { budgets, goals, budgetProposals, goalProposals };
 }
-// FACTORY:END read-plans
 
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and

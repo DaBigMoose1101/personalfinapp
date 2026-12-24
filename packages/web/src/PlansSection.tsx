@@ -23,7 +23,6 @@ type Props = Saving & {
   month: string | null;
 };
 
-// FACTORY:BEGIN goal-summary
 /**
  * A goal's amount and date as words: formatCents(targetCents), followed by
  * " by <formatDay(targetDate)>" when targetDate is not null. (5000_00, "2027-06-01") gives
@@ -34,9 +33,7 @@ export function goalSummary(targetCents: number, targetDate: string | null): str
   if (targetDate === null) return base;
   return `${base} by ${formatDay(targetDate)}`;
 }
-// FACTORY:END goal-summary
 
-// FACTORY:BEGIN budget-suggestion
 /**
  * One suggested budget, as an <li> (no key here). <Label> below is categoryLabel(category).
  * Not editing:
@@ -155,9 +152,7 @@ export function BudgetSuggestion({
     </li>
   );
 }
-// FACTORY:END budget-suggestion
 
-// FACTORY:BEGIN goal-suggestion
 /**
  * One suggested goal, as an <li> (no key here). Behaves like BudgetSuggestion (same editing,
  * focus, error, saving and live-update rules), with these differences:
@@ -284,9 +279,7 @@ export function GoalSuggestion({
     </li>
   );
 }
-// FACTORY:END goal-suggestion
 
-// FACTORY:BEGIN budget-table
 /**
  * The approved budgets:
  * <section aria-labelledby="budgets-heading">
@@ -360,9 +353,7 @@ export function BudgetTable({
     </section>
   );
 }
-// FACTORY:END budget-table
 
-// FACTORY:BEGIN goal-list
 /**
  * The approved goals:
  * <section aria-labelledby="goals-heading">
@@ -398,9 +389,7 @@ export function GoalList({ goals, saving, onChange }: Saving & { goals: Overview
     </section>
   );
 }
-// FACTORY:END goal-list
 
-// FACTORY:BEGIN plans-section
 /**
  * Null when all four lists are empty. Otherwise a fragment of three conditional children, written
  * as <>{a && ..}{b && ..}{c && ..}</> (no array), so each keeps its position and an open form
@@ -474,4 +463,3 @@ export function PlansSection({
     </>
   );
 }
-// FACTORY:END plans-section

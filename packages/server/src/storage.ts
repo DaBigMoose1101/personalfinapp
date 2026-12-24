@@ -383,7 +383,6 @@ export async function listProposalIds(dir: string): Promise<string[]> {
   return ids.sort();
 }
 
-// FACTORY:BEGIN list-proposals
 /**
  * Every waiting proposal of any kind, in listProposalIds order (sorted by id). Each file
  * proposals/<id>.json is read with readDataFile and a DataFile whose name is
@@ -409,9 +408,7 @@ export async function listProposals(dir: string): Promise<{ id: string; proposal
 
   return results;
 }
-// FACTORY:END list-proposals
 
-// FACTORY:BEGIN list-rule-proposals
 /**
  * The waiting rule proposals: the entries of listProposals(dir) whose proposal.kind is "rule", in
  * the same order. Errors pass through (so any damaged proposal file rejects).
@@ -422,7 +419,6 @@ export async function listRuleProposals(dir: string): Promise<{ id: string; prop
     .filter((p): p is { id: string; proposal: RuleProposal } => p.proposal.kind === "rule")
     .map(({ id, proposal }) => ({ id, proposal }));
 }
-// FACTORY:END list-rule-proposals
 
 /**
  * Writes <dir>/proposals/<id>.json with writeDataFile (name "proposals/<id>.json", schema

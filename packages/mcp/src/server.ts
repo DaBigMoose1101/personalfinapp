@@ -139,7 +139,6 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
   }
 }
 
-// FACTORY:BEGIN register-plan-tools
 /**
  * Registers the three plan tools on `server`, exactly like the registrations in createMcpServer
  * below (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations,
@@ -157,7 +156,6 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
   server.registerTool("get_plans", { description: DESCRIPTIONS.get_plans, inputSchema: plansInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "plans", args)));
 }
-// FACTORY:END register-plan-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly thirteen

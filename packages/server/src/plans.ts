@@ -41,7 +41,6 @@ export type PlansReport = {
   };
 };
 
-// FACTORY:BEGIN propose-budget
 /**
  * Saves a suggested budget, inside enqueue. input.monthlyLimit is dollar text already validated:
  * limitCents = parseDollars(input.monthlyLimit)!. It never writes BUDGETS_FILE. In this order:
@@ -101,9 +100,7 @@ export function proposeBudget(dir: string, input: ProposeBudgetInput): Promise<{
     return { status: WAITING, proposalId };
   });
 }
-// FACTORY:END propose-budget
 
-// FACTORY:BEGIN propose-goal
 /**
  * Saves a suggested goal, inside enqueue. targetCents = parseDollars(input.targetAmount)!, and an
  * omitted input.targetDate is stored as null. It never writes GOALS_FILE. In this order:
@@ -184,9 +181,7 @@ export function proposeGoal(dir: string, input: ProposeGoalInput, today: string 
     return { status: WAITING, proposalId };
   });
 }
-// FACTORY:END propose-goal
 
-// FACTORY:BEGIN approve-budget
 /**
  * Inside enqueue: finds input.id among listProposals(dir) with kind "budget" (never build a path
  * from the id before that); not there: ChangeError 404 NO_PROPOSAL. Else write BUDGETS_FILE with
@@ -214,9 +209,7 @@ export function approveBudget(dir: string, input: ApproveBudgetInput): Promise<v
     await deleteProposal(dir, input.id);
   });
 }
-// FACTORY:END approve-budget
 
-// FACTORY:BEGIN approve-goal
 /**
  * Inside enqueue: finds input.id among listProposals(dir) with kind "goal"; not there:
  * ChangeError 404 NO_PROPOSAL. input.targetDate not null and <= today: 400 PAST_DATE (the
@@ -253,9 +246,7 @@ export function approveGoal(dir: string, input: ApproveGoalInput, today: string 
     await deleteProposal(dir, input.id);
   });
 }
-// FACTORY:END approve-goal
 
-// FACTORY:BEGIN reject-plan
 /**
  * Inside enqueue: finds `id` among listProposals(dir) with kind "budget" or "goal" and deletes
  * that proposal, changing nothing else. Anything else (unknown, "../rules", a rule proposal's id):
@@ -277,9 +268,7 @@ export function rejectPlan(dir: string, id: string): Promise<void> {
     await deleteProposal(dir, id);
   });
 }
-// FACTORY:END reject-plan
 
-// FACTORY:BEGIN remove-budget
 /**
  * Inside enqueue: reads BUDGETS_FILE; not Object.hasOwn(budgets, category): ChangeError 404
  * NO_BUDGET. Else writes the budgets without it. Nothing else changes.
@@ -299,9 +288,7 @@ export function removeBudget(dir: string, category: Category): Promise<void> {
     await writeDataFile(dir, BUDGETS_FILE, newBudgets);
   });
 }
-// FACTORY:END remove-budget
 
-// FACTORY:BEGIN remove-goal
 /**
  * Inside enqueue: reads GOALS_FILE; not Object.hasOwn(goals, name): ChangeError 404 NO_GOAL.
  * Else writes the goals without it. Nothing else changes.
@@ -321,9 +308,7 @@ export function removeGoal(dir: string, name: string): Promise<void> {
     await writeDataFile(dir, GOALS_FILE, newGoals);
   });
 }
-// FACTORY:END remove-goal
 
-// FACTORY:BEGIN plans-report
 /**
  * The plans for the agent. Read-only (no enqueue). data = readDataSet(dir); month =
  * monthlyCashFlow(data.accounts, data.transactions, data.labels)[0]?.month ?? null; the lists come
@@ -365,4 +350,3 @@ export async function plansReport(dir: string): Promise<PlansReport> {
     },
   };
 }
-// FACTORY:END plans-report
