@@ -17,6 +17,31 @@ export const MAX_GOALS = 20;
  * `month` null gives an empty map. Changes none of its input. Never throws.
  */
 export function spentByCategory(data: DataSet, month: string | null): Map<string, number> {
-  throw new Error("not implemented");
+  if (month === null) return new Map();
+
+  const result = new Map<string, number>();
+
+  for (const tx of data.transactions) {
+    if (tx.date.slice(0, 7) !== month) continue;
+
+    const category = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id]!.category : null;
+    if (category === null) continue;
+
+    const accountType = data.accounts.find((a) => a.id === tx.accountId)?.type;
+    const flow = flowOf(accountType, tx.amountCents, category);
+
+    if (flow.outCents === 0) continue;
+
+    const current = result.get(category) ?? 0;
+    result.set(category, current + flow.outCents);
+  }
+
+  for (const [key, value] of result) {
+    if (Object.is(value, -0)) {
+      result.set(key, 0);
+    }
+  }
+
+  return result;
 }
 // FACTORY:END spent-by-category

@@ -301,7 +301,8 @@ describe("the overview's plans", () => {
   it("counts an approved rule's category as spent", async () => {
     await writeDataFile(dir, BUDGETS_FILE, { shopping: 100 });
     await writeFile(join(dir, "rules.json"), '{"Shop":"shopping"}');
-    expect((await readOverview(dir)).budgets).toEqual([{ category: "shopping", limitCents: 100, spentCents: 100 }]);
+    // The user's own label on "food" beats the rule; "trip" and "bare" follow it.
+    expect((await readOverview(dir)).budgets).toEqual([{ category: "shopping", limitCents: 100, spentCents: 800 }]);
   });
 });
 

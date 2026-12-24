@@ -93,6 +93,16 @@ readable only by the user, so the MCP server can find the running app. Its token
 - A proposed rule is `proposals/<uuid>.json`, where the lowercase UUID is its id:
   `{ "kind": "rule", "merchant": "...", "category": "..." }`. Approving it writes the rule to
   `rules.json` and deletes the file; rejecting it only deletes the file.
+- `budgets.json` maps a category to its monthly limit in cents: `{ "dining": 45000 }`. Never
+  `income`, `transfer`, `card_payment` or `loan_payment`.
+- `goals.json` maps a goal's name (1 to 60 characters) to
+  `{ "targetCents": 500000, "targetDate": "2027-06-01" }`; the date may be `null`. Amounts in both
+  files are 1 to 1,000,000,000 cents.
+- The other two kinds of proposal are `{ "kind": "budget", "category", "limitCents" }` and
+  `{ "kind": "goal", "name", "targetCents", "targetDate" }`. A new one replaces the waiting one
+  for the same category or name. Approving writes the plan with the amount and date the user
+  sent, which may differ from the suggestion, and deletes the file. At most 20 goal names, approved
+  and waiting together.
 - When a pending transaction posts under a new id, its label carries over.
 
 ## Agent tools
@@ -143,7 +153,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the ten tool names, read from
+- Permission requests are allowed only once each, and only for the thirteen tool names (`get_categories`, `get_accounts`,
+  `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
+  `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
+  `propose_goal`, `get_plans`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -222,8 +235,9 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
-   needs a per-launch token. The agent's token can read, set labels, suggest rules, and save and
-   remove charts. It can't approve proposals, connect banks, or change settings.
+   needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets and
+   goals, and save and remove charts. It can't approve or reject proposals, remove budgets or
+   goals, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.

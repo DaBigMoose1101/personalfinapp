@@ -150,7 +150,12 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * Reads nothing and contacts nothing while registering.
  */
 function registerPlanTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("propose_budget", { description: DESCRIPTIONS.propose_budget, inputSchema: proposeBudgetInput, annotations: CHANGES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "propose-budget", args)));
+  server.registerTool("propose_goal", { description: DESCRIPTIONS.propose_goal, inputSchema: proposeGoalInput, annotations: CHANGES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "propose-goal", args)));
+  server.registerTool("get_plans", { description: DESCRIPTIONS.get_plans, inputSchema: plansInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "plans", args)));
 }
 // FACTORY:END register-plan-tools
 

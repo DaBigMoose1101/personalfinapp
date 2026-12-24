@@ -344,7 +344,7 @@ describe("ChatLog", () => {
     expect(log.querySelector(".chat-agent .chat-author")!.textContent).toBe("Claude");
     const lines = [...log.querySelectorAll(".chat-tool")].map((p) => p.textContent);
     expect(lines).toEqual(AGENT_TOOL_NAMES.map((name) => TOOL_PHRASES[name]));
-    expect(new Set(lines).size).toBe(10);
+    expect(new Set(lines).size).toBe(13);
     expect(lines).toContain("Looked at your accounts");
     expect(lines).toContain("Saved a chart");
   });

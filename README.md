@@ -29,7 +29,8 @@ The server listens only on this computer, at `http://127.0.0.1:4827` by default.
 Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAPP_DATA_DIR` to
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
-transaction months, clears suggestions waiting for approval, and removes your charts.
+transaction months, clears your budgets and goals and suggestions waiting for approval, and
+removes your charts.
 
 ### Try the bank connection with Plaid's sandbox
 
@@ -85,6 +86,20 @@ You can add your own categories, such as "Kids" or "Hobbies", under "Your catego
 built-in ones stay, and everything in a category of your own counts as spending. A category
 can't be renamed or removed yet.
 
+### Budgets and goals
+
+Ask your agent for a budget or a savings goal, such as "suggest a dining budget" or "I want to
+save 5,000 dollars for a vacation by June". Its suggestion appears under "Suggested budgets and
+goals", where you can approve it, edit the amount or date and then approve, or reject it. Nothing
+takes effect until you approve it, and the agent can't approve, reject or remove anything.
+
+A budget is a monthly limit for one category (not income, transfers or card and loan payments).
+"Your budgets" shows what was spent against each in the newest month with data, which may be only
+partly over. A goal is an amount to save, with a date if you want one; progress toward goals isn't
+tracked yet. There is one budget per category and one goal per name, so approving another replaces
+it, and there can be up to 20 goal names. Remove a plan with its "Remove" button. You can't create
+one by hand or edit an approved one: ask your agent for a new suggestion.
+
 ### Charts
 
 Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
@@ -96,13 +111,13 @@ button.
 ### Live updates
 
 An open dashboard checks every 2 seconds, while it is visible, for changes made through the
-app: charts, labels, categories and rule suggestions. They appear without a reload.
+app: charts, labels, categories, budgets, goals and suggestions. They appear without a reload.
 `npm run sample-data` runs outside the app, so reload the page after it.
 
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's ten tools (listed below): it has no shell, can't read or
+your first message, with only the app's thirteen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -124,14 +139,17 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with ten tools. Six only read: the categories and your earlier
+The app has an MCP server with thirteen tools. Seven only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
-goes, and your saved charts (`list_charts`). Four change things:
+goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
+waiting (`get_plans`). Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
 - `propose_merchant_rule` suggests a rule for a merchant. It does nothing until you approve it
   in the dashboard.
+- `propose_budget` and `propose_goal` suggest a monthly budget or a savings goal. Each does
+  nothing until you approve it in the dashboard.
 - `save_chart` creates a chart, or replaces one. It appears at once.
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
 

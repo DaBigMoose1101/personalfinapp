@@ -102,7 +102,58 @@ export async function readPlans(
   data: DataSet,
   month: string | null,
 ): Promise<Pick<Overview, "budgets" | "goals" | "budgetProposals" | "goalProposals">> {
-  throw new Error("not implemented");
+  const budgetsFile = await readDataFile(dir, BUDGETS_FILE);
+  const goalsFile = await readDataFile(dir, GOALS_FILE);
+  const proposals = await listProposals(dir);
+
+  const spent = spentByCategory(data, month);
+
+  const budgets: Overview["budgets"] = Object.entries(budgetsFile)
+    .map(([category, limitCents]) => ({
+      category,
+      limitCents,
+      spentCents: spent.get(category) ?? 0,
+    }))
+    .sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+
+  const goals: Overview["goals"] = Object.entries(goalsFile)
+    .map(([name, { targetCents, targetDate }]) => ({
+      name,
+      targetCents,
+      targetDate,
+    }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  const budgetProposals: Overview["budgetProposals"] = proposals.flatMap(({ id, proposal }) =>
+    proposal.kind === "budget"
+      ? [{
+          id,
+          category: proposal.category,
+          limitCents: proposal.limitCents,
+          spentCents: spent.get(proposal.category) ?? 0,
+          currentLimitCents: Object.hasOwn(budgetsFile, proposal.category)
+            ? budgetsFile[proposal.category]!
+            : null,
+        }]
+      : [],
+  ).sort((a, b) => (a.category < b.category ? -1 : a.category > b.category ? 1 : 0));
+
+  const goalProposals: Overview["goalProposals"] = proposals.flatMap(({ id, proposal }) =>
+    proposal.kind === "goal"
+      ? (() => {
+          const old = Object.hasOwn(goalsFile, proposal.name) ? goalsFile[proposal.name] : undefined;
+          return [{
+            id,
+            name: proposal.name,
+            targetCents: proposal.targetCents,
+            targetDate: proposal.targetDate,
+            current: old ? { targetCents: old.targetCents, targetDate: old.targetDate } : null,
+          }];
+        })()
+      : [],
+  ).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  return { budgets, goals, budgetProposals, goalProposals };
 }
 // FACTORY:END read-plans
 

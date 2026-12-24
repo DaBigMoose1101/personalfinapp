@@ -59,7 +59,54 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
  * caught here; applyChange handles them.
  */
 async function applyPlanChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/agent/propose-budget") {
+    const result = proposeBudgetInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    const reply = await proposeBudget(dir, result.data);
+    return { status: 200, body: JSON.stringify(reply) };
+  }
+  if (path === "/api/agent/propose-goal") {
+    const result = proposeGoalInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    const reply = await proposeGoal(dir, result.data);
+    return { status: 200, body: JSON.stringify(reply) };
+  }
+  if (path === "/api/budgets/approve") {
+    const result = approveBudgetInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveBudget(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/goals/approve") {
+    const result = approveGoalInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveGoal(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/plans/reject") {
+    const result = proposalIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await rejectPlan(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/budgets/remove") {
+    const result = removeBudgetInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeBudget(dir, result.data.category);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/goals/remove") {
+    const result = removeGoalInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeGoal(dir, result.data.name);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
 }
 // FACTORY:END apply-plan-change
 

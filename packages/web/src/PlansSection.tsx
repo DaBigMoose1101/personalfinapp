@@ -29,7 +29,9 @@ type Props = Saving & {
  * "$5,000.00 by Jun 1, 2027"; (500000, null) gives "$5,000.00".
  */
 export function goalSummary(targetCents: number, targetDate: string | null): string {
-  throw new Error("not implemented");
+  const base = formatCents(targetCents);
+  if (targetDate === null) return base;
+  return `${base} by ${formatDay(targetDate)}`;
 }
 // FACTORY:END goal-summary
 
@@ -68,7 +70,89 @@ export function BudgetSuggestion({
   saving,
   onChange,
 }: Saving & { proposal: OverviewBudgetProposal; month: string | null }): ReactElement {
-  throw new Error("not implemented");
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const { id, category, limitCents, spentCents, currentLimitCents } = proposal;
+  const Label = categoryLabel(category);
+
+  useEffect(() => {
+    if (editing && inputRef.current) {
+      inputRef.current.focus();
+    } else if (cancelled.current) {
+      cancelled.current = false;
+      if (editButtonRef.current) {
+        editButtonRef.current.focus();
+      }
+    }
+  }, [editing]);
+
+  const handleEdit = () => {
+    if (saving) return;
+    setEditing(true);
+    setValue(formatCents(limitCents).slice(1));
+    setError(false);
+  };
+
+  const handleCancel = () => {
+    if (saving) return;
+    setEditing(false);
+    setValue("");
+    setError(false);
+    cancelled.current = true;
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const parsed = parseDollars(value);
+    if (parsed === null) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    onChange("/api/budgets/approve", { id, monthlyLimit: value.trim() });
+  };
+
+  return (
+    <li>
+      <p>{`Spend at most ${formatCents(limitCents)} a month on ${Label}`}</p>
+      {month !== null && (
+        <p className="note">{`Spent ${formatCents(spentCents)} in ${formatMonth(month)}.`}</p>
+      )}
+      {currentLimitCents !== null && (
+        <p className="note">{`Replaces your current limit of ${formatCents(currentLimitCents)}.`}</p>
+      )}
+      {!editing ? (
+        <>
+          <button type="button" aria-label={`Approve budget for ${Label}`} onClick={() => {
+            if (!saving) onChange("/api/budgets/approve", { id, monthlyLimit: formatCents(limitCents).slice(1) });
+          }}
+            aria-disabled={saving ? "true" : undefined}>Approve</button>
+          <button type="button" aria-label={`Edit budget for ${Label}`} ref={editButtonRef} onClick={handleEdit}
+            aria-disabled={saving ? "true" : undefined}>Edit</button>
+          <button type="button" aria-label={`Reject budget for ${Label}`} onClick={() => {
+            if (!saving) onChange("/api/plans/reject", { id });
+          }}
+            aria-disabled={saving ? "true" : undefined}>Reject</button>
+        </>
+      ) : (
+        <form className="plan-form" noValidate onSubmit={handleSubmit}>
+          <label>Monthly limit <input type="text" inputMode="decimal" ref={inputRef}
+            value={value} onChange={(e) => setValue(e.target.value)}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={error ? `limit-error-${id}` : undefined}
+          /></label>
+          {error && <p role="alert" id={`limit-error-${id}`}>{BAD_AMOUNT}</p>}
+          <button type="submit" aria-disabled={saving ? "true" : undefined}>Approve with changes</button>
+          <button type="button" onClick={handleCancel} aria-disabled={saving ? "true" : undefined}>Cancel</button>
+        </form>
+      )}
+    </li>
+  );
 }
 // FACTORY:END budget-suggestion
 
@@ -94,7 +178,100 @@ export function GoalSuggestion({
   saving,
   onChange,
 }: Saving & { proposal: OverviewGoalProposal }): ReactElement {
-  throw new Error("not implemented");
+  const [editing, setEditing] = useState(false);
+  const [amountValue, setAmountValue] = useState("");
+  const [dateValue, setDateValue] = useState("");
+  const [error, setError] = useState(false);
+  const amountInputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const { id, name, targetCents, targetDate, current } = proposal;
+
+  useEffect(() => {
+    if (editing && amountInputRef.current) {
+      amountInputRef.current.focus();
+    } else if (cancelled.current) {
+      cancelled.current = false;
+      if (editButtonRef.current) {
+        editButtonRef.current.focus();
+      }
+    }
+  }, [editing]);
+
+  const handleEdit = () => {
+    if (saving) return;
+    setEditing(true);
+    setAmountValue(formatCents(targetCents).slice(1));
+    setDateValue(targetDate ?? "");
+    setError(false);
+  };
+
+  const handleCancel = () => {
+    if (saving) return;
+    setEditing(false);
+    setAmountValue("");
+    setDateValue("");
+    setError(false);
+    cancelled.current = true;
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const parsed = parseDollars(amountValue);
+    if (parsed === null) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    const dateFieldValue = dateValue.trim();
+    onChange("/api/goals/approve", {
+      id,
+      targetAmount: amountValue.trim(),
+      targetDate: dateFieldValue === "" ? null : dateFieldValue,
+    });
+  };
+
+  return (
+    <li>
+      <p>{`Save ${formatCents(targetCents)} for ${name}` + (targetDate !== null ? ` by ${formatDay(targetDate)}` : "")}</p>
+      {current !== null && (
+        <p className="note">{`Replaces your current goal of ${goalSummary(current.targetCents, current.targetDate)}.`}</p>
+      )}
+      {!editing ? (
+        <>
+          <button type="button" aria-label={`Approve goal ${name}`} onClick={() => {
+            if (!saving) onChange("/api/goals/approve", {
+              id,
+              targetAmount: formatCents(targetCents).slice(1),
+              targetDate,
+            });
+          }}
+            aria-disabled={saving ? "true" : undefined}>Approve</button>
+          <button type="button" aria-label={`Edit goal ${name}`} ref={editButtonRef} onClick={handleEdit}
+            aria-disabled={saving ? "true" : undefined}>Edit</button>
+          <button type="button" aria-label={`Reject goal ${name}`} onClick={() => {
+            if (!saving) onChange("/api/plans/reject", { id });
+          }}
+            aria-disabled={saving ? "true" : undefined}>Reject</button>
+        </>
+      ) : (
+        <form className="plan-form" noValidate onSubmit={handleSubmit}>
+          <label>Target amount <input type="text" inputMode="decimal" ref={amountInputRef}
+            value={amountValue} onChange={(e) => setAmountValue(e.target.value)}
+            aria-invalid={error ? "true" : undefined}
+            aria-describedby={error ? `target-error-${id}` : undefined}
+          /></label>
+          <label>Target date (optional) <input type="date" value={dateValue}
+            onChange={(e) => setDateValue(e.target.value)}
+          /></label>
+          {error && <p role="alert" id={`target-error-${id}`}>{BAD_AMOUNT}</p>}
+          <button type="submit" aria-disabled={saving ? "true" : undefined}>Approve with changes</button>
+          <button type="button" onClick={handleCancel} aria-disabled={saving ? "true" : undefined}>Cancel</button>
+        </form>
+      )}
+    </li>
+  );
 }
 // FACTORY:END goal-suggestion
 
@@ -123,7 +300,54 @@ export function BudgetTable({
   saving,
   onChange,
 }: Saving & { budgets: OverviewBudget[]; month: string | null }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section aria-labelledby="budgets-heading">
+      <h2 id="budgets-heading">Your budgets</h2>
+      {month !== null && (
+        <p className="note">{`Spent and left are for ${formatMonth(month)}.`}</p>
+      )}
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-labelledby="budgets-heading">
+          <thead>
+            <tr>
+              <th scope="col">Category</th>
+              <th scope="col" className="amount">Monthly limit</th>
+              <th scope="col" className="amount">Spent</th>
+              <th scope="col" className="amount">Left</th>
+              <th scope="col">Remove</th>
+            </tr>
+          </thead>
+          <tbody>
+            {budgets.map((budget) => {
+              const { category, limitCents, spentCents } = budget;
+              const label = categoryLabel(category);
+              const leftCents = limitCents - spentCents;
+              return (
+                <tr key={category}>
+                  <th scope="row">{label}</th>
+                  <td className="amount">{formatCents(limitCents)}</td>
+                  <td className="amount">{formatCents(spentCents)}</td>
+                  <td className="amount">
+                    {spentCents > limitCents
+                      ? `${formatCents(spentCents - limitCents)} over`
+                      : formatCents(leftCents)}
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      aria-label={`Remove budget for ${label}`}
+                      aria-disabled={saving ? "true" : undefined}
+                      onClick={saving ? undefined : () => onChange("/api/budgets/remove", { category })}
+                    >Remove</button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
 }
 // FACTORY:END budget-table
 
@@ -140,7 +364,28 @@ export function BudgetTable({
  * the disabled attribute) and clicks do nothing. Names only ever as React text.
  */
 export function GoalList({ goals, saving, onChange }: Saving & { goals: OverviewGoal[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section aria-labelledby="goals-heading">
+      <h2 id="goals-heading">Your goals</h2>
+      <ul className="rules">
+        {goals.map((goal) => (
+          <li key={goal.name}>
+            <span className="merchant">{String(goal.name)}</span>
+            <span>{formatCents(goal.targetCents)}</span>
+            {goal.targetDate !== null && (
+              <span className="note">{`by ${formatDay(goal.targetDate)}`}</span>
+            )}
+            <button
+              type="button"
+              aria-label={`Remove goal ${String(goal.name)}`}
+              aria-disabled={saving ? "true" : undefined}
+              onClick={saving ? undefined : () => onChange("/api/goals/remove", { name: goal.name })}
+            >Remove</button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 // FACTORY:END goal-list
 
@@ -166,6 +411,56 @@ export function PlansSection({
   saving,
   onChange,
 }: Props): ReactElement | null {
-  throw new Error("not implemented");
+  const hasProposals = budgetProposals.length > 0 || goalProposals.length > 0;
+  const hasBudgets = budgets.length > 0;
+  const hasGoals = goals.length > 0;
+
+  if (!hasProposals && !hasBudgets && !hasGoals) {
+    return null;
+  }
+
+  return (
+    <>
+      {hasProposals && (
+        <section aria-labelledby="suggested-plans-heading">
+          <h2 id="suggested-plans-heading">Suggested budgets and goals</h2>
+          <ul className="rules">
+            {budgetProposals.map((proposal) => (
+              <BudgetSuggestion
+                key={proposal.id}
+                proposal={proposal}
+                month={month}
+                saving={saving}
+                onChange={onChange}
+              />
+            ))}
+            {goalProposals.map((proposal) => (
+              <GoalSuggestion
+                key={proposal.id}
+                proposal={proposal}
+                saving={saving}
+                onChange={onChange}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      {hasBudgets && (
+        <BudgetTable
+          budgets={budgets}
+          month={month}
+          saving={saving}
+          onChange={onChange}
+        />
+      )}
+      {hasGoals && (
+        <GoalList
+          goals={goals}
+          saving={saving}
+          onChange={onChange}
+        />
+      )}
+    </>
+  );
 }
 // FACTORY:END plans-section

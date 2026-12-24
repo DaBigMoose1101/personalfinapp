@@ -392,7 +392,22 @@ export async function listProposalIds(dir: string): Promise<string[]> {
  * rejects with DataFileError like other data files. Other errors pass through.
  */
 export async function listProposals(dir: string): Promise<{ id: string; proposal: Proposal }[]> {
-  throw new Error("not implemented");
+  const ids = await listProposalIds(dir);
+  const results: { id: string; proposal: Proposal }[] = [];
+
+  for (const id of ids) {
+    const file: DataFile<Proposal | null> = {
+      name: `proposals/${id}.json`,
+      schema: proposalSchema.nullable(),
+      empty: () => null,
+    };
+    const proposal = await readDataFile(dir, file);
+    if (proposal !== null) {
+      results.push({ id, proposal });
+    }
+  }
+
+  return results;
 }
 // FACTORY:END list-proposals
 
@@ -402,7 +417,10 @@ export async function listProposals(dir: string): Promise<{ id: string; proposal
  * the same order. Errors pass through (so any damaged proposal file rejects).
  */
 export async function listRuleProposals(dir: string): Promise<{ id: string; proposal: RuleProposal }[]> {
-  throw new Error("not implemented");
+  const proposals = await listProposals(dir);
+  return proposals
+    .filter((p): p is { id: string; proposal: RuleProposal } => p.proposal.kind === "rule")
+    .map(({ id, proposal }) => ({ id, proposal }));
 }
 // FACTORY:END list-rule-proposals
 
