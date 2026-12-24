@@ -55,7 +55,6 @@ export type PlaidLiabilities = {
     | null;
 };
 
-// FACTORY:BEGIN to-cents
 /**
  * Dollars to integer cents: Math.round(amount * 100), never -0 (return 0 instead).
  * Throws RangeError if the result is not a safe integer (also for NaN and infinities).
@@ -67,9 +66,7 @@ export function toCents(amount: number): number {
   }
   return Object.is(cents, -0) ? 0 : cents;
 }
-// FACTORY:END to-cents
 
-// FACTORY:BEGIN map-account
 /**
  * One Plaid account as the app's Account, or null when it is skipped.
  * type: "depository" with subtype "savings", "cd", "money market" or "hsa" is "savings"; every other
@@ -149,9 +146,7 @@ export function mapAccount(account: PlaidAccount, institution: string): Account 
     creditLimitCents,
   };
 }
-// FACTORY:END map-account
 
-// FACTORY:BEGIN map-transaction
 /**
  * One Plaid transaction as the app's Transaction, or null if iso_currency_code is not "USD".
  * id: transaction_id; accountId: account_id; amountCents: toCents(-amount); date: authorized_date,
@@ -184,9 +179,7 @@ export function mapTransaction(t: PlaidTransaction): Transaction | null {
     pendingTransactionId,
   };
 }
-// FACTORY:END map-transaction
 
-// FACTORY:BEGIN map-liabilities
 /**
  * The debts in /liabilities/get as Liability[], in the order credit, student, mortgage. A null or
  * missing list is empty. An entry with a null account_id is skipped. The first entry per account_id
@@ -285,9 +278,7 @@ export function mapLiabilities(liabilities: PlaidLiabilities): Liability[] {
 
   return result;
 }
-// FACTORY:END map-liabilities
 
-// FACTORY:BEGIN move-category
 /**
  * The category of a move between accounts, from personal_finance_category.detailed, else null.
  * "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT": "card_payment". Any other value starting "LOAN_PAYMENTS_":
@@ -315,4 +306,3 @@ export function moveCategory(detailed: string | null): Category | null {
   }
   return null;
 }
-// FACTORY:END move-category

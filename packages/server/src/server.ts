@@ -325,7 +325,6 @@ async function respondToChat(
   }
 }
 
-// FACTORY:BEGIN respond-to-banks
 /**
  * Answers a request to one of BANK_ROUTES that has passed the Host and Origin checks, exactly like
  * respondToChat above (same order, limits, headers and error forms), with BANK_ROUTES, api.banks in
@@ -391,7 +390,6 @@ async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: s
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
   }
 }
-// FACTORY:END respond-to-banks
 
 /**
  * Serves one request. Checks, in order:

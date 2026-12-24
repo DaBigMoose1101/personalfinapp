@@ -12,7 +12,6 @@ export const BANK_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
   ["/api/banks/sync", "POST"],
 ]);
 
-// FACTORY:BEGIN apply-bank-request
 /**
  * Answers one bank route whose method and token have been checked. A 200 body is JSON.stringify of
  * the BankState.
@@ -60,4 +59,3 @@ export async function applyBankRequest(banks: Banks, path: string, text: string)
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END apply-bank-request

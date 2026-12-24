@@ -49,7 +49,6 @@ function createAppChat(dataDir: string): Chat {
   );
 }
 
-// FACTORY:BEGIN create-app-banks
 /**
  * The banks of sandbox mode. configDir = join(home, ".config", "personalfinapp"), dir =
  * dataSetDir(dataDir, "sandbox"). Reads the keys with readPlaidKeys(configDir): success gives
@@ -77,7 +76,6 @@ async function createAppBanks(dataDir: string, home: string): Promise<Banks> {
 
   return createBanks({ client, setup, dir, configDir });
 }
-// FACTORY:END create-app-banks
 
 /**
  * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await

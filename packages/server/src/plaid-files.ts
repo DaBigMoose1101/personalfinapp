@@ -34,7 +34,6 @@ export const PLAID_ITEMS_FILE: DataFile<PlaidItem[]> = {
   empty: () => [],
 };
 
-// FACTORY:BEGIN read-plaid-keys
 /**
  * The keys in <configDir>/.env. Never reads process.env and never changes it.
  * Open the file with open(path, "r"), check (await handle.stat()).mode, then handle.readFile("utf8"),
@@ -97,4 +96,3 @@ export async function readPlaidKeys(configDir: string): Promise<PlaidKeys> {
     await handle.close();
   }
 }
-// FACTORY:END read-plaid-keys

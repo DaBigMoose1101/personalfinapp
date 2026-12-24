@@ -19,7 +19,6 @@ export type BankControls = {
   sync(): void;
 };
 
-// FACTORY:BEGIN request-banks
 /**
  * One bank request. With `post` false: fetch(path, { signal, headers: { Authorization:
  * "Bearer <token>" } }). With `post` true also method "POST", "Content-Type": "application/json"
@@ -50,9 +49,7 @@ export async function requestBanks(token: string, path: string, post: boolean, s
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END request-banks
 
-// FACTORY:BEGIN use-banks
 /**
  * A React hook modeled on useChat in chat.ts. In an effect on [token] it loads GET "/api/banks" once
  * with requestBanks. Then:
@@ -190,4 +187,3 @@ export function useBanks(token: string, onLocked: () => void): BankControls {
 
   return { banks, problem: actionProblem ?? loadProblem, connect, cancel, sync };
 }
-// FACTORY:END use-banks

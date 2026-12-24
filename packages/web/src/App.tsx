@@ -15,7 +15,6 @@ import { SaveStatus } from "./SaveStatus.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
-// FACTORY:BEGIN dashboard
 /**
  * The loaded data, as a fragment with two children, always in these two places so that
  * BanksSection keeps its state when the first accounts arrive:
@@ -91,7 +90,6 @@ function Dashboard({
     </>
   );
 }
-// FACTORY:END dashboard
 
 /**
  * The page: a fragment of <header> (with the only <h1>, showing APP_NAME) and <main>.

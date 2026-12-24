@@ -71,14 +71,12 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
   });
 }
 
-// FACTORY:BEGIN data-set-of
 /**
  * The data set a directory holds: "sandbox" if basename(dir) is "sandbox", else "sample".
  */
 function dataSetOf(dir: string): Overview["dataSet"] {
   return basename(dir) === "sandbox" ? "sandbox" : "sample";
 }
-// FACTORY:END data-set-of
 
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and

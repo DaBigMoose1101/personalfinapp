@@ -66,7 +66,6 @@ export type TransactionChanges = {
   historyComplete: boolean;
 };
 
-// FACTORY:BEGIN fetch-transactions
 /**
  * Reads client.transactionPage(accessToken, cursor, signal) again and again, each time with the
  * previous next_cursor, until has_more is false. Pages are combined in order with a Map, so each
@@ -131,9 +130,7 @@ export async function fetchTransactions(client: PlaidClient, accessToken: string
     }
   }
 }
-// FACTORY:END fetch-transactions
 
-// FACTORY:BEGIN fetch-liabilities
 /**
  * mapLiabilities(await client.liabilities(accessToken, signal)). A PlaidError with code
  * "NO_LIABILITY_ACCOUNTS", "PRODUCTS_NOT_SUPPORTED" or "ADDITIONAL_CONSENT_REQUIRED" gives [].
@@ -149,9 +146,7 @@ export async function fetchLiabilities(client: PlaidClient, accessToken: string,
     throw err;
   }
 }
-// FACTORY:END fetch-liabilities
 
-// FACTORY:BEGIN fetch-bank
 /**
  * Fetches one bank, one request at a time: client.accounts(item.accessToken, signal), then
  * fetchTransactions(client, item.accessToken, cursor, signal), then fetchLiabilities. Writes
@@ -203,9 +198,7 @@ export async function fetchBank(client: PlaidClient, item: PlaidItem, cursor: st
     historyComplete: txChanges.historyComplete,
   };
 }
-// FACTORY:END fetch-bank
 
-// FACTORY:BEGIN next-labels
 /**
  * The labels after a sync. Returns a new record (built from entries, looked up with
  * Object.hasOwn only); never removes a label and never changes its inputs.
@@ -245,9 +238,7 @@ export function nextLabels(labels: Record<string, Label>, upserts: Transaction[]
 
   return result;
 }
-// FACTORY:END next-labels
 
-// FACTORY:BEGIN changed-months
 /**
  * Applies removals and upserts by id across all months. `months` maps "YYYY-MM" to that month's
  * stored transactions. An upsert goes to the month of its date (date.slice(0, 7)) and leaves every
@@ -320,9 +311,7 @@ export function changedMonths(months: Map<string, Transaction[]>, upserts: Trans
   }
   return result;
 }
-// FACTORY:END changed-months
 
-// FACTORY:BEGIN replace-owned
 /**
  * `existing` with one bank's entries replaced: drops every item whose key is in `owned` and puts all
  * of `next` where the first dropped item was (at the end if none was dropped). Other items keep
@@ -370,9 +359,7 @@ export function replaceOwned<T>(existing: T[], next: T[], owned: Set<string>, ke
 
   return result;
 }
-// FACTORY:END replace-owned
 
-// FACTORY:BEGIN apply-bank-update
 /**
  * Writes one sync into the data set directory `dir`, as ONE enqueue() task. First read and compute
  * everything (accounts, liabilities, labels, sync state, every transaction month); any read error
@@ -482,4 +469,3 @@ export function applyBankUpdate(dir: string, itemId: string, update: BankUpdate,
     await writeDataFile(dir, SYNC_STATE_FILE, newSyncState);
   });
 }
-// FACTORY:END apply-bank-update

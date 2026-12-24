@@ -46,7 +46,6 @@ export type BanksOptions = {
 
 type LinkDone = Extract<LinkResult, { status: "done" }>;
 
-// FACTORY:BEGIN bank-error-message
 /**
  * What to tell the user about a failure. A PlaidError by code:
  * "UNREACHABLE": "Couldn't reach Plaid. Try again."
@@ -73,9 +72,7 @@ export function bankErrorMessage(error: unknown): string {
   }
   return "Couldn't save the bank's data.";
 }
-// FACTORY:END bank-error-message
 
-// FACTORY:BEGIN delay
 /**
  * Resolves (never rejects) after `ms` milliseconds (setTimeout), or at once when `signal` is or
  * becomes aborted, clearing the timer. Removes its abort listener when the timer fires.
@@ -102,7 +99,6 @@ export function delay(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener("abort", abortHandler);
   });
 }
-// FACTORY:END delay
 
 class BankManager implements Banks {
   private client: PlaidClient | null;
@@ -136,7 +132,6 @@ class BankManager implements Banks {
     this.syncStates = syncStates;
   }
 
-  // FACTORY:BEGIN banks-state
   /**
    * A fresh copy of what the dashboard may see: { status, setup, linkUrl, banks, error }. banks is one
    * per this.items, in order: { id: itemId, name: institution, syncedAt and skippedAccounts from the
@@ -163,9 +158,7 @@ class BankManager implements Banks {
       error: this.error,
     };
   }
-  // FACTORY:END banks-state
 
-  // FACTORY:BEGIN banks-connect
   /**
    * Throws BankError(this.setup, 409) while setup is set, and BankError(BUSY_MESSAGE, 409) unless
    * status is "idle" (also after close()). (This is an async method, so a throw rejects.) Before the
@@ -206,9 +199,7 @@ class BankManager implements Banks {
 
     return this.state();
   }
-  // FACTORY:END banks-connect
 
-  // FACTORY:BEGIN banks-cancel
   /**
    * Only when status is "connecting": aborts this.linkAbort, sets status "idle", linkUrl null and
    * error null. In every other status does nothing. Returns this.state().
@@ -224,9 +215,7 @@ class BankManager implements Banks {
     this.error = null;
     return this.state();
   }
-  // FACTORY:END banks-cancel
 
-  // FACTORY:BEGIN banks-sync
   /**
    * Throws (synchronously) BankError(this.setup, 409) while setup is set, and
    * BankError(BUSY_MESSAGE, 409) unless status is "idle" (also after close()). With no items, returns
@@ -245,9 +234,7 @@ class BankManager implements Banks {
 
     return this.state();
   }
-  // FACTORY:END banks-sync
 
-  // FACTORY:BEGIN banks-close
   /**
    * Sets this.closed, aborts this.closing and this.linkAbort (if any), then waits until every tracked
    * promise has settled (Promise.allSettled of this.running). A started write is therefore finished.
@@ -260,9 +247,7 @@ class BankManager implements Banks {
 
     await Promise.allSettled(this.running);
   }
-  // FACTORY:END banks-close
 
-  // FACTORY:BEGIN banks-track
   /**
    * Keeps `work` in this.running until it settles, so close() can wait for it, and returns `work`
    * itself. Adds no unhandled rejection (the derived promise used for removal must catch).
@@ -275,9 +260,7 @@ class BankManager implements Banks {
     );
     return work;
   }
-  // FACTORY:END banks-track
 
-  // FACTORY:BEGIN banks-end-connect
   /**
    * Ends a connect attempt: status "idle", linkUrl null, error = `error`.
    */
@@ -286,9 +269,7 @@ class BankManager implements Banks {
     this.linkUrl = null;
     this.error = error;
   }
-  // FACTORY:END banks-end-connect
 
-  // FACTORY:BEGIN banks-watch-link
   /**
    * Waits for the user to finish on Plaid's page. start = this.now(). Loop:
    * await this.wait(LINK_CHECK_MS, signal); return if signal.aborted; result =
@@ -357,9 +338,7 @@ class BankManager implements Banks {
       return;
     }
   }
-  // FACTORY:END banks-watch-link
 
-  // FACTORY:BEGIN banks-finish-link
   /**
    * The user finished on Plaid's page. Before the first await: status "syncing", linkUrl null, error
    * null (so cancel() no longer does anything). Then exchange result.publicToken (with
@@ -405,9 +384,7 @@ class BankManager implements Banks {
 
     this.status = "idle";
   }
-  // FACTORY:END banks-finish-link
 
-  // FACTORY:BEGIN banks-sync-one
   /**
    * Syncs one bank and returns whether its history is complete. In a try: states =
    * readDataFile(this.dir, SYNC_STATE_FILE); cursor = that item's entry's cursor, or null;
@@ -441,9 +418,7 @@ class BankManager implements Banks {
       return false;
     }
   }
-  // FACTORY:END banks-sync-one
 
-  // FACTORY:BEGIN banks-sync-all
   /**
    * The work behind sync(). With `refresh`: for each item in turn, await this.client!.refresh(
    * item.accessToken, this.closing.signal), ignoring failures (stop if closing); then
@@ -472,10 +447,8 @@ class BankManager implements Banks {
 
     this.status = "idle";
   }
-  // FACTORY:END banks-sync-all
 }
 
-// FACTORY:BEGIN create-banks
 /**
  * Reads PLAID_ITEMS_FILE from options.configDir and SYNC_STATE_FILE from options.dir, and returns
  * new BankManager(options, items, syncStates) (with options.setup as given). If either read rejects
@@ -512,4 +485,3 @@ export async function createBanks(options: BanksOptions): Promise<Banks> {
 
   return new BankManager({ ...options, setup }, items, syncStates);
 }
-// FACTORY:END create-banks

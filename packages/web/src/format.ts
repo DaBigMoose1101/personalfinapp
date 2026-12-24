@@ -56,7 +56,6 @@ export function formatBalance(account: Account): string {
   return formatCents(account.balanceCents);
 }
 
-// FACTORY:BEGIN format-date-time
 /**
  * An ISO date-time as local date and time, without seconds, in the dashboard's style:
  * "Dec 23, 2026, 3:04 PM". Uses new Date(iso).toLocaleString("en-US", { dateStyle: "medium",
@@ -65,4 +64,3 @@ export function formatBalance(account: Account): string {
 export function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
-// FACTORY:END format-date-time

@@ -124,7 +124,6 @@ export type PlaidClient = {
 /** One Plaid call: POST `body` to `path` and check the reply with `schema`. */
 export type PlaidPost = <T>(path: string, body: object, schema: z.ZodType<T>, signal: AbortSignal) => Promise<T>;
 
-// FACTORY:BEGIN plaid-post
 /**
  * The PlaidPost for one set of keys. Each call does fetch(baseUrl + path) with method "POST",
  * body JSON.stringify(body), redirect "error", the headers "Content-Type": "application/json",
@@ -191,9 +190,7 @@ export function plaidPost(keys: PlaidKeys, baseUrl: string): PlaidPost {
     return result.data;
   };
 }
-// FACTORY:END plaid-post
 
-// FACTORY:BEGIN is-plaid-url
 /**
  * True only if `url` parses with new URL, its protocol is "https:" and its hostname is "plaid.com"
  * or ends with ".plaid.com". Never throws.
@@ -210,9 +207,7 @@ export function isPlaidUrl(url: string): boolean {
     return false;
   }
 }
-// FACTORY:END is-plaid-url
 
-// FACTORY:BEGIN create-link
 /**
  * POST "/link/token/create" (schema linkTokenReply) with exactly this body:
  * { client_name: "Personal Finance", language: "en", country_codes: ["US"],
@@ -243,9 +238,7 @@ export async function createLink(post: PlaidPost, signal: AbortSignal): Promise<
   }
   return { linkToken: result.link_token, url: result.hosted_link_url };
 }
-// FACTORY:END create-link
 
-// FACTORY:BEGIN link-result
 /**
  * POST "/link/token/get" (schema linkGetReply) with { link_token: linkToken }. Looks through
  * link_sessions (missing or null means none) in order for the first
@@ -291,9 +284,7 @@ export async function linkResult(post: PlaidPost, linkToken: string, signal: Abo
   }
   return { status: "waiting" };
 }
-// FACTORY:END link-result
 
-// FACTORY:BEGIN create-plaid-client
 /**
  * The PlaidClient over plaidPost(keys, baseUrl ?? PLAID_SANDBOX_URL). Returns an object with:
  * - createLink(signal): createLink(post, signal);
@@ -337,4 +328,3 @@ export function createPlaidClient(options: { keys: PlaidKeys; baseUrl?: string }
       ),
   };
 }
-// FACTORY:END create-plaid-client

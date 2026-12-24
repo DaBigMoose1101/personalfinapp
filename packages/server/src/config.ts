@@ -25,7 +25,6 @@ export function parsePort(value: string | undefined): number {
   return port;
 }
 
-// FACTORY:BEGIN parse-data-set
 /**
  * Reads the FINAPP_DATA_SET setting. undefined or "" is "sample"; "sample" is "sample"; "sandbox"
  * is "sandbox". Anything else (no trimming, case matters) throws
@@ -46,6 +45,5 @@ export function parseDataSet(value: string | undefined): "sample" | "sandbox" {
 
   throw new RangeError("FINAPP_DATA_SET must be sample or sandbox");
 }
-// FACTORY:END parse-data-set
 
 export { resolveDataDir } from "@finapp/shared/data-dir";
