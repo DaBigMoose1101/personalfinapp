@@ -123,7 +123,21 @@ async function applyPlanChange(dir: string, path: string, data: unknown): Promis
  * included) are not caught here; applyChange handles them.
  */
 async function applyDebtChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/debts/extra") {
+    const result = setExtraPaymentInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await setExtraPayment(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/debts/terms") {
+    const result = setDebtTermsInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await setDebtTerms(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
 }
 // FACTORY:END apply-debt-change
 

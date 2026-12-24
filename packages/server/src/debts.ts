@@ -15,7 +15,11 @@ const NO_DEBT = "That debt no longer exists.";
  * A damaged file rejects with its DataFileError and is left as it is.
  */
 export function setExtraPayment(dir: string, input: SetExtraPaymentInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const debtInputs = await readDataFile(dir, DEBT_INPUTS_FILE);
+    debtInputs.extraCents = parseDollarsOrZero(input.extraPayment)!;
+    await writeDataFile(dir, DEBT_INPUTS_FILE, debtInputs);
+  });
 }
 // FACTORY:END set-extra-payment
 
@@ -32,6 +36,33 @@ export function setExtraPayment(dir: string, input: SetExtraPaymentInput): Promi
  *   appended. extraCents and the other entries are kept. Write the file.
  */
 export function setDebtTerms(dir: string, input: SetDebtTermsInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const accounts = await readDataFile(dir, ACCOUNTS_FILE);
+    const account = accounts.find(
+      (a) => a.id === input.accountId && (a.type === "credit" || a.type === "loan")
+    );
+    if (!account) {
+      throw new ChangeError(404, NO_DEBT);
+    }
+
+    const aprPercent = input.apr === null ? null : parsePercent(input.apr)!;
+    const minimumPaymentCents = input.minimumPayment === null ? null : parseDollarsOrZero(input.minimumPayment)!;
+
+    const debtInputs = await readDataFile(dir, DEBT_INPUTS_FILE);
+
+    if (aprPercent === null && minimumPaymentCents === null) {
+      debtInputs.terms = debtInputs.terms.filter((t) => t.accountId !== input.accountId);
+    } else {
+      const existingIndex = debtInputs.terms.findIndex((t) => t.accountId === input.accountId);
+      const newTerm = { accountId: input.accountId, aprPercent, minimumPaymentCents };
+      if (existingIndex >= 0) {
+        debtInputs.terms[existingIndex] = newTerm;
+      } else {
+        debtInputs.terms.push(newTerm);
+      }
+    }
+
+    await writeDataFile(dir, DEBT_INPUTS_FILE, debtInputs);
+  });
 }
 // FACTORY:END set-debt-terms

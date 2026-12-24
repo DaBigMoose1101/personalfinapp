@@ -680,7 +680,7 @@ async function clearPlans(dir: string): Promise<void> {
  * writeDataFile (so a damaged file is replaced).
  */
 async function clearDebtInputs(dir: string): Promise<void> {
-  throw new Error("not implemented");
+  await writeDataFile(dir, DEBT_INPUTS_FILE, DEBT_INPUTS_FILE.empty());
 }
 // FACTORY:END clear-debt-inputs
 

@@ -29,8 +29,8 @@ The server listens only on this computer, at `http://127.0.0.1:4827` by default.
 Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAPP_DATA_DIR` to
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
-transaction months, clears your budgets and goals and suggestions waiting for approval, and
-removes your charts.
+transaction months, clears your budgets and goals, the extra payment and terms you entered for
+debt payoff (`debt-inputs.json`) and suggestions waiting for approval, and removes your charts.
 
 ### Try the bank connection with Plaid's sandbox
 
@@ -138,6 +138,25 @@ can fall in the previous month. Budgets, goals and account balances aren't used,
 saved: the same detection as the cash forecast is used, so labeling your transactions corrects it.
 Your agent can read the same figures with `get_spending_limit`.
 
+### Debt payoff
+
+The dashboard compares two ways to pay off your cards and loans: highest rate first and smallest
+balance first. For each it shows when you would be debt-free, the total interest and the total
+paid, when the first debt is gone, and the order the debts are paid off. Under both, each debt gets
+its minimum payment and everything extra goes to the next one in the order; when a debt is paid
+off, its payment moves on.
+
+You can enter an extra amount to pay each month, and a yearly rate or minimum payment your lender
+doesn't supply. They are saved and take effect at once. A value from your lender always wins over
+yours. A debt with a rate or minimum still missing is left out of both plans and named.
+
+It is an estimate, and what it assumes is listed under it: no new purchases or fees, rates and
+minimums that stay as they are now (card minimums usually fall as the balance does), and interest
+added once a month. It counts every card and loan that owes money, mortgages and cards you pay in
+full included, and doesn't check that your income covers the payments. A plan that would take more
+than 50 years is shown as such. Your agent can read the same figures with `get_debt_payoff`, but
+can't change what you entered.
+
 ### Charts
 
 Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
@@ -149,13 +168,13 @@ button.
 ### Live updates
 
 An open dashboard checks every 2 seconds, while it is visible, for changes made through the
-app: charts, labels, categories, budgets, goals and suggestions. They appear without a reload.
+app: charts, labels, categories, budgets, goals, debt payoff entries and suggestions. They appear without a reload.
 `npm run sample-data` runs outside the app, so reload the page after it.
 
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's fifteen tools (listed below): it has no shell, can't read or
+your first message, with only the app's sixteen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -177,11 +196,11 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with fifteen tools. Nine only read: the categories and your earlier
+The app has an MCP server with sixteen tools. Ten only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
-waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), and the spending limit
-for the rest of the calendar month (`get_spending_limit`).
+waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
+for the rest of the calendar month (`get_spending_limit`), and the two debt payoff plans (`get_debt_payoff`).
 Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice

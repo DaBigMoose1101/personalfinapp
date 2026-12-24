@@ -65,7 +65,31 @@ const ASSUMPTIONS: readonly string[] = [
  * accounts are ignored. Changes no input.
  */
 export function listDebts(accounts: Account[], liabilities: Liability[], inputs: DebtInputs): Debt[] {
-  throw new Error("not implemented");
+  const result: Debt[] = [];
+  for (const account of accounts) {
+    if (account.type !== "credit" && account.type !== "loan") continue;
+    if (account.balanceCents >= 0) continue;
+    const liab = liabilities.find((l) => l.accountId === account.id);
+    const term = inputs.terms.find((t) => t.accountId === account.id);
+    const rawApr = liab?.aprPercent ?? null;
+    const userApr = term?.aprPercent ?? null;
+    const aprPercent = rawApr !== null ? rawApr : userApr;
+    const lenderApr = rawApr !== null;
+    const rawMin = liab?.minimumPaymentCents ?? null;
+    const userMin = term?.minimumPaymentCents ?? null;
+    const minimumCents = rawMin !== null ? rawMin : userMin;
+    const lenderMinimum = rawMin !== null;
+    result.push({
+      accountId: account.id,
+      name: cleanBankText(account.name),
+      owedCents: -account.balanceCents,
+      aprPercent,
+      minimumCents,
+      lenderApr,
+      lenderMinimum,
+    });
+  }
+  return result;
 }
 // FACTORY:END list-debts
 
@@ -77,7 +101,19 @@ export function listDebts(accounts: Account[], liabilities: Liability[], inputs:
  * accountId is compared with plain < and >, never localeCompare.
  */
 export function orderDebts(debts: KnownDebt[], order: PayoffOrder): KnownDebt[] {
-  throw new Error("not implemented");
+  const copy = debts.slice();
+  copy.sort((a, b) => {
+    if (order === "highestRate") {
+      if (b.aprPercent !== a.aprPercent) return b.aprPercent - a.aprPercent;
+      if (a.owedCents !== b.owedCents) return a.owedCents - b.owedCents;
+      return a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0;
+    }
+    // smallestBalance
+    if (a.owedCents !== b.owedCents) return a.owedCents - b.owedCents;
+    if (b.aprPercent !== a.aprPercent) return b.aprPercent - a.aprPercent;
+    return a.accountId < b.accountId ? -1 : a.accountId > b.accountId ? 1 : 0;
+  });
+  return copy;
 }
 // FACTORY:END order-debts
 
@@ -89,7 +125,13 @@ export function orderDebts(debts: KnownDebt[], order: PayoffOrder): KnownDebt[] 
  * month only; no Date and no clock.
  */
 export function payoffMonth(asOf: string | null, months: number): string | null {
-  throw new Error("not implemented");
+  if (asOf === null) return null;
+  const year = Number(asOf.slice(0, 4));
+  const month = Number(asOf.slice(5, 7));
+  const totalMonths = (year - 1) * 12 + (month - 1) + months;
+  const newYear = Math.floor(totalMonths / 12) + 1;
+  const newMonth = (totalMonths % 12) + 1;
+  return `${newYear}-${String(newMonth).padStart(2, "0")}`;
 }
 // FACTORY:END payoff-month
 
@@ -113,7 +155,79 @@ export function payoffMonth(asOf: string | null, months: number): string | null 
  * huge aprPercent such as 1e9.
  */
 export function simulatePlan(ordered: KnownDebt[], monthlyCents: number, asOf: string | null): PayoffPlan | null {
-  throw new Error("not implemented");
+  if (ordered.length === 0) return null;
+  const balances = ordered.map((d) => d.owedCents);
+  const debtInterest: number[] = new Array(ordered.length).fill(0);
+  const monthsArr: number[] = new Array(ordered.length).fill(0);
+  let totalInterest = 0;
+  for (let month = 1; month <= MAX_MONTHS; month++) {
+    // Step a: check balances and add interest
+    for (let i = 0; i < ordered.length; i++) {
+      if (balances[i]! > 0) {
+        if (balances[i]! > MAX_BALANCE_CENTS) return null;
+        const rate = Math.round(ordered[i]!.aprPercent * 1000);
+        const interest = Math.floor((balances[i]! * rate + 600_000) / 1_200_000);
+        debtInterest[i]! += interest;
+        totalInterest += interest;
+        balances[i]! += interest;
+      }
+    }
+    // Step b: minimum payments
+    let remaining = monthlyCents;
+    for (let i = 0; i < ordered.length; i++) {
+      if (balances[i]! > 0) {
+        const pay = Math.min(ordered[i]!.minimumCents, balances[i]!);
+        balances[i]! -= pay;
+        remaining -= pay;
+        if (balances[i]! <= 0) {
+          balances[i]! = 0;
+          monthsArr[i]! = month;
+        }
+      }
+    }
+    // Step c: extra payments in target order
+    for (let i = 0; i < ordered.length; i++) {
+      if (balances[i]! > 0 && remaining > 0) {
+        const pay = Math.min(remaining, balances[i]!);
+        balances[i]! -= pay;
+        remaining -= pay;
+        if (balances[i]! <= 0) {
+          balances[i]! = 0;
+          monthsArr[i]! = month;
+        }
+      }
+    }
+    // Check if all paid off
+    let allPaid = true;
+    for (let i = 0; i < ordered.length; i++) {
+      if (balances[i]! > 0) {
+        allPaid = false;
+        break;
+      }
+    }
+    if (allPaid) break;
+  }
+  // Check if any debt is still unpaid after MAX_MONTHS
+  for (let i = 0; i < ordered.length; i++) {
+    if (balances[i]! > 0) return null;
+  }
+  const months = Math.max(...monthsArr);
+  const firstPaidMonths = Math.min(...monthsArr);
+  const debts = ordered.map((d, i) => ({
+    accountId: d.accountId,
+    name: d.name,
+    months: monthsArr[i]!,
+    payoffMonth: payoffMonth(asOf, monthsArr[i]!),
+    interestCents: debtInterest[i]!,
+  }));
+  return {
+    months,
+    payoffMonth: payoffMonth(asOf, months),
+    interestCents: totalInterest,
+    paidCents: ordered.reduce((s, d) => s + d.owedCents, 0) + totalInterest,
+    firstPaidMonths,
+    debts,
+  };
 }
 // FACTORY:END simulate-plan
 
@@ -135,6 +249,23 @@ export function debtPayoff(
   liabilities: Liability[],
   inputs: DebtInputs,
 ): DebtPayoff {
-  throw new Error("not implemented");
+  const asOf = transactions.length > 0
+    ? transactions.reduce((max, t) => (t.date > max ? t.date : max), transactions[0]!.date)
+    : null;
+  const allDebts = listDebts(accounts, liabilities, inputs);
+  const included = allDebts.filter((d): d is KnownDebt => d.aprPercent !== null && d.minimumCents !== null);
+  const extraCents = inputs.extraCents;
+  const monthlyCents = included.length > 0
+    ? included.reduce((s, d) => s + d.minimumCents!, 0) + extraCents
+    : 0;
+  return {
+    asOf,
+    extraCents,
+    monthlyCents,
+    debts: allDebts,
+    highestRate: monthlyCents > 0 ? simulatePlan(orderDebts(included, "highestRate"), monthlyCents, asOf) : null,
+    smallestBalance: monthlyCents > 0 ? simulatePlan(orderDebts(included, "smallestBalance"), monthlyCents, asOf) : null,
+    assumptions: ASSUMPTIONS.slice(),
+  };
 }
 // FACTORY:END debt-payoff

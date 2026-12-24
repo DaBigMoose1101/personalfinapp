@@ -107,7 +107,11 @@ export function parseDollars(text: string): number | null {
  * "", "-0", "-1", "1.234" give null). Never gives -0. Never throws.
  */
 export function parseDollarsOrZero(text: string): number | null {
-  throw new Error("not implemented");
+  const trimmed = text.trim();
+  if (/^\$?0+(\.0{1,2})?$/.test(trimmed)) {
+    return 0;
+  }
+  return parseDollars(text);
 }
 // FACTORY:END parse-dollars-or-zero
 
@@ -119,6 +123,15 @@ export function parseDollarsOrZero(text: string): number | null {
  * "", "-1", ".5", "5.", "1e1", "5 %", "100.1", "1000". Never throws.
  */
 export function parsePercent(text: string): number | null {
-  throw new Error("not implemented");
+  const trimmed = text.trim();
+  const match = /^([0-9]{1,3}(\.[0-9]{1,3})?)%?$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  const value = Number(match[1]);
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return null;
+  }
+  return value;
 }
 // FACTORY:END parse-percent

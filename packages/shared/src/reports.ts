@@ -683,7 +683,21 @@ export type DebtPayoffReport = {
  * formatCents(interestCents), untrusted: { name } }. Changes no input.
  */
 function debtPlanReport(plan: PayoffPlan | null): DebtPlanReport | null {
-  throw new Error("not implemented");
+  if (plan === null) return null;
+  return {
+    months: plan.months,
+    payoffMonth: plan.payoffMonth,
+    interest: formatCents(plan.interestCents),
+    paid: formatCents(plan.paidCents),
+    firstPaidMonths: plan.firstPaidMonths,
+    debts: plan.debts.map((d) => ({
+      accountId: d.accountId,
+      months: d.months,
+      payoffMonth: d.payoffMonth,
+      interest: formatCents(d.interestCents),
+      untrusted: { name: d.name },
+    })),
+  };
 }
 // FACTORY:END debt-plan-report
 
@@ -699,6 +713,31 @@ function debtPlanReport(plan: PayoffPlan | null): DebtPlanReport | null {
  * null. assumptions is a copy. No *Cents key, and no name outside `untrusted`. Changes no input.
  */
 export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
-  throw new Error("not implemented");
+  const debts = payoff.debts.map((d) => ({
+    accountId: d.accountId,
+    owed: formatCents(d.owedCents),
+    aprPercent: d.aprPercent,
+    minimumPayment: d.minimumCents === null ? null : formatCents(d.minimumCents),
+    included: d.aprPercent !== null && d.minimumCents !== null,
+    untrusted: { name: d.name },
+  }));
+
+  const highestRate = debtPlanReport(payoff.highestRate);
+  const smallestBalance = debtPlanReport(payoff.smallestBalance);
+
+  const interestSaved = (payoff.highestRate !== null && payoff.smallestBalance !== null)
+    ? formatCents(payoff.smallestBalance.interestCents - payoff.highestRate.interestCents)
+    : null;
+
+  return {
+    asOf: payoff.asOf,
+    extraPayment: formatCents(payoff.extraCents),
+    monthlyPayment: formatCents(payoff.monthlyCents),
+    debts,
+    highestRate,
+    smallestBalance,
+    interestSaved,
+    assumptions: [...payoff.assumptions],
+  };
 }
 // FACTORY:END debt-payoff-report

@@ -167,7 +167,11 @@ export async function readPlans(
  * rejects with DataFileError.
  */
 export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts" | "transactions">): Promise<DebtPayoff> {
-  throw new Error("not implemented");
+  const [liabilities, inputs] = await Promise.all([
+    readDataFile(dir, LIABILITIES_FILE),
+    readDataFile(dir, DEBT_INPUTS_FILE),
+  ]);
+  return debtPayoff(data.accounts, data.transactions, liabilities, inputs);
 }
 // FACTORY:END read-debt-payoff
 

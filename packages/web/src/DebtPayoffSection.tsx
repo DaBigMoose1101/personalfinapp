@@ -18,7 +18,9 @@ type Saving = { saving: boolean; onChange: Change };
  * "6 months".
  */
 function monthsText(months: number, payoffMonth?: string | null): string {
-  throw new Error("not implemented");
+  const base = months === 1 ? "1 month" : `${months} months`;
+  if (payoffMonth) return `${base}, ${formatMonth(payoffMonth)}`;
+  return base;
 }
 // FACTORY:END months-text
 
@@ -32,7 +34,30 @@ function monthsText(months: number, payoffMonth?: string | null): string {
  * rate or minimum shows "Not known" (0 is known). Names are bank text: only ever React text.
  */
 function DebtsTable({ debts }: { debts: Debt[] }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label="Your debts">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col" className="amount">Owed</th>
+            <th scope="col" className="amount">Rate</th>
+            <th scope="col" className="amount">Minimum payment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {debts.map((d) => (
+            <tr key={d.accountId}>
+              <th scope="row" className="name-cell">{d.name}</th>
+              <td className="amount">{formatCents(d.owedCents)}</td>
+              <td className="amount">{d.aprPercent !== null ? `${d.aprPercent}%` : "Not known"}</td>
+              <td className="amount">{d.minimumCents !== null ? formatCents(d.minimumCents) : "Not known"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 // FACTORY:END debts-table
 
@@ -58,7 +83,99 @@ function DebtsTable({ debts }: { debts: Debt[] }): ReactElement {
  * text stays. While `saving` the button has aria-disabled="true" (never the disabled attribute).
  */
 function TermsForm({ debt, saving, onChange }: Saving & { debt: Debt }): ReactElement {
-  throw new Error("not implemented");
+  const { accountId, name, lenderApr, lenderMinimum, aprPercent, minimumCents } = debt;
+  const [typedRate, setTypedRate] = useState<string | null>(null);
+  const [typedMin, setTypedMin] = useState<string | null>(null);
+  const [rateError, setRateError] = useState(false);
+  const [minError, setMinError] = useState(false);
+
+  const rateErrorId = useId();
+  const minErrorId = useId();
+
+  const showRate = !lenderApr;
+  const showMin = !lenderMinimum;
+
+  const savedRate = aprPercent !== null ? String(aprPercent) : "";
+  const savedMin = minimumCents !== null ? formatCents(minimumCents).slice(1) : "";
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+
+    let hasError = false;
+    let apr: string | null = null;
+    let minimumPayment: string | null = null;
+
+    if (showRate) {
+      const trimmed = (typedRate ?? "").trim();
+      if (trimmed !== "") {
+        if (parsePercent(trimmed) === null) {
+          hasError = true;
+          setRateError(true);
+        } else {
+          apr = trimmed;
+          setRateError(false);
+        }
+      } else {
+        setRateError(false);
+      }
+    }
+
+    if (showMin) {
+      const trimmed = (typedMin ?? "").trim();
+      if (trimmed !== "") {
+        if (parseDollarsOrZero(trimmed) === null) {
+          hasError = true;
+          setMinError(true);
+        } else {
+          minimumPayment = trimmed;
+          setMinError(false);
+        }
+      } else {
+        setMinError(false);
+      }
+    }
+
+    if (hasError) return;
+
+    onChange("/api/debts/terms", { accountId, apr, minimumPayment });
+  };
+
+  return (
+    <form className="plan-form" noValidate onSubmit={handleSubmit}>
+      {showRate && (
+        <label>
+          {`Yearly rate (%) for ${name}`}{" "}
+          <input
+            type="text"
+            inputMode="decimal"
+            value={typedRate ?? savedRate}
+            onChange={(e) => setTypedRate(e.target.value)}
+            aria-invalid={rateError ? "true" : undefined}
+            aria-describedby={rateError ? rateErrorId : undefined}
+          />
+        </label>
+      )}
+      {showMin && (
+        <label>
+          {`Minimum payment for ${name}`}{" "}
+          <input
+            type="text"
+            inputMode="decimal"
+            value={typedMin ?? savedMin}
+            onChange={(e) => setTypedMin(e.target.value)}
+            aria-invalid={minError ? "true" : undefined}
+            aria-describedby={minError ? minErrorId : undefined}
+          />
+        </label>
+      )}
+      {rateError && <p role="alert" id={rateErrorId}>{BAD_RATE}</p>}
+      {minError && <p role="alert" id={minErrorId}>{BAD_AMOUNT}</p>}
+      <button type="submit" aria-label={`Save terms for ${name}`} aria-disabled={saving ? "true" : undefined}>
+        Save terms
+      </button>
+    </form>
+  );
 }
 // FACTORY:END terms-form
 
@@ -77,7 +194,52 @@ function TermsForm({ debt, saving, onChange }: Saving & { debt: Debt }): ReactEl
  * The typed text stays. While `saving` the button has aria-disabled="true" (never disabled).
  */
 function ExtraForm({ extraCents, saving, onChange }: Saving & { extraCents: number }): ReactElement {
-  throw new Error("not implemented");
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+
+  const errorId = useId();
+
+  const saved = extraCents === 0 ? "" : formatCents(extraCents).slice(1);
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+
+    const trimmed = (typed ?? "").trim();
+    if (trimmed === "") {
+      setError(false);
+      onChange("/api/debts/extra", { extraPayment: "0" });
+      return;
+    }
+
+    if (parseDollarsOrZero(trimmed) === null) {
+      setError(true);
+      return;
+    }
+
+    setError(false);
+    onChange("/api/debts/extra", { extraPayment: trimmed });
+  };
+
+  return (
+    <form className="plan-form" noValidate onSubmit={handleSubmit}>
+      <label>
+        Extra payment each month{" "}
+        <input
+          type="text"
+          inputMode="decimal"
+          value={typed ?? saved}
+          onChange={(e) => setTyped(e.target.value)}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? errorId : undefined}
+        />
+      </label>
+      {error && <p role="alert" id={errorId}>{BAD_AMOUNT}</p>}
+      <button type="submit" aria-disabled={saving ? "true" : undefined}>
+        Save extra payment
+      </button>
+    </form>
+  );
 }
 // FACTORY:END extra-form
 
@@ -101,7 +263,59 @@ function ExtraForm({ extraCents, saving, onChange }: Saving & { extraCents: numb
  *     0    "Both orders cost the same in interest."
  */
 function Comparison({ payoff }: { payoff: DebtPayoff }): ReactElement {
-  throw new Error("not implemented");
+  const { monthlyCents, highestRate, smallestBalance } = payoff;
+
+  const hr = highestRate;
+  const sb = smallestBalance;
+
+  return (
+    <>
+      <p>{`Paying ${formatCents(monthlyCents)} a month in total.`}</p>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="Highest rate first or smallest balance first">
+          <thead>
+            <tr>
+              <td />
+              <th scope="col" className="amount">Highest rate first</th>
+              <th scope="col" className="amount">Smallest balance first</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Debt-free</th>
+              <td className="amount">
+                {hr ? monthsText(hr.months, hr.payoffMonth) : "Not within 50 years"}
+              </td>
+              <td className="amount">
+                {sb ? monthsText(sb.months, sb.payoffMonth) : "Not within 50 years"}
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">First debt paid off</th>
+              <td className="amount">{hr ? monthsText(hr.firstPaidMonths) : "-"}</td>
+              <td className="amount">{sb ? monthsText(sb.firstPaidMonths) : "-"}</td>
+            </tr>
+            <tr>
+              <th scope="row">Total interest</th>
+              <td className="amount">{hr ? formatCents(hr.interestCents) : "-"}</td>
+              <td className="amount">{sb ? formatCents(sb.interestCents) : "-"}</td>
+            </tr>
+            <tr>
+              <th scope="row">Total paid</th>
+              <td className="amount">{hr ? formatCents(hr.paidCents) : "-"}</td>
+              <td className="amount">{sb ? formatCents(sb.paidCents) : "-"}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      {hr && sb && (() => {
+        const saved = sb.interestCents - hr.interestCents;
+        if (saved > 0) return <p>{`Highest rate first saves ${formatCents(saved)} in interest.`}</p>;
+        if (saved < 0) return <p>{`Smallest balance first saves ${formatCents(-saved)} in interest.`}</p>;
+        return <p>Both orders cost the same in interest.</p>;
+      })()}
+    </>
+  );
 }
 // FACTORY:END comparison
 
@@ -112,7 +326,16 @@ function Comparison({ payoff }: { payoff: DebtPayoff }): ReactElement {
  * ("Card: paid off in 6 months, June 2027"; "Card: paid off in 1 month"). Names only as React text.
  */
 function PayoffOrder({ title, plan }: { title: string; plan: PayoffPlan }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <h3>{title}</h3>
+      <ol>
+        {plan.debts.map((d) => (
+          <li key={d.accountId}>{`${d.name}: paid off in ${monthsText(d.months, d.payoffMonth)}`}</li>
+        ))}
+      </ol>
+    </>
+  );
 }
 // FACTORY:END payoff-order
 
@@ -135,6 +358,50 @@ function PayoffOrder({ title, plan }: { title: string; plan: PayoffPlan }): Reac
  * `saving` and `onChange` are passed to both kinds of form. No inline styles.
  */
 export function DebtPayoffSection({ payoff, saving, onChange }: Saving & { payoff: DebtPayoff }): ReactElement {
-  throw new Error("not implemented");
+  const { debts, highestRate, smallestBalance, assumptions } = payoff;
+  const included = debts.filter((d) => d.aprPercent !== null && d.minimumCents !== null);
+  const hasIncluded = included.length > 0;
+
+  if (debts.length === 0) {
+    return (
+      <section aria-labelledby="debt-payoff-heading">
+        <h2 id="debt-payoff-heading">Debt payoff</h2>
+        <p>You have no card or loan debt.</p>
+      </section>
+    );
+  }
+
+  const notIncludedNames = debts
+    .filter((d) => d.aprPercent === null || d.minimumCents === null)
+    .map((d) => d.name);
+
+  return (
+    <section aria-labelledby="debt-payoff-heading">
+      <h2 id="debt-payoff-heading">Debt payoff</h2>
+      <DebtsTable debts={payoff.debts} />
+      {debts
+        .filter((d) => !d.lenderApr || !d.lenderMinimum)
+        .map((d) => (
+          <TermsForm key={d.accountId} debt={d} saving={saving} onChange={onChange} />
+        ))}
+      <ExtraForm extraCents={payoff.extraCents} saving={saving} onChange={onChange} />
+      {notIncludedNames.length > 0 && (
+        <p>{`Not included until you enter the missing rate or payment: ${notIncludedNames.join(", ")}.`}</p>
+      )}
+      {hasIncluded && <Comparison payoff={payoff} />}
+      {highestRate && <PayoffOrder title="Order: highest rate first" plan={highestRate} />}
+      {smallestBalance && <PayoffOrder title="Order: smallest balance first" plan={smallestBalance} />}
+      {hasIncluded && (
+        <>
+          <h3>What this comparison assumes</h3>
+          <ul>
+            {assumptions.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
 }
 // FACTORY:END debt-payoff-section
