@@ -514,3 +514,7 @@ rect.series-net,
   font-size: 1.5rem;
   font-weight: 600;
 }
+
+.chart-card > button + button {
+  margin-left: 0.5rem;
+}

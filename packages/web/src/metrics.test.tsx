@@ -113,6 +113,15 @@ describe("the list", () => {
     expect(rows("B")).toEqual([["January 2026", "$2.00"]]);
   });
 
+  it("says when a grouped metric has nothing to show, in its own paragraph", () => {
+    const { container } = show({ metrics: [metric({ groupBy: "merchant" }, { rows: [], rest: null })] });
+    const figure = container.querySelector("figure")!;
+    expect([...figure.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+      "Total money out, by merchant, over the newest 3 full months", "January 2026 to March 2026", "Nothing to show for this period.",
+    ]);
+    expect(figure.querySelector("p p")).toBeNull();
+  });
+
   it("shows hostile names as text", () => {
     const hostile = metric({ name: HOSTILE, groupBy: "merchant", merchant: HOSTILE }, { rows: [{ name: HOSTILE, value: 1, percent: null }] });
     const { container } = show({ metrics: [hostile], proposals: [{ ...hostile, id: "p", replaces: false }], transactions: [txn(HOSTILE, "1")] });

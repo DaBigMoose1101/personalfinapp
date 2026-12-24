@@ -181,7 +181,7 @@ function MetricResultView({ spec, result }: { spec: MetricSpec; result: MetricRe
   const hasRest = result.rest !== null;
 
   if (!hasRows && !hasRest) {
-    return <p className="note">{monthsText}<p>Nothing to show for this period.</p></p>;
+    return <><p className="note">{monthsText}</p><p>Nothing to show for this period.</p></>;
   }
 
   // Determine the header label based on groupBy

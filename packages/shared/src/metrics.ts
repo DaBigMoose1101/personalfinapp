@@ -359,13 +359,6 @@ export function groupRows(
 
   let rest: MetricRest = null;
   if (otherRows.length > 0) {
-    const otherCents = otherRows.flatMap((r) => {
-      const idx = rows.indexOf(r);
-      // We need the actual cents arrays, not computed values
-      // Let me re-derive from the original data
-      return [];
-    });
-    // Actually, I need to re-extract the cents for the rest groups
     const restNames = new Set(otherRows.map((r) => r.name));
     const restCents: number[] = [];
     const restPrevCents: number[] = [];
