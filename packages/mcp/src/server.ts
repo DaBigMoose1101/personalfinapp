@@ -4,6 +4,7 @@ import {
   cashFlowInput,
   categoriesInput,
   chartIdInput,
+  costCutsInput,
   debtPayoffInput,
   forecastInput,
   spendingLimitInput,
@@ -132,6 +133,14 @@ const DESCRIPTIONS = {
     "estimate as of `asOf`, so give the main numbers and assumptions with any figure from it. `limit` is null when " +
     "no recurring income was found. A `shortfall` above zero means the money is already committed. Amounts are " +
     "in US dollars.",
+  get_cost_cuts:
+    "Where the user could cut costs, worked out by the app from labeled spending. There are three kinds: " +
+    "`subscription` (one they could cancel), `category` (dining, shopping or entertainment brought back to their " +
+    "own lowest recent month) and `fees` (ones they could avoid). `saving` is an estimate per month, so give the " +
+    "main assumptions with it. The app can't tell which subscriptions are used, so ask the user rather than " +
+    "telling them to cancel. `unlabeled` spending isn't looked at, so labeling it improves the list. If the user " +
+    "wants to act on a `category` cut, propose_budget can suggest its `target` as the limit. You can't cancel " +
+    "anything. Amounts are in US dollars.",
   get_debt_payoff:
     "Compares two ways of paying off the user's cards and loans, highest rate first and smallest balance first: " +
     "when each makes them debt-free, what it costs in interest and when the first debt is gone. It is an " +
@@ -178,7 +187,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly sixteen
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly seventeen
  * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
@@ -191,6 +200,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
  * - get_forecast: forecastInput, "forecast"
  * - get_spending_limit: spendingLimitInput, "spending-limit"
  * - get_debt_payoff: debtPayoffInput, "debt-payoff"
+ * - get_cost_cuts: costCutsInput, "cost-cuts"
  * Changing tools, annotations CHANGES, handler runTool(() => sendChange(dataDir, <name>, args)):
  * - label_transactions: labelTransactionsInput, "label-transactions"
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
@@ -232,5 +242,7 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => fetchReport(dataDir, "spending-limit", args)));
   server.registerTool("get_debt_payoff", { description: DESCRIPTIONS.get_debt_payoff, inputSchema: debtPayoffInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "debt-payoff", args)));
+  server.registerTool("get_cost_cuts", { description: DESCRIPTIONS.get_cost_cuts, inputSchema: costCutsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "cost-cuts", args)));
   return server;
 }

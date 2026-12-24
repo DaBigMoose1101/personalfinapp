@@ -45,7 +45,7 @@ afterEach(async () => {
 describe("get_spending_limit", () => {
   it("is a read tool that says how to use its figures, and gets the limit with names only inside untrusted", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(16);
+    expect(tools).toHaveLength(17);
     const tool = tools.find((t) => t.name === "get_spending_limit")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
     for (const part of ["per day", "per week", "end of the calendar month", "estimate", "`asOf`", "assumptions", "`limit` is null", "`shortfall`"]) {

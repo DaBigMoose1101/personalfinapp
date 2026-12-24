@@ -33,7 +33,7 @@ const BEFORE: Overview = {
   rules: [{ merchant: "Old Shop", category: "fees", matching: 1 }],
   ruleProposals: [{ id: "p1", merchant: HOSTILE, category: "card_payment", matching: 2, changing: 1 }],
   budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 const AFTER: Overview = {
   ...BEFORE,
@@ -43,7 +43,7 @@ const AFTER: Overview = {
   spending: [spent("2026-12", "$9.00", "travel"), spent("2026-11", "$8.00", "travel")],
   rules: [],
   ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 
 const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>();
@@ -161,7 +161,7 @@ describe("category cells", () => {
 describe("spending by category", () => {
   it("shows the newest month first and another on request", async () => {
     await open();
-    expect(headings()).toEqual(["Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Charts", "Suggested rules", "Your rules", "Your categories", "Transactions"]);
+    expect(headings()).toEqual(["Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Suggested rules", "Your rules", "Your categories", "Transactions"]);
     expect([...select("Month").options].map((o) => o.textContent)).toEqual(["December 2026 (so far)", "November 2026", "October 2026"]);
     const rows = () => within(screen.getByRole("table", { name: "Spending by category" }))
       .getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));

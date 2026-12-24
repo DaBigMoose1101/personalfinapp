@@ -122,6 +122,7 @@ export const plansInput = z.strictObject({});
 export const forecastInput = z.strictObject({});
 export const spendingLimitInput = z.strictObject({});
 export const debtPayoffInput = z.strictObject({});
+export const costCutsInput = z.strictObject({});
 /** Dollar text that may be zero. */
 const dollarsOrZero = z.string().max(20).refine((value) => parseDollarsOrZero(value) !== null);
 export const setExtraPaymentInput = z.strictObject({ extraPayment: dollarsOrZero });

@@ -24,6 +24,7 @@
     "./plans": "./src/plans.ts",
     "./forecast": "./src/forecast.ts",
     "./spending-limit": "./src/spending-limit.ts",
+    "./cost-cuts": "./src/cost-cuts.ts",
     "./debt-payoff": "./src/debt-payoff.ts"
   },
   "dependencies": {

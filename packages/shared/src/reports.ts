@@ -5,6 +5,7 @@ import type { CashFlowInput, CategoriesInput, MoneyFlowInput, TransactionsInput 
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES } from "./categories.ts";
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
+import { costCuts, type CostCut } from "./cost-cuts.ts";
 import type { DebtPayoff, PayoffPlan } from "./debt-payoff.ts";
 import { cashForecast, type Cadence, type CashForecast, type Direction } from "./forecast.ts";
 import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
@@ -132,6 +133,24 @@ export type SpendingLimitReport = {
     items: { date: string; kind: LimitItem["kind"]; amount: string; expected: boolean; untrusted: { name: string } }[];
     assumptions: string[];
   };
+};
+
+/** The cost cuts as the agent sees them: money as text, bank names only inside `untrusted`. */
+export type CostCutsReport = {
+  asOf: string | null;
+  months: string[];
+  cuts: {
+    kind: CostCut["kind"];
+    category: Category;
+    current: string;
+    target: string;
+    saving: string;
+    lowestMonth: string | null;
+    untrusted?: { name: string };
+  }[];
+  total: string;
+  unlabeled: string;
+  assumptions: string[];
 };
 
 /** The most merchants one reply lists. */
@@ -735,5 +754,50 @@ export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
     smallestBalance,
     interestSaved,
     assumptions: [...payoff.assumptions],
+  };
+}
+
+/**
+ * costCuts(data) for the agent, with exactly the keys asOf, months, cuts, total, unlabeled and
+ * assumptions, in that order. asOf is copied; months and assumptions are copies; totalCents ->
+ * total and unlabeledCents -> unlabeled, as formatCents text. Each cut, in order, is
+ * { kind, category, current, target, saving, lowestMonth } (currentCents -> current, targetCents
+ * -> target, savingCents -> saving, as formatCents text), plus untrusted: { name } only when
+ * kind is "subscription" (the other kinds have no `untrusted` key at all). No *Cents key and no
+ * name outside `untrusted`. Changes none of its inputs.
+ */
+export function costCutsReport(data: DataSet): CostCutsReport {
+  const cuts = costCuts(data);
+
+  return {
+    asOf: cuts.asOf,
+    months: [...cuts.months],
+    cuts: cuts.cuts.map((cut) => {
+      const entry: {
+        kind: CostCut["kind"];
+        category: Category;
+        current: string;
+        target: string;
+        saving: string;
+        lowestMonth: string | null;
+        untrusted?: { name: string };
+      } = {
+        kind: cut.kind,
+        category: cut.category,
+        current: formatCents(cut.currentCents),
+        target: formatCents(cut.targetCents),
+        saving: formatCents(cut.savingCents),
+        lowestMonth: cut.lowestMonth,
+      };
+
+      if (cut.kind === "subscription" && cut.name !== null) {
+        entry.untrusted = { name: cleanBankText(cut.name) };
+      }
+
+      return entry;
+    }),
+    total: formatCents(cuts.totalCents),
+    unlabeled: formatCents(cuts.unlabeledCents),
+    assumptions: [...cuts.assumptions],
   };
 }

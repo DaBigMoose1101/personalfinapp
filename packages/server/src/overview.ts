@@ -1,6 +1,7 @@
 // Reading a data set: the data behind the dashboard, the reports and the changes.
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
+import { costCuts } from "@finapp/shared/cost-cuts";
 import { cashForecast } from "@finapp/shared/forecast";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
 import { basename } from "node:path";
@@ -199,6 +200,7 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
  *   transactions: the sorted transactions, labels: effective }, spec) };
  * - forecast: cashForecast of the same accounts, transactions and effective labels;
  * - spendingLimit: spendingLimit of that same data;
+ * - costCuts: costCuts of that same data;
  * - debtPayoff: readDebtPayoff(dir, those accounts and transactions).
  */
 export async function readOverview(dir: string): Promise<Overview> {
@@ -290,6 +292,7 @@ export async function readOverview(dir: string): Promise<Overview> {
     charts,
     forecast: cashForecast({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
     spendingLimit: spendingLimit({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
+    costCuts: costCuts({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
     debtPayoff: await readDebtPayoff(dir, { accounts: sources.accounts, transactions: sortedTransactions }),
   };
 }

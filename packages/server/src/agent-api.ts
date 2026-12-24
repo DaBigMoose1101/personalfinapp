@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, debtPayoffInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, spendingLimitInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, costCutsInput, debtPayoffInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, spendingLimitInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -8,6 +8,7 @@ import {
   moneyFlowReport,
   ReportInputError,
   spendingLimitReport,
+  costCutsReport,
   debtPayoffReport,
   transactionsReport,
 } from "@finapp/shared/reports";
@@ -113,11 +114,12 @@ export async function chartsReport(dir: string): Promise<{
  * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
  * Also `name` "forecast": forecastInput, 200 with JSON.stringify(forecastReport(await readDataSet(dir))).
  * Also `name` "spending-limit": spendingLimitInput, 200 with JSON.stringify(spendingLimitReport(await readDataSet(dir))).
+ * Also `name` "cost-cuts": costCutsInput, 200 with JSON.stringify(costCutsReport(await readDataSet(dir))).
  * Also `name` "debt-payoff": debtPayoffInput, 200 with JSON.stringify(debtPayoffReport(await
  * readDebtPayoff(dir, await readDataSet(dir)))).
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit" && name !== "debt-payoff") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit" && name !== "debt-payoff" && name !== "cost-cuts") {
     return { status: 404, body: "Not found" };
   }
 
@@ -205,6 +207,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
     const result = spendingLimitInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
     return { status: 200, body: JSON.stringify(spendingLimitReport(await readDataSet(dir))) };
+  }
+
+  if (name === "cost-cuts") {
+    const result = costCutsInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(costCutsReport(await readDataSet(dir))) };
   }
 
   if (name === "debt-payoff") {
