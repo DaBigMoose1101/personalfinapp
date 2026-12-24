@@ -213,7 +213,8 @@ The app has an MCP server with seventeen tools. Eleven only read: the categories
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
-for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`), and where you could cut costs (`get_cost_cuts`).
+for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
+and where you could cut costs (`get_cost_cuts`).
 Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice

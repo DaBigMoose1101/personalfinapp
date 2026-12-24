@@ -269,7 +269,7 @@ export function unlabeledAverage(data: DataSet, months: string[]): number {
   }
 
   const avg = Math.round(sum / months.length);
-  return avg < 0 ? 0 : avg;
+  return avg > 0 ? avg : 0;
 }
 // FACTORY:END unlabeled-average
 

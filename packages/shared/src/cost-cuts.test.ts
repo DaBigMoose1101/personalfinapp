@@ -162,6 +162,8 @@ describe("unlabeledAverage", () => {
   it("is never negative, and 0 without months", () => {
     const refunds = dataSet([{ date: "2026-01-02", cents: 900, accountId: "card" }]);
     expect(Object.is(unlabeledAverage(refunds, MONTHS), 0)).toBe(true);
+    const cent = dataSet([{ date: "2026-01-02", cents: 1, accountId: "card" }]);
+    expect(Object.is(unlabeledAverage(cent, MONTHS), 0)).toBe(true);
     expect(unlabeledAverage(dataSet([spend("2026-01-02", 3000)]), [])).toBe(0);
   });
 });
