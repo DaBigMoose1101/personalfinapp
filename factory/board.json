@@ -143,6 +143,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "010-recurring-cash-forecast",
+      "title": "Recurring detection and cash forecast",
+      "branch": "factory/010-recurring-cash-forecast",
+      "builder": "a8dc9e9f8bc30cf6d",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
