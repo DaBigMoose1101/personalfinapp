@@ -10,7 +10,6 @@ const BAD_RATE = "Enter a rate from 0 to 100, such as 22.99.";
 
 type Saving = { saving: boolean; onChange: Change };
 
-// FACTORY:BEGIN months-text
 /**
  * 1 gives "1 month", any other n gives "n months". With a payoffMonth ("YYYY-MM") that is not
  * null or undefined, followed by ", " and formatMonth(payoffMonth), in one string:
@@ -22,9 +21,7 @@ function monthsText(months: number, payoffMonth?: string | null): string {
   if (payoffMonth) return `${base}, ${formatMonth(payoffMonth)}`;
   return base;
 }
-// FACTORY:END months-text
 
-// FACTORY:BEGIN debts-table
 /**
  * <div className="table-scroll" tabIndex={0}> with <table aria-label="Your debts">: a <thead> row
  * of <th scope="col">: Name, Owed, Rate, Minimum payment (Owed, Rate and Minimum payment have
@@ -59,9 +56,7 @@ function DebtsTable({ debts }: { debts: Debt[] }): ReactElement {
     </div>
   );
 }
-// FACTORY:END debts-table
 
-// FACTORY:BEGIN terms-form
 /**
  * <form className="plan-form" noValidate> for one debt, with only the fields the lender did not
  * supply:
@@ -177,9 +172,7 @@ function TermsForm({ debt, saving, onChange }: Saving & { debt: Debt }): ReactEl
     </form>
   );
 }
-// FACTORY:END terms-form
 
-// FACTORY:BEGIN extra-form
 /**
  * <form className="plan-form" noValidate>:
  *   <label>Extra payment each month <input type="text" inputMode="decimal"></label>
@@ -241,9 +234,7 @@ function ExtraForm({ extraCents, saving, onChange }: Saving & { extraCents: numb
     </form>
   );
 }
-// FACTORY:END extra-form
 
-// FACTORY:BEGIN comparison
 /**
  * A fragment, in this order:
  * - <p>{`Paying ${formatCents(monthlyCents)} a month in total.`}</p> (one string)
@@ -317,9 +308,7 @@ function Comparison({ payoff }: { payoff: DebtPayoff }): ReactElement {
     </>
   );
 }
-// FACTORY:END comparison
 
-// FACTORY:BEGIN payoff-order
 /**
  * A fragment: <h3>{title}</h3> and an <ol> with one <li key={accountId}> per plan.debts, in order,
  * whose text is one string: `${name}: paid off in ${monthsText(months, payoffMonth)}`
@@ -337,9 +326,7 @@ function PayoffOrder({ title, plan }: { title: string; plan: PayoffPlan }): Reac
     </>
   );
 }
-// FACTORY:END payoff-order
 
-// FACTORY:BEGIN debt-payoff-section
 /**
  * <section aria-labelledby="debt-payoff-heading"> with <h2 id="debt-payoff-heading">Debt payoff</h2>.
  * With payoff.debts empty, only <p>You have no card or loan debt.</p> after it. Otherwise, in order
@@ -404,4 +391,3 @@ export function DebtPayoffSection({ payoff, saving, onChange }: Saving & { payof
     </section>
   );
 }
-// FACTORY:END debt-payoff-section

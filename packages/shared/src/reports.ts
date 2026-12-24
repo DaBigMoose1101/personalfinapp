@@ -675,7 +675,6 @@ export type DebtPayoffReport = {
   assumptions: string[];
 };
 
-// FACTORY:BEGIN debt-plan-report
 /**
  * One plan for the agent, or null for null. Exactly these keys, in this order: months,
  * payoffMonth, interest (formatCents(interestCents)), paid (formatCents(paidCents)),
@@ -699,9 +698,7 @@ function debtPlanReport(plan: PayoffPlan | null): DebtPlanReport | null {
     })),
   };
 }
-// FACTORY:END debt-plan-report
 
-// FACTORY:BEGIN debt-payoff-report
 /**
  * The comparison for the agent, with exactly the keys of DebtPayoffReport, in that order. asOf is
  * copied; extraPayment and monthlyPayment are formatCents of extraCents and monthlyCents. Each
@@ -740,4 +737,3 @@ export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
     assumptions: [...payoff.assumptions],
   };
 }
-// FACTORY:END debt-payoff-report

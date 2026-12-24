@@ -8,7 +8,6 @@ import { ACCOUNTS_FILE, DEBT_INPUTS_FILE, readDataFile, writeDataFile } from "./
 
 const NO_DEBT = "That debt no longer exists.";
 
-// FACTORY:BEGIN set-extra-payment
 /**
  * Inside enqueue: reads DEBT_INPUTS_FILE and writes it with extraCents =
  * parseDollarsOrZero(input.extraPayment)! (the input is already validated), keeping `terms`.
@@ -21,9 +20,7 @@ export function setExtraPayment(dir: string, input: SetExtraPaymentInput): Promi
     await writeDataFile(dir, DEBT_INPUTS_FILE, debtInputs);
   });
 }
-// FACTORY:END set-extra-payment
 
-// FACTORY:BEGIN set-debt-terms
 /**
  * Inside enqueue:
  * - ACCOUNTS_FILE has no account with id input.accountId and type "credit" or "loan" (the balance
@@ -65,4 +62,3 @@ export function setDebtTerms(dir: string, input: SetDebtTermsInput): Promise<voi
     await writeDataFile(dir, DEBT_INPUTS_FILE, debtInputs);
   });
 }
-// FACTORY:END set-debt-terms

@@ -160,7 +160,6 @@ export async function readPlans(
   return { budgets, goals, budgetProposals, goalProposals };
 }
 
-// FACTORY:BEGIN read-debt-payoff
 /**
  * debtPayoff(data.accounts, data.transactions, <LIABILITIES_FILE>, <DEBT_INPUTS_FILE>), the two
  * files read with readDataFile (both imported from storage.ts). Writes nothing. A damaged file
@@ -173,7 +172,6 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
   ]);
   return debtPayoff(data.accounts, data.transactions, liabilities, inputs);
 }
-// FACTORY:END read-debt-payoff
 
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and

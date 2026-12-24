@@ -674,7 +674,6 @@ async function clearPlans(dir: string): Promise<void> {
   await writeDataFile(dir, GOALS_FILE, {});
 }
 
-// FACTORY:BEGIN clear-debt-inputs
 /**
  * Writes DEBT_INPUTS_FILE of data set directory `dir` as DEBT_INPUTS_FILE.empty() with
  * writeDataFile (so a damaged file is replaced).
@@ -682,7 +681,6 @@ async function clearPlans(dir: string): Promise<void> {
 async function clearDebtInputs(dir: string): Promise<void> {
   await writeDataFile(dir, DEBT_INPUTS_FILE, DEBT_INPUTS_FILE.empty());
 }
-// FACTORY:END clear-debt-inputs
 
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes

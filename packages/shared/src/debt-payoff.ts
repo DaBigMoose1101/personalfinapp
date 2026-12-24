@@ -53,7 +53,6 @@ const ASSUMPTIONS: readonly string[] = [
   "Doesn't check that your income covers the payments.",
 ];
 
-// FACTORY:BEGIN list-debts
 /**
  * The accounts of type "credit" or "loan" with balanceCents < 0, in account order (zero and
  * positive balances, checking and savings are left out). Each: accountId = account id, name =
@@ -91,9 +90,7 @@ export function listDebts(accounts: Account[], liabilities: Liability[], inputs:
   }
   return result;
 }
-// FACTORY:END list-debts
 
-// FACTORY:BEGIN order-debts
 /**
  * A new array of `debts` in target order (the argument is not sorted in place).
  * "highestRate": aprPercent descending, then owedCents ascending, then accountId ascending.
@@ -115,9 +112,7 @@ export function orderDebts(debts: KnownDebt[], order: PayoffOrder): KnownDebt[] 
   });
   return copy;
 }
-// FACTORY:END order-debts
 
-// FACTORY:BEGIN payoff-month
 /**
  * The month "YYYY-MM" that is `months` months (1 to 600) after the month of the date `asOf`
  * ("YYYY-MM-DD"): ("2026-12-22", 6) gives "2027-06", ("2026-01-31", 1) gives "2026-02",
@@ -133,9 +128,7 @@ export function payoffMonth(asOf: string | null, months: number): string | null 
   const newMonth = (totalMonths % 12) + 1;
   return `${newYear}-${String(newMonth).padStart(2, "0")}`;
 }
-// FACTORY:END payoff-month
 
-// FACTORY:BEGIN simulate-plan
 /**
  * Pays off `ordered` (already in target order, every owedCents > 0) with `monthlyCents` a month
  * in total, month by month from month 1:
@@ -229,9 +222,7 @@ export function simulatePlan(ordered: KnownDebt[], monthlyCents: number, asOf: s
     debts,
   };
 }
-// FACTORY:END simulate-plan
 
-// FACTORY:BEGIN debt-payoff
 /**
  * The whole comparison.
  * - asOf: the newest (largest, plain string comparison) transaction date, or null.
@@ -268,4 +259,3 @@ export function debtPayoff(
     assumptions: ASSUMPTIONS.slice(),
   };
 }
-// FACTORY:END debt-payoff
