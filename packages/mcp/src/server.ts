@@ -201,7 +201,6 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => fetchReport(dataDir, "plans", args)));
 }
 
-// FACTORY:BEGIN register-metric-tools
 /**
  * Registers the two metric tools on `server`, exactly like the registrations in registerPlanTools
  * (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations, _meta:
@@ -216,7 +215,6 @@ function registerMetricTools(server: McpServer, dataDir: string): void {
   server.registerTool("get_metrics", { description: DESCRIPTIONS.get_metrics, inputSchema: metricsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "metrics", args)));
 }
-// FACTORY:END register-metric-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly nineteen

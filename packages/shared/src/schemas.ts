@@ -221,7 +221,6 @@ export type MetricShape = {
   groupBy: "none" | "month" | "category" | "merchant";
 };
 
-// FACTORY:BEGIN check-metric-fields
 /**
  * The rules between a metric's fields, for superRefine. Adds one issue per broken rule with
  * ctx.addIssue({ code: "custom", path: [...], message }), and never throws:
@@ -247,7 +246,6 @@ export function checkMetricFields(value: MetricShape, ctx: z.RefinementCtx): voi
     ctx.addIssue({ code: "custom", path: ["groupBy"], message: `groupBy "${value.groupBy}" is not allowed for operation "${value.operation}" and of "${value.of}"` });
   }
 }
-// FACTORY:END check-metric-fields
 
 /** metrics/<uuid>.json: what one metric computes. The numbers are computed when it is read. */
 export const metricSpecSchema = z.strictObject(metricFields).superRefine(checkMetricFields);

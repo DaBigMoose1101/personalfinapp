@@ -17,7 +17,6 @@ type Saving = { saving: boolean; onChange: Change };
 type FormProps = Saving & { metrics: OverviewMetric[]; categories: Category[]; transactions: OverviewTransaction[] };
 type Props = FormProps & { proposals: OverviewMetricProposal[] };
 
-// FACTORY:BEGIN metric-summary
 /**
  * The whole definition in one sentence, without a final period, made of these parts in order:
  * 1. by operation: "Total <X>", "Average <X> per month", "Number of transactions with <X>",
@@ -104,9 +103,7 @@ export function metricSummary(spec: MetricSpec): string {
 
   return parts.join("");
 }
-// FACTORY:END metric-summary
 
-// FACTORY:BEGIN metric-value-text
 /**
  * One result as text. value null: "Not available". For operation other than "change":
  * formatMetricValue(unit, value). For "change" (unit "cents"): "+$50.00 (+25.0%)" or
@@ -140,9 +137,7 @@ function metricValueText(spec: MetricSpec, unit: MetricResult["unit"], result: M
 
   return `${amountStr} (${percentStr})`;
 }
-// FACTORY:END metric-value-text
 
-// FACTORY:BEGIN metric-result-view
 /**
  * A result.
  * - result.months null: <p>Not enough data yet.</p> and nothing else.
@@ -235,9 +230,7 @@ function MetricResultView({ spec, result }: { spec: MetricSpec; result: MetricRe
     </>
   );
 }
-// FACTORY:END metric-result-view
 
-// FACTORY:BEGIN metric-card
 /**
  * <figure className="chart-card">
  *   <figcaption><strong>{spec.name}</strong><p className="note">{metricSummary(spec)}</p></figcaption>
@@ -271,9 +264,7 @@ function MetricCard({ metric, saving, onChange }: Saving & { metric: OverviewMet
     </figure>
   );
 }
-// FACTORY:END metric-card
 
-// FACTORY:BEGIN metric-suggestion
 /**
  * The preview of a suggestion: the same figure, figcaption and MetricResultView as MetricCard,
  * then <p className="note">Replaces your current metric with this name.</p> only when
@@ -322,9 +313,7 @@ function MetricSuggestion({ proposal, saving, onChange }: Saving & { proposal: O
     </figure>
   );
 }
-// FACTORY:END metric-suggestion
 
-// FACTORY:BEGIN metric-form
 /**
  * A closed <details><summary>Add a metric</summary> holding
  * <form className="plan-form" noValidate>. Each control is inside its own <label> whose text is the
@@ -606,9 +595,7 @@ function MetricForm({ metrics, categories, transactions, saving, onChange }: For
     </details>
   );
 }
-// FACTORY:END metric-form
 
-// FACTORY:BEGIN metrics-section
 /**
  * A fragment of:
  * <section aria-labelledby="metrics-heading">
@@ -649,4 +636,3 @@ export function MetricsSection({ metrics, proposals, categories, transactions, s
     </>
   );
 }
-// FACTORY:END metrics-section

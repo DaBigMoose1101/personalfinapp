@@ -548,7 +548,6 @@ export async function deleteChart(dir: string, id: string): Promise<void> {
   await rm(filePath, { force: true });
 }
 
-// FACTORY:BEGIN list-metric-ids
 /**
  * The ids of the saved metrics in data set directory `dir`, sorted: every entry of <dir>/metrics
  * named <id>.json where <id> matches PROPOSAL_ID. Exactly the rules of listChartIds: other names
@@ -572,9 +571,7 @@ export async function listMetricIds(dir: string): Promise<string[]> {
   }
   return ids.sort();
 }
-// FACTORY:END list-metric-ids
 
-// FACTORY:BEGIN list-metrics
 /**
  * The saved metrics, in listMetricIds order. Each metrics/<id>.json is read with readDataFile and
  * a DataFile named "metrics/<id>.json" whose schema is metricSpecSchema.nullable() and whose
@@ -599,9 +596,7 @@ export async function listMetrics(dir: string): Promise<{ id: string; spec: Metr
 
   return results;
 }
-// FACTORY:END list-metrics
 
-// FACTORY:BEGIN write-metric
 /**
  * Writes <dir>/metrics/<id>.json with writeDataFile (name "metrics/<id>.json", schema
  * metricSpecSchema). If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad metric id")
@@ -621,9 +616,7 @@ export async function writeMetric(dir: string, id: string, spec: MetricSpec): Pr
   };
   await writeDataFile(dir, file, spec);
 }
-// FACTORY:END write-metric
 
-// FACTORY:BEGIN delete-metric
 /**
  * Removes <dir>/metrics/<id>.json. A missing file is fine; other file system errors pass through.
  * If `id` does not match PROPOSAL_ID, rejects with RangeError("Bad metric id") before touching
@@ -637,4 +630,3 @@ export async function deleteMetric(dir: string, id: string): Promise<void> {
   const filePath = join(dir, "metrics", `${id}.json`);
   await rm(filePath, { force: true });
 }
-// FACTORY:END delete-metric

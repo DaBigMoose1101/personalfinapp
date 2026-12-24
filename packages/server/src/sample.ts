@@ -684,7 +684,6 @@ async function clearDebtInputs(dir: string): Promise<void> {
   await writeDataFile(dir, DEBT_INPUTS_FILE, DEBT_INPUTS_FILE.empty());
 }
 
-// FACTORY:BEGIN clear-metrics
 /**
  * Deletes every saved metric of data set directory `dir`: deleteMetric for each id from
  * listMetricIds (so damaged ones too, and no other file).
@@ -695,7 +694,6 @@ async function clearMetrics(dir: string): Promise<void> {
     await deleteMetric(dir, id);
   }
 }
-// FACTORY:END clear-metrics
 
 /**
  * Generates the data for `today` (before touching the disk, so an invalid date changes

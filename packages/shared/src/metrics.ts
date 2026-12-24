@@ -28,7 +28,6 @@ export type MetricPeriod = { months: string[]; previous: string[] };
 /** One matching transaction's non-zero contribution. */
 export type Contribution = { month: string; category: Category | null; merchant: string | null; cents: number };
 
-// FACTORY:BEGIN allowed-groupings
 /**
  * The groupings a metric may use, in this order:
  * "none" always; "month" unless operation is "average" or "change"; "category" only if `of` is
@@ -47,9 +46,7 @@ export function allowedGroupings(operation: MetricSpec["operation"], of: MetricS
   }
   return result;
 }
-// FACTORY:END allowed-groupings
 
-// FACTORY:BEGIN format-metric-value
 /**
  * A value as text. "cents": formatCents(value). "count": value.toLocaleString("en-US").
  * "percent": value.toFixed(1) followed by "%".
@@ -59,9 +56,7 @@ export function formatMetricValue(unit: MetricResult["unit"], value: number): st
   if (unit === "count") return value.toLocaleString("en-US");
   return value.toFixed(1) + "%";
 }
-// FACTORY:END format-metric-value
 
-// FACTORY:BEGIN metric-period
 /**
  * The months a metric covers. Start from the months of
  * monthlyCashFlow(data.accounts, data.transactions, data.labels) over ALL the data, before any
@@ -106,9 +101,7 @@ export function metricPeriod(data: DataSet, spec: MetricSpec): MetricPeriod | nu
     previous: [],
   };
 }
-// FACTORY:END metric-period
 
-// FACTORY:BEGIN metric-contributions
 /**
  * The matching transactions of the given months, in data.transactions order. A transaction
  * counts if its month (date.slice(0, 7)) is in `months`, its label category (data.labels[id],
@@ -162,9 +155,7 @@ export function metricContributions(data: DataSet, spec: MetricSpec, months: str
 
   return result;
 }
-// FACTORY:END metric-contributions
 
-// FACTORY:BEGIN ratio-divisor
 /**
  * What a ratio divides by: the total inCents (ratioTo "in") or outCents (ratioTo "out") of
  * flowOf over ALL transactions whose month is in `months`; no filters apply. Labels only with
@@ -199,9 +190,7 @@ export function ratioDivisor(data: DataSet, ratioTo: "in" | "out", months: strin
   // No -0
   return total || 0;
 }
-// FACTORY:END ratio-divisor
 
-// FACTORY:BEGIN metric-value
 /**
  * One row's result from the contributions (cents) of the period (`cents`) and, for "change",
  * of the previous period (`previous`). percent is null except for "change".
@@ -264,9 +253,7 @@ export function metricValue(
 
   return { value, percent };
 }
-// FACTORY:END metric-value
 
-// FACTORY:BEGIN month-rows
 /**
  * One row per month of `months` (already oldest first), in that order, zeros included:
  * { name: month, ...metricValue(spec.operation, that month's cents from `used`, [], 1, divisor) }.
@@ -289,9 +276,7 @@ export function monthRows(data: DataSet, spec: MetricSpec, months: string[], use
     return { name: month, ...metricValue(spec.operation, cents, [], 1, divisor) };
   });
 }
-// FACTORY:END month-rows
 
-// FACTORY:BEGIN group-rows
 /**
  * Rows by spec.groupBy "category" (Contribution.category) or "merchant" (Contribution.merchant);
  * a null name (unlabeled or no merchant) is a group of its own. One row per group with a
@@ -376,9 +361,7 @@ export function groupRows(
 
   return { rows: topRows, rest };
 }
-// FACTORY:END group-rows
 
-// FACTORY:BEGIN metric-result
 /**
  * Everything a metric shows. data.labels are already the effective labels.
  * unit: "count" for operation "count", "percent" for "ratio", else "cents".
@@ -448,4 +431,3 @@ export function metricResult(data: DataSet, spec: MetricSpec): MetricResult {
     rest,
   };
 }
-// FACTORY:END metric-result
