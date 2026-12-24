@@ -242,6 +242,26 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  /* A long name from the bank wraps instead of widening the page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* An error goes on its own line under the fields. */
+.plan-form p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.plan-form + .plan-form,
+.table-scroll + .plan-form,
+.plan-form + p,
+.plan-form + .table-scroll {
+  margin-top: 0.75rem;
+}
+
+section[aria-labelledby="debt-payoff-heading"] p + p {
+  margin-top: 0.5rem;
 }
 
 .save-line {

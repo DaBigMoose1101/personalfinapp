@@ -7,6 +7,7 @@ import {
   BUDGETS_FILE,
   CATEGORIES_FILE,
   dataSetDir,
+  DEBT_INPUTS_FILE,
   deleteChart,
   deleteProposal,
   GOALS_FILE,
@@ -674,12 +675,20 @@ async function clearPlans(dir: string): Promise<void> {
 }
 
 /**
+ * Writes DEBT_INPUTS_FILE of data set directory `dir` as DEBT_INPUTS_FILE.empty() with
+ * writeDataFile (so a damaged file is replaced).
+ */
+async function clearDebtInputs(dir: string): Promise<void> {
+  await writeDataFile(dir, DEBT_INPUTS_FILE, DEBT_INPUTS_FILE.empty());
+}
+
+/**
  * Generates the data for `today` (before touching the disk, so an invalid date changes
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
  * 1. removes the transactions/<month>.jsonl files already there (the months from
  *    listTransactionMonths) and no other file,
  * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, RULES_FILE as {} and CATEGORIES_FILE as [] with
- *    writeDataFile, and BUDGETS_FILE and GOALS_FILE as {} with clearPlans,
+ *    writeDataFile, BUDGETS_FILE and GOALS_FILE as {} with clearPlans, and DEBT_INPUTS_FILE with clearDebtInputs,
  * 3. writes each month's transactions with writeTransactions,
  * 4. deletes the sample set's waiting proposals: deleteProposal for each id from
  *    listProposalIds (so damaged ones too, and no other file),
@@ -704,6 +713,7 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
   await writeDataFile(dir, RULES_FILE, {});
   await writeDataFile(dir, CATEGORIES_FILE, []);
   await clearPlans(dir);
+  await clearDebtInputs(dir);
 
   // 3. Write each month's transactions
   const monthMap: Record<string, Transaction[]> = {};

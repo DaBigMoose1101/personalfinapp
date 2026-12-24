@@ -5,6 +5,7 @@ import type { CashFlowInput, CategoriesInput, MoneyFlowInput, TransactionsInput 
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES } from "./categories.ts";
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
+import type { DebtPayoff, PayoffPlan } from "./debt-payoff.ts";
 import { cashForecast, type Cadence, type CashForecast, type Direction } from "./forecast.ts";
 import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
@@ -644,5 +645,95 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
   return {
     asOf: sl.asOf,
     limit,
+  };
+}
+
+export type DebtPlanReport = {
+  months: number;
+  payoffMonth: string | null;
+  interest: string;
+  paid: string;
+  firstPaidMonths: number;
+  debts: { accountId: string; months: number; payoffMonth: string | null; interest: string; untrusted: { name: string } }[];
+};
+
+export type DebtPayoffReport = {
+  asOf: string | null;
+  extraPayment: string;
+  monthlyPayment: string;
+  debts: {
+    accountId: string;
+    owed: string;
+    aprPercent: number | null;
+    minimumPayment: string | null;
+    included: boolean;
+    untrusted: { name: string };
+  }[];
+  highestRate: DebtPlanReport | null;
+  smallestBalance: DebtPlanReport | null;
+  interestSaved: string | null;
+  assumptions: string[];
+};
+
+/**
+ * One plan for the agent, or null for null. Exactly these keys, in this order: months,
+ * payoffMonth, interest (formatCents(interestCents)), paid (formatCents(paidCents)),
+ * firstPaidMonths, debts: each, in order, { accountId, months, payoffMonth, interest:
+ * formatCents(interestCents), untrusted: { name } }. Changes no input.
+ */
+function debtPlanReport(plan: PayoffPlan | null): DebtPlanReport | null {
+  if (plan === null) return null;
+  return {
+    months: plan.months,
+    payoffMonth: plan.payoffMonth,
+    interest: formatCents(plan.interestCents),
+    paid: formatCents(plan.paidCents),
+    firstPaidMonths: plan.firstPaidMonths,
+    debts: plan.debts.map((d) => ({
+      accountId: d.accountId,
+      months: d.months,
+      payoffMonth: d.payoffMonth,
+      interest: formatCents(d.interestCents),
+      untrusted: { name: d.name },
+    })),
+  };
+}
+
+/**
+ * The comparison for the agent, with exactly the keys of DebtPayoffReport, in that order. asOf is
+ * copied; extraPayment and monthlyPayment are formatCents of extraCents and monthlyCents. Each
+ * debt, in order, is { accountId, owed: formatCents(owedCents), aprPercent, minimumPayment:
+ * formatCents(minimumCents) or null when unknown, included: aprPercent and minimumCents are both
+ * not null (0 counts as known), untrusted: { name } }; no lenderApr/lenderMinimum. highestRate and
+ * smallestBalance are debtPlanReport of each plan. interestSaved is formatCents(smallestBalance
+ * interestCents - highestRate interestCents) (may be negative or "$0.00"), null if either plan is
+ * null. assumptions is a copy. No *Cents key, and no name outside `untrusted`. Changes no input.
+ */
+export function debtPayoffReport(payoff: DebtPayoff): DebtPayoffReport {
+  const debts = payoff.debts.map((d) => ({
+    accountId: d.accountId,
+    owed: formatCents(d.owedCents),
+    aprPercent: d.aprPercent,
+    minimumPayment: d.minimumCents === null ? null : formatCents(d.minimumCents),
+    included: d.aprPercent !== null && d.minimumCents !== null,
+    untrusted: { name: d.name },
+  }));
+
+  const highestRate = debtPlanReport(payoff.highestRate);
+  const smallestBalance = debtPlanReport(payoff.smallestBalance);
+
+  const interestSaved = (payoff.highestRate !== null && payoff.smallestBalance !== null)
+    ? formatCents(payoff.smallestBalance.interestCents - payoff.highestRate.interestCents)
+    : null;
+
+  return {
+    asOf: payoff.asOf,
+    extraPayment: formatCents(payoff.extraCents),
+    monthlyPayment: formatCents(payoff.monthlyCents),
+    debts,
+    highestRate,
+    smallestBalance,
+    interestSaved,
+    assumptions: [...payoff.assumptions],
   };
 }

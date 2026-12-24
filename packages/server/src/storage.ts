@@ -5,6 +5,8 @@ import { dirname, join } from "node:path";
 import {
   accountsSchema,
   categoriesSchema,
+  debtInputsSchema,
+  type DebtInputs,
   labelsSchema,
   liabilitiesSchema,
   chartSpecSchema,
@@ -79,6 +81,13 @@ export const GOALS_FILE: DataFile<Record<string, Goal>> = {
   name: "goals.json",
   schema: goalsSchema,
   empty: () => ({}),
+};
+
+/** The extra payment and missing terms the user typed. Apart from LIABILITIES_FILE, which a sync rewrites. */
+export const DEBT_INPUTS_FILE: DataFile<DebtInputs> = {
+  name: "debt-inputs.json",
+  schema: debtInputsSchema,
+  empty: () => ({ extraCents: 0, terms: [] }),
 };
 
 /** A proposal id: a UUID in lowercase. */

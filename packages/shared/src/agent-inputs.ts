@@ -2,7 +2,7 @@
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
 import { MAX_CHAT_TEXT } from "./chat.ts";
-import { parseDollars } from "./money.ts";
+import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
 import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, goalNameSchema } from "./schemas.ts";
 
 const date = z.iso.date();
@@ -121,6 +121,15 @@ export const proposeGoalInput = z.strictObject({
 export const plansInput = z.strictObject({});
 export const forecastInput = z.strictObject({});
 export const spendingLimitInput = z.strictObject({});
+export const debtPayoffInput = z.strictObject({});
+/** Dollar text that may be zero. */
+const dollarsOrZero = z.string().max(20).refine((value) => parseDollarsOrZero(value) !== null);
+export const setExtraPaymentInput = z.strictObject({ extraPayment: dollarsOrZero });
+export const setDebtTermsInput = z.strictObject({
+  accountId: z.string().min(1).max(200),
+  apr: z.string().max(20).refine((value) => parsePercent(value) !== null).nullable(),
+  minimumPayment: dollarsOrZero.nullable(),
+});
 export const approveBudgetInput = z.strictObject({ id: z.uuid(), monthlyLimit: dollars });
 export const approveGoalInput = z.strictObject({ id: z.uuid(), targetAmount: dollars, targetDate: date.nullable() });
 export const removeBudgetInput = z.strictObject({ category: budgetCategorySchema });
@@ -128,5 +137,7 @@ export const removeGoalInput = z.strictObject({ name: goalNameSchema });
 
 export type ProposeBudgetInput = z.output<typeof proposeBudgetInput>;
 export type ProposeGoalInput = z.output<typeof proposeGoalInput>;
+export type SetExtraPaymentInput = z.output<typeof setExtraPaymentInput>;
+export type SetDebtTermsInput = z.output<typeof setDebtTermsInput>;
 export type ApproveBudgetInput = z.output<typeof approveBudgetInput>;
 export type ApproveGoalInput = z.output<typeof approveGoalInput>;

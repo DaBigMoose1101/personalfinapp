@@ -57,6 +57,7 @@ agent-session.json                # while the app runs: its port and the agent's
   rules.json                      # merchant → category
   categories.json                 # the user's own categories, in the order created
   budgets.json  goals.json
+  debt-inputs.json                # extra payment and missing debt terms the user typed
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
   proposals/<id>.json             # agent suggestions awaiting approval
@@ -103,6 +104,10 @@ readable only by the user, so the MCP server can find the running app. Its token
   for the same category or name. Approving writes the plan with the amount and date the user
   sent, which may differ from the suggestion, and deletes the file. At most 20 goal names, approved
   and waiting together.
+- `debt-inputs.json` is `{ "extraCents", "terms": [{ "accountId", "aprPercent", "minimumPaymentCents" }] }`.
+  Amounts are 0 to 1,000,000,000 cents, rates 0 to 100 or `null`, one entry per account. It is apart
+  from `liabilities.json` because a bank sync rewrites that file. Only the dashboard writes it
+  (`POST /api/debts/extra` and `/api/debts/terms`).
 - When a pending transaction posts under a new id, its label carries over.
 
 ## Agent tools
@@ -153,10 +158,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the fifteen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the sixteen tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -215,7 +220,20 @@ or the user can replace.
   - Other spending is the daily average of what isn't recurring over up to the last 90 days. Income
     that doesn't recur is left out.
 - **Debt payoff:** compare highest-rate-first with smallest-balance-first, using Plaid's
-  rates and minimums. Ask the user for any the lender doesn't supply.
+  rates and minimums. Ask the user for any the lender doesn't supply. The code is
+  `packages/shared/src/debt-payoff.ts`:
+  - Debts are card and loan accounts that owe money. Each term is the lender's if it supplies one
+    (0 included), else the user's. A debt missing either is left out of both plans and named.
+  - The monthly total is the included minimums plus the extra payment (default 0), and stays the
+    same, so a paid-off debt's minimum moves to the next one.
+  - The order is fixed at the start: by rate descending then balance, or by balance ascending then
+    rate descending; ties go by account id.
+  - Each month every unpaid debt gains a twelfth of its yearly rate (rounded to the cent), is paid
+    its minimum, and what remains goes to debts in order. Months count from the month after `asOf`,
+    the newest transaction date.
+  - A plan is left out if a debt is unpaid after 600 months or a balance passes $100,000,000.
+  - Assumptions shown: no new purchases or fees; rates and minimums stay as now; interest once a
+    month; freed payments move on; income isn't checked against the payments.
 - **Spending limit** (a first version, expected to change; keep it in one function):
 
   ```
@@ -257,7 +275,7 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets and
    goals, and save and remove charts. It can't approve or reject proposals, remove budgets or
-   goals, connect banks, or change settings.
+   goals, change the debt payoff inputs, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.

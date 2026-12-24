@@ -1,4 +1,4 @@
-// The POST routes: the agent's six changes and the dashboard's eleven.
+// The POST routes: the agent's six changes and the dashboard's thirteen.
 import {
   addCategoryInput,
   approveBudgetInput,
@@ -13,9 +13,12 @@ import {
   removeGoalInput,
   removeRuleInput,
   saveChartInput,
+  setDebtTermsInput,
+  setExtraPaymentInput,
   setLabelInput,
 } from "@finapp/shared/agent-inputs";
 import { removeChart, saveChart } from "./charts.ts";
+import { setDebtTerms, setExtraPayment } from "./debts.ts";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { readOverview } from "./overview.ts";
 import { approveBudget, approveGoal, proposeBudget, proposeGoal, rejectPlan, removeBudget, removeGoal } from "./plans.ts";
@@ -41,6 +44,8 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/plans/reject",
   "/api/budgets/remove",
   "/api/goals/remove",
+  "/api/debts/extra",
+  "/api/debts/terms",
 ]);
 
 /**
@@ -108,6 +113,32 @@ async function applyPlanChange(dir: string, path: string, data: unknown): Promis
   return null;
 }
 
+/**
+ * The two debt payoff routes. `data` is the parsed JSON body. Resolves to null for any other
+ * path. Else the path's schema safeParse fails: return invalidReply(result.error). Then:
+ *     /api/debts/extra  setExtraPaymentInput  setExtraPayment(dir, result.data)
+ *     /api/debts/terms  setDebtTermsInput     setDebtTerms(dir, result.data)
+ * Success is { status: 200, body: JSON.stringify(await readOverview(dir)) }. Errors (ChangeError
+ * included) are not caught here; applyChange handles them.
+ */
+async function applyDebtChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
+  if (path === "/api/debts/extra") {
+    const result = setExtraPaymentInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await setExtraPayment(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/debts/terms") {
+    const result = setDebtTermsInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await setDebtTerms(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
+}
+
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
   const path = error.issues[0]?.path.join(".") ?? "";
@@ -132,7 +163,8 @@ function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply
  *     /api/agent/save-chart          saveChartInput          saveChart(dir, data)
  *     /api/agent/remove-chart        chartIdInput            removeChart(dir, data.chartId)
  *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
- * The budget and goal paths are handled by applyPlanChange, tried first.
+ * The budget and goal paths are handled by applyPlanChange, tried first, then the debt paths by
+ * applyDebtChange.
  * - a ChangeError: its status, and its message as the body;
  * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
  *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
@@ -154,6 +186,9 @@ export async function applyChange(dir: string, path: string, text: string): Prom
   try {
     const plan = await applyPlanChange(dir, path, data);
     if (plan !== null) return plan;
+
+    const debt = await applyDebtChange(dir, path, data);
+    if (debt !== null) return debt;
 
     if (path === "/api/agent/label-transactions") {
       const result = labelTransactionsInput.safeParse(data);

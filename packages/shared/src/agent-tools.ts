@@ -16,6 +16,7 @@ export const AGENT_TOOL_NAMES = [
   "get_plans",
   "get_forecast",
   "get_spending_limit",
+  "get_debt_payoff",
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

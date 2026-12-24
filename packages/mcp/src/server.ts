@@ -4,6 +4,7 @@ import {
   cashFlowInput,
   categoriesInput,
   chartIdInput,
+  debtPayoffInput,
   forecastInput,
   spendingLimitInput,
   labelTransactionsInput,
@@ -131,6 +132,13 @@ const DESCRIPTIONS = {
     "estimate as of `asOf`, so give the main numbers and assumptions with any figure from it. `limit` is null when " +
     "no recurring income was found. A `shortfall` above zero means the money is already committed. Amounts are " +
     "in US dollars.",
+  get_debt_payoff:
+    "Compares two ways of paying off the user's cards and loans, highest rate first and smallest balance first: " +
+    "when each makes them debt-free, what it costs in interest and when the first debt is gone. It is an " +
+    "estimate, so give the main assumptions with any figure from it. Debts with `included: false` are in " +
+    "neither plan because a rate or minimum payment is missing. The user enters those, and the extra monthly " +
+    "payment, under \"Debt payoff\" in the dashboard; you can't. A null plan when there are included debts " +
+    "means the payments don't clear them within 50 years. Amounts are in US dollars.",
 };
 
 /**
@@ -170,7 +178,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly fifteen
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly sixteen
  * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
@@ -182,6 +190,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
  * - get_money_flow: moneyFlowInput, "money-flow"
  * - get_forecast: forecastInput, "forecast"
  * - get_spending_limit: spendingLimitInput, "spending-limit"
+ * - get_debt_payoff: debtPayoffInput, "debt-payoff"
  * Changing tools, annotations CHANGES, handler runTool(() => sendChange(dataDir, <name>, args)):
  * - label_transactions: labelTransactionsInput, "label-transactions"
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
@@ -221,5 +230,7 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => fetchReport(dataDir, "forecast", args)));
   server.registerTool("get_spending_limit", { description: DESCRIPTIONS.get_spending_limit, inputSchema: spendingLimitInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "spending-limit", args)));
+  server.registerTool("get_debt_payoff", { description: DESCRIPTIONS.get_debt_payoff, inputSchema: debtPayoffInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "debt-payoff", args)));
   return server;
 }
