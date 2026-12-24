@@ -1,6 +1,7 @@
 // The inputs of the tools and of the dashboard's changes. The MCP server and the local server
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
+import { MAX_CHAT_TEXT } from "./chat.ts";
 import { categorySchema, chartFields, checkChartFields } from "./schemas.ts";
 
 const date = z.iso.date();
@@ -63,6 +64,10 @@ export const setLabelInput = oneLabel;
 export const addCategoryInput = z.strictObject({ name: z.string().min(1).max(200) });
 export const proposalIdInput = z.strictObject({ id: z.uuid() });
 export const removeRuleInput = z.strictObject({ merchant });
+
+/** What the dashboard chat's requests carry. */
+export const chatSendInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_CHAT_TEXT) });
+export const chatEmptyInput = z.strictObject({});
 
 const chartId = z.uuid().describe("A chart id from list_charts");
 

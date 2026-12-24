@@ -4,8 +4,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
+import { startClaude } from "./agent-process.ts";
+import { createChat, type Chat } from "./chat.ts";
 import { parsePort, resolveDataDir } from "./config.ts";
-import { startServer } from "./server.ts";
+import { startServer, type RunningServer } from "./server.ts";
 import { dataSetDir, readDataFile, writeDataFile, type DataFile } from "./storage.ts";
 
 /** <dataDir>/agent-session.json: how the MCP server finds this launch. null if there is none. */
@@ -32,17 +34,41 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
 }
 
 /**
+ * The dashboard's chat: createChat with a start function that calls startClaude({ env:
+ * process.env, dataDir, agentDir, ...events }), where agentDir is the repository's agent folder
+ * found relative to this file: fileURLToPath(new URL("../../../agent", import.meta.url)).
+ * Nothing is started until the first message.
+ */
+function createAppChat(dataDir: string): Chat {
+  const agentDir = fileURLToPath(new URL("../../../agent", import.meta.url));
+  return createChat(async (events) =>
+    startClaude({ env: process.env, dataDir, agentDir, ...events }),
+  );
+}
+
+/**
+ * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await
+ * chat.close() (ends Claude's processes); await server.close().
+ */
+async function stopApp(chat: Chat, server: RunningServer, dataDir: string, agentToken: string): Promise<void> {
+  await removeAgentSession(dataDir, agentToken);
+  await chat.close();
+  await server.close();
+}
+
+/**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
  * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
  * packages/web/dist located relative to this file (not the working directory):
  * fileURLToPath(new URL("../../web/dist", import.meta.url)). Makes two different tokens for this
  * launch, each with randomBytes(32).toString("hex"): the dashboard token and the agent token.
- * Starts the server with api: { token, agentToken, dir: dataSetDir(dataDir, "sample") }.
+ * Starts the server with api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), chat },
+ * where chat is createAppChat(dataDir). It starts Claude only when a message is sent.
  * Once it is listening, writes { port: server.port, token: agentToken } with
  * writeDataFile(dataDir, AGENT_SESSION_FILE, ...). If that fails, closes the server, prints
  * exactly "Could not write agent-session.json in the data directory" to stderr and sets
  * process.exitCode to 1 (nothing else is printed). Then registers SIGINT and SIGTERM handlers
- * that run removeAgentSession(dataDir, agentToken), close the server and exit with code 0, and
+ * that run stopApp (agent file, then chat, then server) and exit with code 0, and
  * only after that prints "Personal Finance is running at <server.url>/#token=<token>" to stdout.
  * The agent token is never printed.
  * Never rejects: on any other failure it prints only the error's message (no stack trace) to
@@ -56,10 +82,12 @@ async function main(): Promise<void> {
     const token = randomBytes(32).toString("hex");
     const agentToken = randomBytes(32).toString("hex");
 
+    const chat = createAppChat(dataDir);
+
     const server = await startServer({
       port,
       webRoot,
-      api: { token, agentToken, dir: dataSetDir(dataDir, "sample") },
+      api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), chat },
     });
 
     try {
@@ -72,8 +100,7 @@ async function main(): Promise<void> {
     }
 
     const handleSignal = async () => {
-      await removeAgentSession(dataDir, agentToken);
-      await server.close();
+      await stopApp(chat, server, dataDir, agentToken);
       process.exit(0);
     };
 

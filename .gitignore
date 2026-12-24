@@ -4,3 +4,4 @@ factory/local/usage.jsonl
 __pycache__/
 dist/
 .env
+agent/.claude/settings.local.json

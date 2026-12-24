@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterAll, expect, it, vi } from "vitest";
+import { withIdleChat } from "./chat-stub.ts";
 
 afterAll(() => vi.unstubAllGlobals());
 
@@ -9,7 +10,7 @@ it("takes the token before rendering, and again when the hash changes", async ()
   const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>(
     async () => new Response("Internal error", { status: 500 }),
   );
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withIdleChat(fetchMock));
   document.body.innerHTML = '<div id="root"></div>';
   window.history.replaceState(null, "", `/#token=${first}`);
   const sent = () => fetchMock.mock.lastCall?.[1].headers;

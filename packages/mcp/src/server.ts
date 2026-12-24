@@ -39,6 +39,12 @@ const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: t
 const SAVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: true };
 const REMOVES = { readOnlyHint: false, destructiveHint: true, idempotentHint: false };
 
+/**
+ * Claude Code writes a tool result over about 50,000 characters to a file under the user's home,
+ * even with persistSession off. This raises a tool's limit to Claude Code's maximum.
+ */
+const RESULT_META = { "anthropic/maxResultSizeChars": 500_000 };
+
 /** How to categorize: sent as the server's instructions, which every agent gets. */
 export const INSTRUCTIONS =
   "To categorize transactions, first call get_categories: it lists the category names, including the user's own, " +
@@ -125,6 +131,8 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
  * The SDK validates the arguments first. Does not read anything or contact the app while being
  * created.
+ * Every tool's config also has _meta: RESULT_META, so that Claude Code gives the model the whole
+ * result and never saves it to a file of its own.
  * The chart tools, registered the same way:
  * - list_charts: listChartsInput, annotations { readOnlyHint: true }, fetchReport name "charts"
  * - save_chart: saveChartInput, annotations SAVES, sendChange name "save-chart"
@@ -132,25 +140,25 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
  */
 export function createMcpServer(dataDir: string): McpServer {
   const server = new McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS });
-  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_categories", { description: DESCRIPTIONS.get_categories, inputSchema: categoriesInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "categories", args)));
-  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_accounts", { description: DESCRIPTIONS.get_accounts, inputSchema: accountsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "accounts", args)));
-  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("list_transactions", { description: DESCRIPTIONS.list_transactions, inputSchema: transactionsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "transactions", args)));
-  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_cash_flow", { description: DESCRIPTIONS.get_cash_flow, inputSchema: cashFlowInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "cash-flow", args)));
-  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true } },
+  server.registerTool("get_money_flow", { description: DESCRIPTIONS.get_money_flow, inputSchema: moneyFlowInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "money-flow", args)));
-  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES },
+  server.registerTool("label_transactions", { description: DESCRIPTIONS.label_transactions, inputSchema: labelTransactionsInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "label-transactions", args)));
-  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES },
+  server.registerTool("propose_merchant_rule", { description: DESCRIPTIONS.propose_merchant_rule, inputSchema: proposeRuleInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "propose-rule", args)));
-  server.registerTool("list_charts", { description: DESCRIPTIONS.list_charts, inputSchema: listChartsInput, annotations: { readOnlyHint: true } },
+  server.registerTool("list_charts", { description: DESCRIPTIONS.list_charts, inputSchema: listChartsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "charts", args)));
-  server.registerTool("save_chart", { description: DESCRIPTIONS.save_chart, inputSchema: saveChartInput, annotations: SAVES },
+  server.registerTool("save_chart", { description: DESCRIPTIONS.save_chart, inputSchema: saveChartInput, annotations: SAVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "save-chart", args)));
-  server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES },
+  server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   return server;
 }

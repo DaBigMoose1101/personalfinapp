@@ -421,3 +421,16 @@ rect.series-net,
 .chart-card details {
   margin-top: 0.5rem;
 }
+
+/* Chat */
+.chat-log { max-height: 24rem; overflow-y: auto; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.75rem; }
+.chat-author { margin: 0; font-weight: 600; }
+.chat-text { margin: 0 0 0.75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-user { border-left: 3px solid var(--border); padding-left: 0.5rem; }
+.chat-tool { margin: 0 0 0.75rem; font-size: 0.875rem; color: var(--muted); }
+.chat-working { display: flex; align-items: center; gap: 0.75rem; }
+.chat textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; margin: 0.25rem 0 0.5rem; padding: 0.5rem 0.75rem; border-radius: 0.375rem; resize: vertical; background: var(--surface); color: var(--text); border: 1px solid var(--field-border); }
+.chat [aria-disabled="true"] { cursor: default; }
+.chat-log:empty { border: 0; padding: 0; }
+.chat form, .chat-working, .chat-error { margin-top: 0.75rem; }
+.chat-working p { margin: 0; }

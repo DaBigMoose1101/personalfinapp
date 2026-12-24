@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { readAgentReport } from "./agent-api.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
+import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
+import type { Chat } from "./chat.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { currentRevision } from "./queue.ts";
@@ -19,9 +21,10 @@ export type RunningServer = {
 
 /**
  * What /api needs: the token the dashboard's requests must carry, the data set directory to
- * read, and optionally the agent's token, which opens only /api/agent/.
+ * read, optionally the agent's token, which opens only /api/agent/, and optionally the chat
+ * behind /api/chat.
  */
-export type ApiOptions = { token: string; dir: string; agentToken?: string };
+export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -243,6 +246,84 @@ async function respondToChange(
 }
 
 /**
+ * Answers a request to one of CHAT_ROUTES that has passed the Host and Origin checks. Every
+ * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
+ * TEXT_PLAIN. In order:
+ * - the method: a "GET" route accepts GET and HEAD, a "POST" route only POST. Otherwise 405
+ *   "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST";
+ * - `api` is undefined: 404 "Not found";
+ * - req.headers.authorization must pass isAllowedToken with api.token (the dashboard's; the
+ *   agent's token is refused): else 401 "Unauthorized";
+ * - api.chat is undefined: 404 "Not found";
+ * - for a POST route only, now read the body with readBody(req, MAX_BODY_BYTES); null: 413
+ *   "Request too large" (a GET route passes "" on);
+ * - applyChatRequest(api.chat, path, body): reply with its status and body, JSON_TYPE for 200,
+ *   TEXT_PLAIN otherwise;
+ * - any failure: 500 "Internal error".
+ * Never rejects. Logs nothing.
+ */
+async function respondToChat(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  api: ApiOptions | undefined,
+): Promise<void> {
+  const method = req.method;
+  const routeMethod = CHAT_ROUTES.get(path);
+
+  if (routeMethod === "GET") {
+    if (method !== "GET" && method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+      return;
+    }
+  } else if (routeMethod === "POST") {
+    if (method !== "POST") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST", "Cache-Control": "no-store" });
+      return;
+    }
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (!isAllowedToken(req.headers.authorization, api.token)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.chat === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let body = "";
+  if (routeMethod === "POST") {
+    let read: string | null;
+    try {
+      read = await readBody(req, MAX_BODY_BYTES);
+    } catch {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+      return;
+    }
+    if (read === null) {
+      respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+      return;
+    }
+    body = read;
+  }
+
+  try {
+    const result = await applyChatRequest(api.chat, path, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
+}
+
+/**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
  * 2. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
@@ -277,6 +358,11 @@ export async function handleRequest(
     const queryIndex = rawUrl.indexOf("?");
     const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
     const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
+
+    if (CHAT_ROUTES.has(pathWithoutQuery)) {
+      await respondToChat(req, res, pathWithoutQuery, options.api);
+      return;
+    }
 
     if (CHANGE_PATHS.has(pathWithoutQuery)) {
       if (req.method !== "POST") {

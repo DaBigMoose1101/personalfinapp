@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
 import { loadRevision } from "./load.ts";
+import { withIdleChat } from "./chat-stub.ts";
 
 const TOKEN = "ab".repeat(32);
 
@@ -53,7 +54,7 @@ beforeEach(() => {
     if (init.method === "POST") return posted();
     return url === "/api/revision" ? revision() : json(current);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", withIdleChat(fetchMock));
 });
 afterEach(() => {
   cleanup();

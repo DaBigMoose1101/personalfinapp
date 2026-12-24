@@ -16,7 +16,9 @@
     "./reports": "./src/reports.ts",
     "./categories": "./src/categories.ts",
     "./labels": "./src/labels.ts",
-    "./charts": "./src/charts.ts"
+    "./charts": "./src/charts.ts",
+    "./agent-tools": "./src/agent-tools.ts",
+    "./chat": "./src/chat.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

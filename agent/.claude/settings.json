@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash",
+      "BashOutput",
+      "KillShell",
+      "PowerShell",
+      "Monitor",
+      "Read",
+      "Edit",
+      "MultiEdit",
+      "Write",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "LSP",
+      "WebFetch",
+      "WebSearch",
+      "Task",
+      "Agent",
+      "Workflow"
+    ],
+    "disableBypassPermissionsMode": "disable"
+  },
+  "disableAllHooks": true
+}

@@ -25,6 +25,7 @@ async function makeProject(withBuild: boolean): Promise<string> {
   await mkdir(join(dir, "node_modules", "@finapp"), { recursive: true });
   await symlink(join(dir, "packages", "shared"), join(dir, "node_modules", "@finapp", "shared"));
   await symlink(ZOD, join(dir, "node_modules", "zod"));
+  await symlink(join(ZOD, "..", "@agentclientprotocol"), join(dir, "node_modules", "@agentclientprotocol"));
   if (withBuild) {
     await mkdir(join(dir, "packages", "web", "dist"), { recursive: true });
     await writeFile(join(dir, "packages", "web", "dist", "index.html"), "<title>built</title>");
