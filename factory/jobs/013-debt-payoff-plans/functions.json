@@ -1,0 +1,130 @@
+{
+ "functions": [
+  {
+   "id": "parse-dollars-or-zero",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "parse-percent",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "list-debts",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "order-debts",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "payoff-month",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "simulate-plan",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "debt-payoff",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "debt-plan-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "debt-payoff-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "set-extra-payment",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "set-debt-terms",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "read-debt-payoff",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "apply-debt-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "clear-debt-inputs",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "months-text",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "debts-table",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "terms-form",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "extra-form",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "comparison",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "payoff-order",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "debt-payoff-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  }
+ ]
+}

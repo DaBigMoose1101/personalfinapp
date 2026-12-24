@@ -191,6 +191,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "013-debt-payoff-plans",
+      "title": "Debt payoff plans",
+      "branch": "factory/013-debt-payoff-plans",
+      "builder": "adaafa1a64f7a0c76",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

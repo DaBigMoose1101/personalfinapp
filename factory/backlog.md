@@ -21,7 +21,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Proposals: the agent suggests budgets and goals, and the user approves, edits or rejects them in the dashboard (009-proposals)
 - [x] Recurring income and bill detection, and a cash flow forecast with visible assumptions (010-recurring-cash-forecast)
 - [x] Daily and weekly spending limits, showing the numbers behind them (011-spending-limits)
-- [ ] Debt payoff plans comparing highest rate first with smallest balance first
+- [x] Debt payoff plans comparing highest rate first with smallest balance first (013-debt-payoff-plans)
 - [ ] Cost-cutting recommendations with estimated monthly savings, based on labeled spending
 - [ ] Custom metrics from definition files, proposed by the agent or added by the user, without new code
 
