@@ -23,7 +23,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Daily and weekly spending limits, showing the numbers behind them (011-spending-limits)
 - [x] Debt payoff plans comparing highest rate first with smallest balance first (013-debt-payoff-plans)
 - [x] Cost-cutting recommendations with estimated monthly savings, based on labeled spending (014-cost-cutting)
-- [ ] Custom metrics from definition files, proposed by the agent or added by the user, without new code
+- [x] Custom metrics from definition files, proposed by the agent or added by the user, without new code (015-custom-metrics)
 
 ## Data in and out
 - [ ] Export any data set to CSV or Excel, from the dashboard and through an MCP tool

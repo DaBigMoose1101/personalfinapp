@@ -223,6 +223,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "015-custom-metrics",
+      "title": "Custom metrics",
+      "branch": "factory/015-custom-metrics",
+      "builder": "a1021ac0521fb9a61",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
