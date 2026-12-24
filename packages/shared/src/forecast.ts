@@ -463,9 +463,8 @@ export function recurringDates(item: Schedule, asOf: string, until: string): str
 
   // If the first scheduled date is on or before asOf, it's late and moves to the day after asOf
   if (scheduled[0]! <= asOf) {
-    const adjusted = [dayDate(dayNumber(asOf) + 1), ...scheduled.slice(1)];
-    // Filter to dates > asOf
-    return adjusted.filter(d => d > asOf);
+    const movedDate = dayDate(dayNumber(asOf) + 1);
+    return [movedDate, ...scheduled.slice(1).filter(d => d > movedDate)];
   }
 
   // First scheduled date is after asOf, just filter
@@ -649,18 +648,15 @@ function otherSpending(data: DataSet, recurringIds: Set<string>, firstDate: stri
   for (const tx of data.transactions) {
     // Only include transactions in the window firstDate..asOf (both included)
     if (tx.date < firstDate || tx.date > asOf) continue;
+    // Look up account once at the top of the loop body
+    const account = data.accounts.find(a => a.id === tx.accountId);
     // Only include transactions with negative amountCents or on a "credit" account
-    if (tx.amountCents >= 0) {
-      const account = data.accounts.find(a => a.id === tx.accountId);
-      if (!account || account.type !== "credit") continue;
-    }
+    if (tx.amountCents >= 0 && (!account || account.type !== "credit")) continue;
     // Leave out transactions whose id is in recurringIds
     if (recurringIds.has(tx.id)) continue;
     // Get the label only through Object.hasOwn
     const category = Object.hasOwn(data.labels, tx.id) ? data.labels[tx.id]!.category : null;
-    const account = data.accounts.find(a => a.id === tx.accountId)!;
-    const accountType = account.type;
-    const effect = cashEffect(accountType, tx.amountCents, category);
+    const effect = cashEffect(account?.type, tx.amountCents, category);
     total += effect;
   }
   // If the result is below 0 it is 0. Never -0.

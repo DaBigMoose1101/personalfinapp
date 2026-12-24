@@ -93,6 +93,8 @@ describe("recurringDates", () => {
     expect(recurringDates(item, "2026-03-10", "2026-03-22")).toEqual(["2026-03-11", "2026-03-15", "2026-03-22"]);
     expect(recurringDates(item, "2026-03-08", "2026-03-15")).toEqual(["2026-03-09", "2026-03-15"]);
     expect(recurringDates(item, "2026-03-10", "2026-03-10")).toEqual([]);
+    // The moved date lands on the next scheduled one: it counts once.
+    expect(recurringDates(item, "2026-03-14", "2026-03-22")).toEqual(["2026-03-15", "2026-03-22"]);
   });
 
   it("gives half-month days 15 and 31", () => {
@@ -411,6 +413,13 @@ describe("cashForecast", () => {
     expect(forecastOf([...BASE, before]).points[2]!.otherCents).toBe(9000);
     const first = { date: "2026-01-01", cents: -900, merchant: "First" };
     expect(forecastOf([...BASE, first]).points[2]!.otherCents).toBe(9900);
+  });
+
+  it("counts spending on an account that is no longer listed", () => {
+    const gone = { date: "2026-03-10", cents: -900, merchant: "Once", accountId: "gone" };
+    expect(forecastOf([...BASE, gone]).points[2]!.otherCents).toBe(9900);
+    const refund = { date: "2026-03-10", cents: 900, merchant: "Once", accountId: "gone" };
+    expect(forecastOf([...BASE, refund]).points[2]!.otherCents).toBe(9000);
   });
 
   it("uses the days there are when there are fewer than 90", () => {

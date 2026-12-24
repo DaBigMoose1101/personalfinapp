@@ -55,8 +55,8 @@ function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast 
   return (
     <>
       <p className="note">An estimate for the 90 days after {formatDay(asOf)}.</p>
-      <p>Lowest point: {formatCents(lowest.balanceCents)} on {formatDay(lowest.date)}.</p>
-      {lowest.balanceCents < 0 && <p>You could run short of cash.</p>}
+      <p className="total">Lowest point: {formatCents(lowest.balanceCents)} on {formatDay(lowest.date)}.</p>
+      {lowest.balanceCents < 0 && <p className="total">You could run short of cash.</p>}
       <div className="table-scroll" tabIndex={0}>
         <table aria-label="Cash forecast">
           <thead>
@@ -71,7 +71,7 @@ function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast 
           <tbody>
             {points.map((p) => (
               <tr key={p.days}>
-                <th scope="row">{formatDay(p.date)}</th>
+                <th scope="row" className="date">{formatDay(p.date)}</th>
                 <td className="amount">{formatCents(p.inCents)}</td>
                 <td className="amount">{formatCents(p.billsCents)}</td>
                 <td className="amount">{formatCents(p.otherCents)}</td>
@@ -103,8 +103,8 @@ function ForecastDetails({ asOf, forecast }: { asOf: string; forecast: Forecast 
             <tbody>
               {upcoming.map((item, idx) => (
                 <tr key={idx}>
-                  <th scope="row">{formatDay(item.date)}</th>
-                  <td>{item.name}</td>
+                  <th scope="row" className="date">{formatDay(item.date)}</th>
+                  <td className="name-cell">{item.name}</td>
                   <td className="amount">{signedAmount(item.direction, item.amountCents)}</td>
                 </tr>
               ))}
@@ -148,14 +148,14 @@ function RecurringTable({ recurring }: { recurring: Recurring[] }): ReactElement
           <tbody>
             {recurring.map((item) => (
               <tr key={`${item.direction}-${item.name}`}>
-                <th scope="row">{item.name}</th>
+                <th scope="row" className="name-cell">{item.name}</th>
                 <td>{categoryLabel(item.category)}</td>
                 <td>{REPEATS[item.every]}</td>
                 <td className="amount">
                   {item.varies ? `about ` : ""}{signedAmount(item.direction, item.amountCents)}
                 </td>
-                <td>{formatDay(item.lastDate)}</td>
-                <td>{formatDay(item.nextDate)}</td>
+                <td className="date">{formatDay(item.lastDate)}</td>
+                <td className="date">{formatDay(item.nextDate)}</td>
               </tr>
             ))}
           </tbody>

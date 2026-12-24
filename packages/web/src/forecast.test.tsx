@@ -74,6 +74,20 @@ describe("ForecastSection", () => {
     ]);
   });
 
+  it("marks the key figure, the warning, dates and names for styling", () => {
+    render(<ForecastSection forecast={{ ...full, forecast: { ...forecast, lowest: { date: "2027-01-14", balanceCents: -5 } } }} />);
+    expect(screen.getByText("Lowest point: -$0.05 on Jan 14, 2027.").className).toBe("total");
+    expect(screen.getByText("You could run short of cash.").className).toBe("total");
+    const classesOf = (name: string, column: number) =>
+      within(screen.getByRole("table", { name })).getAllByRole("row").slice(1).map((r) => r.children[column]!.className);
+    for (const [name, column] of [["Cash forecast", 0], ["Expected in the next 30 days", 0], ["Recurring income and bills", 4], ["Recurring income and bills", 5]] as const) {
+      expect(new Set(classesOf(name, column)), `${name} ${column}`).toEqual(new Set(["date"]));
+    }
+    for (const [name, column] of [["Expected in the next 30 days", 1], ["Recurring income and bills", 0]] as const) {
+      expect(new Set(classesOf(name, column)), `${name} ${column}`).toEqual(new Set(["name-cell"]));
+    }
+  });
+
   it("says when nothing recurring is expected", () => {
     render(<ForecastSection forecast={{ ...full, recurring: [], forecast: { ...forecast, upcoming: [] } }} />);
     expect(screen.getByText("Nothing recurring is expected.")).toBeTruthy();
