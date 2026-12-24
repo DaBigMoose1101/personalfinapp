@@ -5,6 +5,7 @@ import {
   categoriesInput,
   chartIdInput,
   forecastInput,
+  spendingLimitInput,
   labelTransactionsInput,
   listChartsInput,
   moneyFlowInput,
@@ -124,6 +125,11 @@ const DESCRIPTIONS = {
     "The recurring income and bills found in the transactions, and a forecast of checking plus savings over " +
     "the next 90 days with its lowest point. It is an estimate: tell the user the main assumptions with any " +
     "figure from it. Amounts are positive and `direction` says which way. Labeling bills improves detection.",
+  get_spending_limit:
+    "How much is left to spend per day and per week until the next payday, with the numbers behind it. It is an " +
+    "estimate as of `asOf`, so give the main numbers and assumptions with any figure from it. `limit` is null when " +
+    "no recurring income was found. A `shortfall` above zero means the money is already committed. Amounts are " +
+    "in US dollars.",
 };
 
 /**
@@ -163,7 +169,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
 }
 
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly fourteen
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly fifteen
  * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
@@ -174,6 +180,7 @@ function registerPlanTools(server: McpServer, dataDir: string): void {
  * - get_cash_flow: cashFlowInput, "cash-flow"
  * - get_money_flow: moneyFlowInput, "money-flow"
  * - get_forecast: forecastInput, "forecast"
+ * - get_spending_limit: spendingLimitInput, "spending-limit"
  * Changing tools, annotations CHANGES, handler runTool(() => sendChange(dataDir, <name>, args)):
  * - label_transactions: labelTransactionsInput, "label-transactions"
  * - propose_merchant_rule: proposeRuleInput, "propose-rule"
@@ -211,5 +218,7 @@ export function createMcpServer(dataDir: string): McpServer {
   registerPlanTools(server, dataDir);
   server.registerTool("get_forecast", { description: DESCRIPTIONS.get_forecast, inputSchema: forecastInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "forecast", args)));
+  server.registerTool("get_spending_limit", { description: DESCRIPTIONS.get_spending_limit, inputSchema: spendingLimitInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "spending-limit", args)));
   return server;
 }

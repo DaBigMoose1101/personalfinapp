@@ -3,6 +3,7 @@ import type { MonthlyCashFlow } from "./cash-flow.ts";
 import type { ChartData } from "./charts.ts";
 import type { CashForecast } from "./forecast.ts";
 import type { MonthlySpending } from "./reports.ts";
+import type { SpendingLimitResult } from "./spending-limit.ts";
 import type { Account, Category, ChartSpec, Transaction } from "./schemas.ts";
 
 export type OverviewTransaction = Transaction & { category: Category | null };
@@ -55,4 +56,6 @@ export interface Overview {
   goalProposals: OverviewGoalProposal[];
   /** Recurring items and the forecast, from the effective labels. */
   forecast: CashForecast;
+  /** What is left to spend until the next payday, from the same data as `forecast`. */
+  spendingLimit: SpendingLimitResult;
 }

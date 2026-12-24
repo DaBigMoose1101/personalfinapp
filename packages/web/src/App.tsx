@@ -14,6 +14,7 @@ import { loadOverview, type LoadState } from "./load.ts";
 import { PlansSection } from "./PlansSection.tsx";
 import { RulesSection } from "./RulesSection.tsx";
 import { SaveStatus } from "./SaveStatus.tsx";
+import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
@@ -31,7 +32,8 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      are made up." or, in sandbox, "Showing Plaid sandbox data. These banks and transactions are
  *      made up.",
  *      <ChatSection token onLocked>,
- *      <AccountsSection accounts>, <CashFlowSection cashFlow>,
+ *      <AccountsSection accounts>, <SpendingLimitSection result={overview.spendingLimit}>,
+ *      <CashFlowSection cashFlow>,
  *      <ForecastSection forecast>,
  *      <SpendingSection spending>,
  *      <ChartsSection charts={overview.charts} saving onChange>,
@@ -69,6 +71,7 @@ function Dashboard({
           </p>
           <ChatSection token={token} onLocked={onLocked} />
           <AccountsSection accounts={overview.accounts} />
+          <SpendingLimitSection result={overview.spendingLimit} />
           <CashFlowSection cashFlow={overview.cashFlow} />
           <ForecastSection forecast={overview.forecast} />
           <SpendingSection spending={overview.spending} />

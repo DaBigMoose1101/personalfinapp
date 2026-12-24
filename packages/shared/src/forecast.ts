@@ -562,7 +562,7 @@ function recurringFrom(group: NameGroup, asOf: string): DetectedItem | null {
  * recurringFrom for every group of groupByName(data), leaving out the nulls, sorted by direction
  * ("in" first), then nextDate, then name (plain <, not localeCompare).
  */
-function detectItems(data: DataSet, asOf: string): DetectedItem[] {
+export function detectItems(data: DataSet, asOf: string): DetectedItem[] {
   const groups = groupByName(data);
   const items: DetectedItem[] = [];
 
@@ -614,7 +614,7 @@ export function detectRecurring(data: DataSet, asOf: string): Recurring[] {
  * transaction whose id is in `recurringIds`. So card refunds reduce it, and income that doesn't
  * recur is not in it. If the result is below 0 it is 0. Never -0. Labels only through Object.hasOwn.
  */
-function otherSpending(data: DataSet, recurringIds: Set<string>, firstDate: string, asOf: string): number {
+export function otherSpending(data: DataSet, recurringIds: Set<string>, firstDate: string, asOf: string): number {
   let total = 0;
   for (const tx of data.transactions) {
     // Only include transactions in the window firstDate..asOf (both included)

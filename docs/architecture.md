@@ -109,7 +109,7 @@ readable only by the user, so the MCP server can find the running app. Its token
 
 | Kind | Examples |
 |---|---|
-| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast |
+| Read | categories and the user's earlier choices, accounts, transactions, cash flow, where money comes from and goes, debts, forecast, spending limit |
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric, place to cut costs |
 | Export | write CSV or Excel to an exports folder |
@@ -153,10 +153,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the fourteen tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the fifteen tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -226,7 +226,16 @@ or the user can replace.
   ```
 
   If `left` is negative, the limit is 0 and the shortfall is shown. Each result lists the
-  numbers behind it.
+  numbers behind it. The code is `packages/shared/src/spending-limit.ts`:
+  - `asOf` is the newest transaction date, not the clock. Recurring items are those of the
+    forecast.
+  - The pay period is set by the largest recurring income: from its last payday to the day before
+    its next one. Days until next payday are counted from `asOf`.
+  - Expected income is all recurring income received or still expected in the period. Bills are
+    recurring payments, and debt payments are loan payments only (card purchases already count
+    when made). Amounts that happened are actual; those to come are the usual ones.
+  - Savings are regular transfers into savings accounts, not goals. Already spent is what isn't
+    recurring since the period began, minus card refunds.
 
 ## Security
 
@@ -267,5 +276,6 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 
 ## Open questions
 
-- How the spending limit should treat irregular income and money set aside for later bills
+- How the spending limit should treat irregular income and money set aside for later bills. Both
+  are left out for now; the limit states the bills due in the 7 days from the next payday
 - Whether data files need encryption beyond the computer's own disk encryption

@@ -148,7 +148,7 @@ const expectNoMarks = () => {
 const SLOW = { timeout: 90_000 };
 
 describe("the real agent", SLOW, () => {
-  it("is offered exactly the fourteen app tools (AC2)", async () => {
+  it("is offered exactly the fifteen app tools (AC2)", async () => {
     const agent = await start();
     await expect(agent.prompt("hello")).resolves.toBe("end_turn");
     const offered = messageRequests().flatMap((r) => (r.tools ?? []).map((t) => t.name));

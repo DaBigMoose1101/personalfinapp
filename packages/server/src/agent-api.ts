@@ -1,5 +1,5 @@
 // The reports behind /api/agent/<name>. Read-only.
-import { accountsInput, cashFlowInput, categoriesInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, transactionsInput } from "@finapp/shared/agent-inputs";
+import { accountsInput, cashFlowInput, categoriesInput, forecastInput, listChartsInput, moneyFlowInput, plansInput, spendingLimitInput, transactionsInput } from "@finapp/shared/agent-inputs";
 import {
   accountsReport,
   cashFlowReport,
@@ -7,6 +7,7 @@ import {
   forecastReport,
   moneyFlowReport,
   ReportInputError,
+  spendingLimitReport,
   transactionsReport,
 } from "@finapp/shared/reports";
 import { readDataSet, readLabelSources, sortCharts } from "./overview.ts";
@@ -110,9 +111,10 @@ export async function chartsReport(dir: string): Promise<{
  * 200 with JSON.stringify(await chartsReport(dir)). It reads no transactions.
  * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
  * Also `name` "forecast": forecastInput, 200 with JSON.stringify(forecastReport(await readDataSet(dir))).
+ * Also `name` "spending-limit": spendingLimitInput, 200 with JSON.stringify(spendingLimitReport(await readDataSet(dir))).
  */
 export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
-  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast") {
+  if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit") {
     return { status: 404, body: "Not found" };
   }
 
@@ -194,6 +196,12 @@ export async function readAgentReport(dir: string, name: string, query: string):
     const result = forecastInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
     return { status: 200, body: JSON.stringify(forecastReport(await readDataSet(dir))) };
+  }
+
+  if (name === "spending-limit") {
+    const result = spendingLimitInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    return { status: 200, body: JSON.stringify(spendingLimitReport(await readDataSet(dir))) };
   }
 
   if (name === "plans") {

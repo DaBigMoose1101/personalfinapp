@@ -1,0 +1,243 @@
+// AC2 to AC5: the spending limit, with numbers worked out by hand.
+import { describe, expect, it } from "vitest";
+import { account, dataSet, series, type Spec } from "./forecast-fixtures.ts";
+import { spendingLimit, type SpendingLimit } from "./spending-limit.ts";
+
+// Paid every two weeks; the last payday is 2026-02-20 and the next one 2026-03-06.
+const PAY = series(["2026-01-09", "2026-01-23", "2026-02-06", "2026-02-20"], 200000, { merchant: "Employer", category: "income" });
+/** A monthly item on this day of December, January and February. */
+const monthly = (day: string, cents: number | number[], extra: Omit<Spec, "date" | "cents">) =>
+  series([`2025-12-${day}`, `2026-01-${day}`, `2026-02-${day}`], cents, extra);
+const RENT = monthly("01", -120000, { merchant: "Landlord", category: "housing" });
+/** A one-off purchase, which also sets asOf when it is the newest. */
+const cafe = (date = "2026-02-24", cents = -500): Spec => ({ date, cents, merchant: "Cafe" });
+const BASE = [...PAY, ...RENT, cafe()];
+
+/** The limit, after checking that the items make up the totals and the formula holds. */
+function limitOf(specs: Spec[], accounts?: Parameters<typeof dataSet>[1]): SpendingLimit {
+  const limit = spendingLimit(dataSet(specs, accounts)).limit!;
+  expect(limit).not.toBeNull();
+  const sum = (kind: string) => limit.items.filter((i) => i.kind === kind).reduce((s, i) => s + i.amountCents, 0);
+  expect([sum("income"), sum("bill"), sum("debt"), sum("savings")]).toEqual(
+    [limit.incomeCents, limit.billsCents, limit.debtCents, limit.savingsCents]);
+  expect(limit.leftCents).toBe(limit.incomeCents - limit.billsCents - limit.debtCents - limit.savingsCents - limit.spentCents);
+  for (const value of Object.values(limit)) expect(Object.is(value, -0)).toBe(false);
+  return limit;
+}
+const rows = (limit: SpendingLimit) => limit.items.map((i) => [i.date, i.name, i.kind, i.amountCents, i.expected]);
+
+describe("spendingLimit", () => {
+  it("gives no date or limit without transactions", () => {
+    expect(spendingLimit(dataSet([]))).toEqual({ asOf: null, limit: null });
+  });
+
+  it("gives no limit without recurring income", () => {
+    expect(spendingLimit(dataSet([...RENT, cafe()]))).toEqual({ asOf: "2026-02-24", limit: null });
+  });
+
+  it("works out a normal limit", () => {
+    const result = spendingLimit(dataSet(BASE));
+    expect(result.asOf).toBe("2026-02-24");
+    expect(limitOf(BASE)).toEqual({
+      payer: "Employer", periodStart: "2026-02-20", nextPayday: "2026-03-06", daysLeft: 10,
+      incomeCents: 200000, billsCents: 120000, debtCents: 0, savingsCents: 0, spentCents: 500,
+      leftCents: 79500, perDayCents: 7950, perWeekCents: 55650, shortfallCents: 0,
+      items: [
+        { date: "2026-02-20", name: "Employer", kind: "income", amountCents: 200000, expected: false },
+        { date: "2026-03-01", name: "Landlord", kind: "bill", amountCents: 120000, expected: true },
+      ],
+      assumptions: [
+        "Counts only recurring income, not gifts, bonuses from others or tax refunds.",
+        "Expects bills and income still to come at their usual amounts.",
+        "Counts card purchases on the day they are made, so card payments aren't taken off.",
+        "Savings are your regular transfers into savings accounts. Your savings goals aren't set aside.",
+        "Doesn't look at your account balances.",
+      ],
+    });
+  });
+
+  it("shows the shortfall and a limit of zero when too much is committed", () => {
+    const limit = limitOf([...BASE, { date: "2026-02-22", cents: -100000, merchant: "Dentist" }]);
+    expect(limit).toMatchObject({ leftCents: -20500, perDayCents: 0, perWeekCents: 0, shortfallCents: 20500 });
+  });
+
+  it("gives zero and no shortfall when exactly nothing is left", () => {
+    const limit = limitOf([...BASE, { date: "2026-02-22", cents: -79500, merchant: "Dentist" }]);
+    expect(limit).toMatchObject({ leftCents: 0, perDayCents: 0, perWeekCents: 0, shortfallCents: 0 });
+  });
+
+  it.each([
+    ["2026-03-05", "2026-03-06", 1, 199499, 199499],
+    ["2026-02-28", "2026-03-06", 6, 33249, 199494],
+    ["2026-02-27", "2026-03-06", 7, 28499, 199493],
+    ["2026-02-24", "2026-03-06", 10, 19949, 139643],
+    // Late payday: it is expected the day after asOf.
+    ["2026-03-08", "2026-03-09", 1, 199499, 199499],
+  ])("rounds down, with asOf %s", (asOf, nextPayday, daysLeft, perDayCents, perWeekCents) => {
+    expect(limitOf([...PAY, cafe(asOf, -501)])).toMatchObject({
+      periodStart: "2026-02-20", nextPayday, daysLeft, incomeCents: 200000, spentCents: 501, leftCents: 199499,
+      perDayCents, perWeekCents,
+    });
+  });
+
+  it("uses a paid bill's actual amount and a coming one's usual amount", () => {
+    const limit = limitOf([
+      ...BASE,
+      ...monthly("22", [-4000, -4000, -4100], { merchant: "Gym" }),
+      ...monthly("03", [-5000, -5000, -5100], { merchant: "Power", category: "utilities" }),
+    ]);
+    expect(rows(limit).filter((r) => r[1] === "Gym" || r[1] === "Power")).toEqual([
+      ["2026-02-22", "Gym", "bill", 4100, false],
+      ["2026-03-03", "Power", "bill", 5000, true],
+    ]);
+    expect(limit.spentCents).toBe(500);
+  });
+
+  it("leaves out a bill due on the next payday and counts one due the day before", () => {
+    const limit = limitOf([...BASE, ...monthly("06", -1000, { merchant: "On payday" }), ...monthly("05", -2000, { merchant: "Day before" })]);
+    expect(limit.billsCents).toBe(122000);
+    expect(limit.items.map((i) => i.name)).not.toContain("On payday");
+    expect(rows(limit)).toContainEqual(["2026-03-05", "Day before", "bill", 2000, true]);
+  });
+
+  it("counts spending on the first day of the period and not the day before", () => {
+    const limit = limitOf([...BASE,
+      { date: "2026-02-20", cents: -3333, merchant: "Grocer" },
+      { date: "2026-02-19", cents: -7000, merchant: "Hardware" }]);
+    expect(limit.spentCents).toBe(3833);
+  });
+
+  it("counts a loan payment once, as debt", () => {
+    const limit = limitOf([...BASE,
+      ...monthly("23", -30000, { merchant: "Auto Lender", category: "loan_payment" }),
+      { date: "2026-02-23", cents: 30000, accountId: "loan", merchant: "Auto Lender" }]);
+    expect(limit).toMatchObject({ debtCents: 30000, billsCents: 120000, spentCents: 500, leftCents: 49500 });
+    expect(rows(limit).filter((r) => r[1] === "Auto Lender")).toEqual([["2026-02-23", "Auto Lender", "debt", 30000, false]]);
+  });
+
+  it("ignores card payments and gifts, and takes card refunds off spending", () => {
+    const limit = limitOf([...BASE,
+      { date: "2026-02-21", cents: -25000, merchant: "Card", category: "card_payment" },
+      { date: "2026-02-21", cents: 25000, accountId: "card", merchant: "Card", category: "card_payment" },
+      { date: "2026-02-21", cents: -2000, accountId: "card", merchant: "Store" },
+      { date: "2026-02-22", cents: 1000, accountId: "card", merchant: "Store" },
+      { date: "2026-02-22", cents: 50000, merchant: "Grandma" }]);
+    expect(limit).toMatchObject({ incomeCents: 200000, spentCents: 1500, leftCents: 78500 });
+    expect(limit.items).toHaveLength(2);
+  });
+
+  it("lets the larger of two incomes set the period and counts both", () => {
+    const limit = limitOf([...BASE, ...monthly("02", 30000, { merchant: "Side Gig" })]);
+    expect(limit).toMatchObject({ payer: "Employer", nextPayday: "2026-03-06", incomeCents: 230000 });
+    expect(rows(limit)).toContainEqual(["2026-03-02", "Side Gig", "income", 30000, true]);
+  });
+
+  it("breaks a tie between incomes by the earlier next date", () => {
+    const limit = limitOf([...monthly("10", 100000, { merchant: "Alpha" }), ...monthly("05", 100000, { merchant: "Beta" }), cafe()]);
+    expect(limit).toMatchObject({ payer: "Beta", periodStart: "2026-02-05", nextPayday: "2026-03-05" });
+  });
+
+  it("then breaks it by the smaller name", () => {
+    const limit = limitOf([...monthly("05", 100000, { merchant: "Zed" }), ...monthly("05", 100000, { merchant: "Able" }), cafe()]);
+    expect(limit.payer).toBe("Able");
+  });
+
+  it("prefers the larger income over an earlier one", () => {
+    const limit = limitOf([...monthly("10", 100001, { merchant: "Alpha" }), ...monthly("05", 100000, { merchant: "Beta" }), cafe()]);
+    expect(limit.payer).toBe("Alpha");
+  });
+
+  it("sorts items by date, kind, name and amount", () => {
+    const limit = limitOf([...BASE,
+      ...monthly("01", 30000, { merchant: "Aaa Gig" }),
+      ...monthly("01", -900, { merchant: "Zoo Pass" }),
+      ...monthly("01", -700, { merchant: "Bank Loan", category: "loan_payment" }),
+      ...series(["2025-12-01", "2026-01-01", "2026-02-01"], 800, { accountId: "sav", category: "transfer", merchant: "Aaa Save" }),
+      ...series(["2025-12-22", "2026-01-22"], -4000, { merchant: "Gym" }),
+      { date: "2026-02-22", cents: -3000, merchant: "Gym" },
+      { date: "2026-02-22", cents: -1000, merchant: "Gym" }]);
+    expect(rows(limit).map((r) => [r[0], r[1], r[3]])).toEqual([
+      ["2026-02-20", "Employer", 200000],
+      ["2026-02-22", "Gym", 1000],
+      ["2026-02-22", "Gym", 3000],
+      ["2026-03-01", "Aaa Gig", 30000],
+      ["2026-03-01", "Landlord", 120000],
+      ["2026-03-01", "Zoo Pass", 900],
+      ["2026-03-01", "Bank Loan", 700],
+      ["2026-03-01", "Aaa Save", 800],
+    ]);
+  });
+
+  it("is safe with a transaction id of constructor", () => {
+    const data = dataSet([...BASE, { date: "2026-02-22", cents: -700, merchant: "Odd" }, { date: "2026-02-22", cents: 900, accountId: "sav", merchant: "Interest" }]);
+    data.transactions[data.transactions.length - 2]!.id = "constructor";
+    data.transactions[data.transactions.length - 1]!.id = "toString";
+    expect(spendingLimit(data).limit).toMatchObject({ spentCents: 1200, savingsCents: 0 });
+  });
+
+  it("changes none of its inputs", () => {
+    const data = dataSet([...BASE, ...monthly("23", 40000, { accountId: "sav", category: "transfer", merchant: "To savings" })]);
+    const copy = structuredClone(data);
+    expect(spendingLimit(data).limit).not.toBeNull();
+    expect(data).toEqual(copy);
+  });
+});
+
+describe("savings", () => {
+  const into = (day: string, merchant: string, cents = 40000) => monthly(day, cents, { accountId: "sav", category: "transfer", merchant });
+
+  it("counts a monthly transfer into savings once when done", () => {
+    const limit = limitOf([...BASE, ...into("23", "To savings"), ...monthly("23", -40000, { merchant: "To savings", category: "transfer" })]);
+    expect(limit).toMatchObject({ savingsCents: 40000, spentCents: 500, billsCents: 120000, leftCents: 39500 });
+    expect(rows(limit).filter((r) => r[2] === "savings")).toEqual([["2026-02-23", "To savings", "savings", 40000, false]]);
+  });
+
+  it("counts one still to come", () => {
+    const limit = limitOf([...BASE,
+      ...series(["2025-11-27", "2025-12-27", "2026-01-27"], 10000, { accountId: "sav", category: "transfer", merchant: "Holiday fund" })]);
+    expect(limit).toMatchObject({ savingsCents: 10000, incomeCents: 200000, leftCents: 69500 });
+    expect(rows(limit)).toContainEqual(["2026-02-27", "Holiday fund", "savings", 10000, true]);
+  });
+
+  it("ignores a one-off transfer in, and transfers out", () => {
+    const limit = limitOf([...BASE,
+      { date: "2026-02-22", cents: 15000, accountId: "sav", category: "transfer", merchant: "Once" },
+      ...monthly("23", -5000, { accountId: "sav", category: "transfer", merchant: "Back out" }),
+      ...monthly("21", 7000, { accountId: "chk", category: "transfer", merchant: "Into checking" })]);
+    expect(limit).toMatchObject({ savingsCents: 0, spentCents: 500, incomeCents: 200000, leftCents: 79500 });
+    expect(limit.items).toHaveLength(2);
+  });
+});
+
+describe("assumptions", () => {
+  const withCard = (balance: number) => [account("chk", "checking"), account("sav", "savings"), account("card", "credit", balance), account("loan", "loan", -99999)];
+  const owes = "You owe $123.45 on credit cards now. Paying that down would leave less to spend.";
+  const later = (amount: string) => `Doesn't set money aside for ${amount} in bills and loan payments due in the 7 days from your next payday.`;
+
+  it("states credit card debt only when there is some", () => {
+    expect(limitOf(BASE, withCard(-12345)).assumptions[3]).toBe(owes);
+    for (const balance of [0, 12345]) {
+      expect(limitOf(BASE, withCard(balance)).assumptions.join(" ")).not.toContain("You owe");
+    }
+  });
+
+  it("states later bills due up to 6 days after the next payday", () => {
+    const limit = limitOf([...BASE, ...monthly("12", -6000, { merchant: "Water" })]);
+    expect(limit.assumptions.slice(-2)).toEqual([later("$60.00"), "Doesn't look at your account balances."]);
+    expect(limit.billsCents).toBe(120000);
+  });
+
+  it("leaves out a bill due 7 days after the next payday, and income", () => {
+    const limit = limitOf([...BASE, ...monthly("13", -6000, { merchant: "Water" }), ...monthly("08", 100, { merchant: "Side Gig" })]);
+    expect(limit.assumptions).toHaveLength(5);
+  });
+
+  it("adds up bills and loan payments, the next payday included", () => {
+    const limit = limitOf([...BASE,
+      ...monthly("06", -1000, { merchant: "On payday" }),
+      ...monthly("09", -30000, { merchant: "Lender", category: "loan_payment" })], withCard(-12345));
+    expect(limit.assumptions[3]).toBe(owes);
+    expect(limit.assumptions[5]).toBe(later("$310.00"));
+    expect(limit.assumptions).toHaveLength(7);
+  });
+});
