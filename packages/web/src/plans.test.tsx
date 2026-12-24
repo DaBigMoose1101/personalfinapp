@@ -269,7 +269,7 @@ describe("in the dashboard", () => {
     dataSet: "sample", revision, charts: [],
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
     transactions: [], categories: [], cashFlow: [{ month: "2026-12", inCents: 0, outCents: 100, netCents: -100 }], spending: [],
-    rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [budgetProposal], goalProposals: [], ...fields,
+    rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [budgetProposal], goalProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, ...fields,
   });
   let current: Overview;
   let posted: () => Response;

@@ -1,6 +1,7 @@
 // Reading a data set: the data behind the dashboard, the reports and the changes.
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
+import { cashForecast } from "@finapp/shared/forecast";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
 import { basename } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
@@ -178,7 +179,8 @@ export async function readPlans(
  * - budgets, goals, budgetProposals, goalProposals: readPlans(dir, the data set with the
  *   effective labels, the newest month of cashFlow or null);
  * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
- *   transactions: the sorted transactions, labels: effective }, spec) }.
+ *   transactions: the sorted transactions, labels: effective }, spec) };
+ * - forecast: cashForecast of the same accounts, transactions and effective labels.
  */
 export async function readOverview(dir: string): Promise<Overview> {
   const revision = currentRevision();
@@ -267,5 +269,6 @@ export async function readOverview(dir: string): Promise<Overview> {
     rules,
     ruleProposals,
     charts,
+    forecast: cashForecast({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
   };
 }

@@ -42,6 +42,7 @@ const OVERVIEW: Overview = {
   ],
   rules: [],
   ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null },
 };
 
 const many = (count: number): Overview => ({
@@ -268,5 +269,14 @@ describe("App loaded", () => {
     await loaded({ ...OVERVIEW, transactions: [], cashFlow: [], categories: [], spending: [] });
     expect(count()).toBe("0 transactions");
     expect(screen.queryByText("No transactions match your search.")).toBeNull();
+  });
+});
+
+describe("cash forecast", () => {
+  it("comes right after money in and out", async () => {
+    const { container } = await loaded();
+    const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent);
+    expect(headings[headings.indexOf("Money in and out") + 1]).toBe("Cash forecast");
+    expect(screen.getByText("Add a checking or savings account to see a forecast.")).toBeTruthy();
   });
 });
