@@ -18,7 +18,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Plaid sandbox: connect a bank, sync transactions and liabilities at launch, and a Sync button (008-plaid-sandbox)
 
 ## Planner
-- [ ] Proposals: the agent suggests budgets and goals, and the user approves, edits or rejects them in the dashboard
+- [x] Proposals: the agent suggests budgets and goals, and the user approves, edits or rejects them in the dashboard (009-proposals)
 - [ ] Recurring income and bill detection, and a cash flow forecast with visible assumptions
 - [ ] Daily and weekly spending limits, showing the numbers behind them
 - [ ] Debt payoff plans comparing highest rate first with smallest balance first

@@ -127,6 +127,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "009-proposals",
+      "title": "Proposals",
+      "branch": "factory/009-proposals",
+      "builder": "ad64ccb393afd6e71",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

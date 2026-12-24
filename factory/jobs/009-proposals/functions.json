@@ -1,0 +1,158 @@
+{
+ "functions": [
+  {
+   "id": "parse-dollars",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/money.ts"
+  },
+  {
+   "id": "spent-by-category",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/shared/src/plans.ts"
+  },
+  {
+   "id": "list-proposals",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/storage.ts"
+  },
+  {
+   "id": "list-rule-proposals",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/storage.ts"
+  },
+  {
+   "id": "read-plans",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/overview.ts"
+  },
+  {
+   "id": "propose-budget",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "propose-goal",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "approve-budget",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "approve-goal",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "reject-plan",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "remove-budget",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "remove-goal",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "plans-report",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/plans.ts"
+  },
+  {
+   "id": "apply-plan-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/change-api.ts"
+  },
+  {
+   "id": "clear-plans",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/server/src/sample.ts"
+  },
+  {
+   "id": "register-plan-tools",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/mcp/src/server.ts"
+  },
+  {
+   "id": "goal-summary",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/PlansSection.tsx"
+  },
+  {
+   "id": "budget-suggestion",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1,
+   "file": "packages/web/src/PlansSection.tsx"
+  },
+  {
+   "id": "goal-suggestion",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2,
+   "file": "packages/web/src/PlansSection.tsx"
+  },
+  {
+   "id": "budget-table",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/PlansSection.tsx"
+  },
+  {
+   "id": "goal-list",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/PlansSection.tsx"
+  },
+  {
+   "id": "plans-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0,
+   "file": "packages/web/src/PlansSection.tsx"
+  }
+ ]
+}
