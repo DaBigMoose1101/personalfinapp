@@ -415,6 +415,20 @@ describe("writeSampleData", () => {
     expect(await readFile(join(dataDir, "sample/categories.json"), "utf8")).toBe("[]\n");
   });
 
+  it("empties the sample set's budgets and goals only, and removes every kind of suggestion", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    await put("sample/budgets.json", '{"dining":100}');
+    await put("sample/goals.json", "damaged");
+    await put(`sample/proposals/${id}.json`, '{"kind":"budget","category":"dining","limitCents":1}');
+    await put("sandbox/budgets.json", "keep");
+    await writeSampleData(dataDir, "2026-12-22");
+    for (const name of ["budgets.json", "goals.json"]) {
+      expect(await readFile(join(dataDir, "sample", name), "utf8")).toBe("{}\n");
+    }
+    expect(await readdir(join(dataDir, "sample/proposals"))).toEqual([]);
+    expect(await readFile(join(dataDir, "sandbox/budgets.json"), "utf8")).toBe("keep");
+  });
+
   it("changes nothing for an invalid date", async () => {
     await put("sample/transactions/2001-01.jsonl", "old");
     await expect(writeSampleData(dataDir, "2026-02-30")).rejects.toThrow("today must be a date like 2026-12-31");

@@ -8,19 +8,19 @@ import { readLabelSources } from "./overview.ts";
 import { enqueue } from "./queue.ts";
 import {
   CATEGORIES_FILE,
-  deleteRuleProposal,
+  deleteProposal,
   LABELS_FILE,
   listRuleProposals,
   readDataFile,
   RULES_FILE,
   writeDataFile,
-  writeRuleProposal,
+  writeProposal,
 } from "./storage.ts";
 
 export const NO_MATCH = "No transaction has that merchant. Copy it exactly from list_transactions.";
 const RULE_EXISTS = "That rule already exists.";
 const NO_TRANSACTION = "That transaction no longer exists.";
-const NO_PROPOSAL = "That suggestion is no longer waiting.";
+export const NO_PROPOSAL = "That suggestion is no longer waiting.";
 const NO_RULE = "That rule no longer exists.";
 export const NO_CATEGORY = "No category has that name. Copy it exactly from get_categories.";
 const BAD_NAME = "A category needs 1 to 40 characters with a letter or number, and can't reuse a built-in name.";
@@ -112,7 +112,7 @@ export function labelTransactions(
  * - a waiting proposal (listRuleProposals) has this merchant and category: return its id, write
  *   nothing;
  * - else write a new proposal { kind: "rule", merchant, category } under randomUUID() with
- *   writeRuleProposal, and only then delete every other waiting proposal for that merchant.
+ *   writeProposal, and only then delete every other waiting proposal for that merchant.
  * Resolves to { status: WAITING, proposalId, matchingTransactions: matching,
  * changingTransactions: changing }.
  */
@@ -159,11 +159,11 @@ export function proposeRule(
     }
 
     const proposalId = randomUUID();
-    await writeRuleProposal(dir, proposalId, { kind: "rule", merchant: input.merchant, category: input.category });
+    await writeProposal(dir, proposalId, { kind: "rule", merchant: input.merchant, category: input.category });
 
     for (const p of proposals) {
       if (p.proposal.merchant === input.merchant) {
-        await deleteRuleProposal(dir, p.id);
+        await deleteProposal(dir, p.id);
       }
     }
 
@@ -230,7 +230,7 @@ export function approveRule(dir: string, id: string): Promise<void> {
     newRules[found.proposal.merchant] = found.proposal.category;
 
     await writeDataFile(dir, RULES_FILE, newRules);
-    await deleteRuleProposal(dir, id);
+    await deleteProposal(dir, id);
   });
 }
 
@@ -247,7 +247,7 @@ export function rejectRule(dir: string, id: string): Promise<void> {
       throw new ChangeError(404, NO_PROPOSAL);
     }
 
-    await deleteRuleProposal(dir, id);
+    await deleteProposal(dir, id);
   });
 }
 

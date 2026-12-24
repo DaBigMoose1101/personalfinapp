@@ -10,6 +10,7 @@ import { ChartsSection } from "./ChartsSection.tsx";
 import { ChatSection } from "./ChatSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { loadOverview, type LoadState } from "./load.ts";
+import { PlansSection } from "./PlansSection.tsx";
 import { RulesSection } from "./RulesSection.tsx";
 import { SaveStatus } from "./SaveStatus.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
@@ -32,6 +33,8 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      <AccountsSection accounts>, <CashFlowSection cashFlow>,
  *      <SpendingSection spending>,
  *      <ChartsSection charts={overview.charts} saving onChange>,
+ *      <PlansSection> with the four plan lists, the newest month of cashFlow or null, saving and
+ *      onChange,
  *      <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving onChange>,
  *      <CategoriesSection categories={overview.categories} saving onChange>,
  *      <TransactionsSection transactions accounts categories={overview.categories} saving onChange>.
@@ -67,6 +70,15 @@ function Dashboard({
           <CashFlowSection cashFlow={overview.cashFlow} />
           <SpendingSection spending={overview.spending} />
           <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
+          <PlansSection
+            budgetProposals={overview.budgetProposals}
+            goalProposals={overview.goalProposals}
+            budgets={overview.budgets}
+            goals={overview.goals}
+            month={overview.cashFlow[0]?.month ?? null}
+            saving={saving}
+            onChange={onChange}
+          />
           <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
           <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
           <TransactionsSection

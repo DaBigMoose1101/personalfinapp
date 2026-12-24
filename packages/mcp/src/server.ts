@@ -7,6 +7,9 @@ import {
   labelTransactionsInput,
   listChartsInput,
   moneyFlowInput,
+  plansInput,
+  proposeBudgetInput,
+  proposeGoalInput,
   proposeRuleInput,
   saveChartInput,
   transactionsInput,
@@ -35,7 +38,7 @@ const CATEGORY_WARNING =
   "`transfer`, `card_payment` and `loan_payment` take a transaction out of money in and out, so use them " +
   "only for moves between the user's own accounts.";
 
-/** What both changing tools are: they write, but never destroy, and repeating them changes nothing. */
+/** What labeling and suggesting tools are: they write, but never destroy, and repeating them changes nothing. */
 const CHANGES = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
 
 /** save_chart and remove_chart replace or delete what is there; only saving is safe to repeat. */
@@ -58,7 +61,11 @@ export const INSTRUCTIONS =
   "merchant, saying how many transactions each has and their amounts; ask about transactions without a merchant " +
   "by their description. After the user answers, label those transactions, and offer a rule with " +
   "propose_merchant_rule so the answer counts as their choice from then on. You can't create categories: the " +
-  "user adds them in the dashboard. Don't search the web for transactions.";
+  "user adds them in the dashboard. Don't search the web for transactions. " +
+  "Before suggesting a budget or a savings goal, call get_plans. Base a budget on several full months from " +
+  "get_money_flow. Amounts are dollar text such as \"450.00\". A suggestion does nothing until the user approves " +
+  "it in the dashboard, and they may change it first, so never say it is in effect. Suggesting the same category " +
+  "or goal name again replaces the waiting suggestion, and approval replaces the current plan.";
 
 const DESCRIPTIONS = {
   get_categories:
@@ -98,6 +105,20 @@ const DESCRIPTIONS = {
   list_charts:
     "The saved charts with their ids and settings, not their numbers. Use it to find the `chartId` of a chart " +
     "to change or remove.",
+  propose_budget:
+    "Suggests a monthly budget for one category. It does nothing until the user approves it in the dashboard, " +
+    "who may change the amount, so never say it is in effect. Call get_plans first, and base the limit on " +
+    'several full months from get_money_flow. `monthlyLimit` is dollar text such as "450.00". Suggesting the ' +
+    "same category again replaces the waiting suggestion, and approval replaces the current budget.",
+  propose_goal:
+    "Suggests a savings goal: a name, an amount and optionally a date to reach it by. It does nothing until the " +
+    "user approves it in the dashboard, who may change it, so never say it is in effect. Call get_plans first. " +
+    '`targetAmount` is dollar text such as "5000.00". Suggesting the same goal name again replaces the waiting ' +
+    "suggestion, and approval replaces the current goal.",
+  get_plans:
+    "The user's approved monthly budgets (with what was spent and is left in the newest month) and savings " +
+    "goals, and the suggestions still waiting for approval. Call it before suggesting a budget or goal. A " +
+    "suggestion that is no longer waiting and is not approved was rejected or replaced.",
 };
 
 /**
@@ -118,9 +139,24 @@ async function runTool(request: () => Promise<string>): Promise<CallToolResult> 
   }
 }
 
+// FACTORY:BEGIN register-plan-tools
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly ten
- * tools, each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
+ * Registers the three plan tools on `server`, exactly like the registrations in createMcpServer
+ * below (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations,
+ * _meta: RESULT_META } and a handler wrapped in runTool):
+ * - propose_budget: proposeBudgetInput, CHANGES, sendChange(dataDir, "propose-budget", args)
+ * - propose_goal: proposeGoalInput, CHANGES, sendChange(dataDir, "propose-goal", args)
+ * - get_plans: plansInput, { readOnlyHint: true }, fetchReport(dataDir, "plans", args)
+ * Reads nothing and contacts nothing while registering.
+ */
+function registerPlanTools(server: McpServer, dataDir: string): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END register-plan-tools
+
+/**
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly thirteen
+ * tools (three of them from registerPlanTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
  * <name>, args)):
@@ -163,5 +199,6 @@ export function createMcpServer(dataDir: string): McpServer {
     (args) => runTool(() => sendChange(dataDir, "save-chart", args)));
   server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
+  registerPlanTools(server, dataDir);
   return server;
 }

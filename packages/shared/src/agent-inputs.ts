@@ -2,7 +2,8 @@
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
 import { MAX_CHAT_TEXT } from "./chat.ts";
-import { categorySchema, chartFields, checkChartFields } from "./schemas.ts";
+import { parseDollars } from "./money.ts";
+import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, goalNameSchema } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -100,3 +101,30 @@ export type CategoriesInput = z.output<typeof categoriesInput>;
 export type TransactionsInput = z.output<typeof transactionsInput>;
 export type CashFlowInput = z.output<typeof cashFlowInput>;
 export type MoneyFlowInput = z.output<typeof moneyFlowInput>;
+
+/** Dollar text. refine, not transform, so the MCP JSON Schema still works; the server converts it. */
+const dollars = z.string().max(20).refine((value) => parseDollars(value) !== null);
+const budgetCategory = budgetCategorySchema.describe(
+  "A category name from get_categories; not income, transfer, card_payment or loan_payment",
+);
+const goalName = goalNameSchema.describe("What the goal is for, 1 to 60 characters of plain text");
+
+export const proposeBudgetInput = z.strictObject({
+  category: budgetCategory,
+  monthlyLimit: dollars.describe('The most to spend in a month, in dollars, such as "450.00"'),
+});
+export const proposeGoalInput = z.strictObject({
+  name: goalName,
+  targetAmount: dollars.describe('The amount to save, in dollars, such as "5000.00"'),
+  targetDate: date.optional().describe("When to have it by, YYYY-MM-DD, in the future; leave out for no date"),
+});
+export const plansInput = z.strictObject({});
+export const approveBudgetInput = z.strictObject({ id: z.uuid(), monthlyLimit: dollars });
+export const approveGoalInput = z.strictObject({ id: z.uuid(), targetAmount: dollars, targetDate: date.nullable() });
+export const removeBudgetInput = z.strictObject({ category: budgetCategorySchema });
+export const removeGoalInput = z.strictObject({ name: goalNameSchema });
+
+export type ProposeBudgetInput = z.output<typeof proposeBudgetInput>;
+export type ProposeGoalInput = z.output<typeof proposeGoalInput>;
+export type ApproveBudgetInput = z.output<typeof approveBudgetInput>;
+export type ApproveGoalInput = z.output<typeof approveGoalInput>;

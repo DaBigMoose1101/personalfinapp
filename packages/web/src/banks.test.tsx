@@ -17,7 +17,7 @@ const json = (value: unknown) => new Response(JSON.stringify(value));
 const text = (body: string, status: number) => new Response(body, { status });
 
 const EMPTY: Overview = {
-  revision: 1, dataSet: "sandbox", accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], charts: [],
+  revision: 1, dataSet: "sandbox", accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], charts: [],
 };
 const FULL: Overview = {
   ...EMPTY, revision: 2,

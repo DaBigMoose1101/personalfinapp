@@ -463,7 +463,7 @@ describe("ChatSection", () => {
 
 describe("App", () => {
   const overview: Overview = {
-    dataSet: "sample", revision: 1, charts: [], categories: [], cashFlow: [], spending: [], rules: [], ruleProposals: [], transactions: [],
+    dataSet: "sample", revision: 1, charts: [], categories: [], cashFlow: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], transactions: [],
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   };
 

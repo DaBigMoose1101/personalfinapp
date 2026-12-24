@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { cleanBankText } from "./bank-text.ts";
 import { CATEGORIES, MAX_CUSTOM_CATEGORIES, normalizeCategoryName } from "./categories.ts";
+import { MAX_PLAN_CENTS } from "./money.ts";
 
 export { CATEGORIES };
 
@@ -162,3 +163,39 @@ export function checkChartFields(value: ChartShape, ctx: z.RefinementCtx): void 
 /** charts/<uuid>.json: what one chart shows. The numbers are computed when it is read. */
 export const chartSpecSchema = z.strictObject(chartFields).superRefine(checkChartFields);
 export type ChartSpec = z.infer<typeof chartSpecSchema>;
+
+/** Categories nobody can budget for: money coming in, or moving between the user's accounts. */
+const NOT_SPENDING = ["income", "transfer", "card_payment", "loan_payment"];
+export const budgetCategorySchema = categorySchema.refine((value) => !NOT_SPENDING.includes(value));
+
+export const goalNameSchema = z
+  .string()
+  .min(1)
+  .max(60)
+  .refine((value) => cleanBankText(value) === value && value !== "__proto__");
+
+/** A budget's limit or a goal's amount. */
+const planCents = z.int().min(1).max(MAX_PLAN_CENTS);
+
+const goalFields = { targetCents: planCents, targetDate: date.nullable() };
+export const goalSchema = z.strictObject(goalFields);
+export type Goal = z.infer<typeof goalSchema>;
+
+/** budgets.json: category to monthly limit in cents. */
+export const budgetsSchema = z.record(budgetCategorySchema, planCents);
+/** goals.json: goal name to goal. */
+export const goalsSchema = z.record(goalNameSchema, goalSchema);
+
+export const budgetProposalSchema = z.strictObject({
+  kind: z.literal("budget"),
+  category: budgetCategorySchema,
+  limitCents: planCents,
+});
+export type BudgetProposal = z.infer<typeof budgetProposalSchema>;
+
+export const goalProposalSchema = z.strictObject({ kind: z.literal("goal"), name: goalNameSchema, ...goalFields });
+export type GoalProposal = z.infer<typeof goalProposalSchema>;
+
+/** proposals/<uuid>.json: any suggestion waiting for the user. */
+export const proposalSchema = z.discriminatedUnion("kind", [ruleProposalSchema, budgetProposalSchema, goalProposalSchema]);
+export type Proposal = z.infer<typeof proposalSchema>;

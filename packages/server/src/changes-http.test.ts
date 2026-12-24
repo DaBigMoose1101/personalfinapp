@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startServer, type RunningServer } from "./server.ts";
-import { ACCOUNTS_FILE, writeDataFile, writeRuleProposal, writeTransactions } from "./storage.ts";
+import { ACCOUNTS_FILE, writeDataFile, writeProposal, writeTransactions } from "./storage.ts";
 
 const TOKEN = "0f".repeat(32);
 const AGENT = "b2".repeat(32);
@@ -38,7 +38,7 @@ beforeEach(async () => {
     { id: "t1", accountId: "a1", date: "2026-02-01", amountCents: -100, description: "SHOP", merchant: "Shop", pending: false, pendingTransactionId: null },
   ]);
   await writeFile(join(dir, "rules.json"), '{"Old":"dining"}\n');
-  await writeRuleProposal(dir, ID, { kind: "rule", merchant: "Shop", category: "shopping" });
+  await writeProposal(dir, ID, { kind: "rule", merchant: "Shop", category: "shopping" });
   server = await startServer({ port: 0, webRoot: base, api: { token: TOKEN, agentToken: AGENT, dir } });
 });
 afterEach(async () => {

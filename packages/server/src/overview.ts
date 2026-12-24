@@ -4,11 +4,15 @@ import { chartData } from "@finapp/shared/charts";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
 import { basename } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
+import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
+  BUDGETS_FILE,
   CATEGORIES_FILE,
+  GOALS_FILE,
+  listProposals,
   LABELS_FILE,
   listCharts,
   listRuleProposals,
@@ -78,6 +82,30 @@ function dataSetOf(dir: string): Overview["dataSet"] {
   return basename(dir) === "sandbox" ? "sandbox" : "sample";
 }
 
+// FACTORY:BEGIN read-plans
+/**
+ * The budget and goal lists of an Overview, from BUDGETS_FILE, GOALS_FILE and listProposals(dir).
+ * `data` holds effective labels and `month` is the newest month with data, or null.
+ * - budgets: one { category, limitCents, spentCents } per entry of BUDGETS_FILE;
+ * - goals: one { name, targetCents, targetDate } per entry of GOALS_FILE;
+ * - budgetProposals: one { id, category, limitCents, spentCents, currentLimitCents } per proposal
+ *   of kind "budget"; currentLimitCents is the approved limit of that category or null;
+ * - goalProposals: one { id, name, targetCents, targetDate, current } per proposal of kind "goal";
+ *   current is the approved { targetCents, targetDate } of that name or null.
+ * spentCents is spentByCategory(data, month).get(category) ?? 0. Look records up with
+ * Object.hasOwn. budgets and budgetProposals are sorted by category, goals and goalProposals by
+ * name, with plain < (not localeCompare). Exactly those keys (no "kind"). Writes nothing; storage
+ * errors pass through.
+ */
+export async function readPlans(
+  dir: string,
+  data: DataSet,
+  month: string | null,
+): Promise<Pick<Overview, "budgets" | "goals" | "budgetProposals" | "goalProposals">> {
+  throw new Error("not implemented");
+}
+// FACTORY:END read-plans
+
 /**
  * Builds the Overview of one data set directory from readLabelSources(dir) and
  * listRuleProposals(dir), with labels = effectiveLabels(sources):
@@ -98,6 +126,8 @@ function dataSetOf(dir: string): Overview["dataSet"] {
  * Also:
  * - revision: currentRevision(), read BEFORE any file (the first statement), so a change made
  *   during the read causes one more refresh instead of being missed;
+ * - budgets, goals, budgetProposals, goalProposals: readPlans(dir, the data set with the
+ *   effective labels, the newest month of cashFlow or null);
  * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
  *   transactions: the sorted transactions, labels: effective }, spec) }.
  */
@@ -170,7 +200,14 @@ export async function readOverview(dir: string): Promise<Overview> {
     }, chart.spec),
   }));
 
+  const plans = await readPlans(
+    dir,
+    { accounts: sources.accounts, transactions: sortedTransactions, labels: effective },
+    cashFlow[0]?.month ?? null,
+  );
+
   return {
+    ...plans,
     revision,
     dataSet: dataSetOf(dir),
     accounts: sources.accounts,

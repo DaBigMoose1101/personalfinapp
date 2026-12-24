@@ -28,7 +28,7 @@ const overview = (revision: number, charts: OverviewChart[] = []): Overview => (
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 100, netCents: -100 }],
   spending: [],
   rules: [],
-  ruleProposals: [],
+  ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
 });
 
 /** What the server answers now; a test changes these. */

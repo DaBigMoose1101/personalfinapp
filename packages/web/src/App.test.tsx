@@ -41,7 +41,7 @@ const OVERVIEW: Overview = {
     { month: "2026-12", total: "$2,000.00", groups: [{ category: "dining", amount: "$2,000.00", share: "100.0%", count: 1 }] },
   ],
   rules: [],
-  ruleProposals: [],
+  ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
 };
 
 const many = (count: number): Overview => ({
@@ -156,7 +156,7 @@ describe("App states", () => {
   });
 
   it("says there are no accounts yet", async () => {
-    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: 1, charts: [] }));
+    fetchMock.mockImplementation(async () => json({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], revision: 1, charts: [] }));
     render(<App token={TOKEN} />);
     await screen.findByRole("heading", { level: 2, name: "No accounts yet" });
     expect(screen.getByText("Run npm run sample-data in the project folder, then reload this page.")).toBeTruthy();
