@@ -20,6 +20,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   propose_goal: "Suggested a goal",
   get_plans: "Looked at your budgets and goals",
   get_forecast: "Looked at your cash forecast",
+  get_spending_limit: "Looked at your spending limit",
 };
 
 /**

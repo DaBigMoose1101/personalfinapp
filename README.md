@@ -118,6 +118,22 @@ improves detection: rent, utilities, insurance, subscriptions and loan payments 
 amount than other bills and still be found. Quarterly and yearly bills aren't treated as recurring.
 Your agent can read the same figures with `get_forecast`.
 
+### Spending limit
+
+The dashboard shows how much you can still spend per day and per week until your next payday,
+with every number behind it. The pay period runs from the last payday of your largest recurring
+income to the day before the next one. What you can spend is the income for that period, minus
+bills, loan payments, your regular transfers into savings accounts and what you have already
+spent. It is divided by the days left until payday; the weekly figure is that daily figure for
+the next 7 days, or fewer if payday comes sooner. If the money is already committed, the limit is
+$0.00 and the shortfall is shown.
+
+It is an estimate from your newest transaction, not from today, and what it assumes is listed
+under it. Only recurring income counts. Bills due just after your next payday aren't set aside,
+but the amount due in that week is shown. Budgets, goals and account balances aren't used, and
+nothing is saved: the same detection as the cash forecast is used, so labeling your transactions
+corrects it. Your agent can read the same figures with `get_spending_limit`.
+
 ### Charts
 
 Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
@@ -135,7 +151,7 @@ app: charts, labels, categories, budgets, goals and suggestions. They appear wit
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's fourteen tools (listed below): it has no shell, can't read or
+your first message, with only the app's fifteen tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -157,10 +173,11 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with fourteen tools. Eight only read: the categories and your earlier
+The app has an MCP server with fifteen tools. Nine only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
-waiting (`get_plans`), and the recurring income and bills with a cash forecast (`get_forecast`).
+waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), and the spending limit
+until your next payday (`get_spending_limit`).
 Six change things:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice

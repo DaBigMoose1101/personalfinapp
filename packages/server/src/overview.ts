@@ -7,6 +7,7 @@ import { basename } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
+import { spendingLimit } from "@finapp/shared/spending-limit";
 import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
 import {
   ACCOUNTS_FILE,
@@ -180,7 +181,8 @@ export async function readPlans(
  *   effective labels, the newest month of cashFlow or null);
  * - charts: listCharts(dir) in sortCharts order, each { id, spec, data: chartData({ accounts,
  *   transactions: the sorted transactions, labels: effective }, spec) };
- * - forecast: cashForecast of the same accounts, transactions and effective labels.
+ * - forecast: cashForecast of the same accounts, transactions and effective labels;
+ * - spendingLimit: spendingLimit of that same data.
  */
 export async function readOverview(dir: string): Promise<Overview> {
   const revision = currentRevision();
@@ -270,5 +272,6 @@ export async function readOverview(dir: string): Promise<Overview> {
     ruleProposals,
     charts,
     forecast: cashForecast({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
+    spendingLimit: spendingLimit({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
   };
 }

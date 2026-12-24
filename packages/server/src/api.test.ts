@@ -100,6 +100,7 @@ describe("GET /api/overview", () => {
       rules: [],
       ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
       forecast: { asOf: "2026-02-01", recurring: [], unavailable: "short-history", forecast: null },
+      spendingLimit: { asOf: "2026-02-01", limit: null },
       revision: expect.any(Number),
       charts: [],
       dataSet: "sample",
@@ -120,7 +121,7 @@ describe("GET /api/overview", () => {
   it("gives empty arrays when there is no data directory", async () => {
     const server = await start({ token: TOKEN, dir: join(base, "none") });
     const reply = await send(server, "/api/overview", { headers: AUTH });
-    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, revision: expect.any(Number), charts: [], dataSet: "sample" });
+    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, revision: expect.any(Number), charts: [], dataSet: "sample" });
   });
 
   it("answers HEAD with no body", async () => {

@@ -8,6 +8,7 @@ import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
 import { cashForecast, type Cadence, type CashForecast, type Direction } from "./forecast.ts";
 import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
+import { spendingLimit, type LimitItem } from "./spending-limit.ts";
 import type { Account, Category, Label, Transaction } from "./schemas.ts";
 
 export type DataSet = { accounts: Account[]; transactions: Transaction[]; labels: Record<string, Label> };
@@ -109,6 +110,28 @@ export type ForecastReport = {
     lowest: { date: string; balance: string };
     upcoming: { date: string; direction: Direction; amount: string; untrusted: { name: string } }[];
     assumptions: string[];
+  };
+};
+
+/** The spending limit as the agent sees it: money as text, bank names only inside `untrusted`. */
+export type SpendingLimitReport = {
+  asOf: string | null;
+  limit: null | {
+    periodStart: string;
+    nextPayday: string;
+    daysLeft: number;
+    income: string;
+    bills: string;
+    debt: string;
+    savings: string;
+    spent: string;
+    left: string;
+    perDay: string;
+    perWeek: string;
+    shortfall: string;
+    items: { date: string; kind: LimitItem["kind"]; amount: string; expected: boolean; untrusted: { name: string } }[];
+    assumptions: string[];
+    untrusted: { payer: string };
   };
 };
 
@@ -580,5 +603,52 @@ export function forecastReport(data: DataSet): ForecastReport {
     unavailable: cf.unavailable,
     recurring,
     forecast,
+  };
+}
+
+/**
+ * spendingLimit(data) for the agent, with exactly the keys of SpendingLimitReport. asOf is copied.
+ * limit is null when spendingLimit's is null. Otherwise periodStart, nextPayday and daysLeft are
+ * copied; incomeCents -> income, billsCents -> bills, debtCents -> debt, savingsCents -> savings,
+ * spentCents -> spent, leftCents -> left (may be negative), perDayCents -> perDay, perWeekCents ->
+ * perWeek and shortfallCents -> shortfall, each as formatCents text. Each item, in order, is
+ * { date, kind, amount: formatCents(amountCents), expected, untrusted: { name } }. assumptions is a
+ * copy; payer appears only as untrusted: { payer }. No *Cents key and no name or payer outside
+ * `untrusted`. Changes none of its inputs.
+ */
+export function spendingLimitReport(data: DataSet): SpendingLimitReport {
+  const result = spendingLimit(data);
+
+  if (result.limit === null) {
+    return { asOf: result.asOf, limit: null };
+  }
+
+  const limit = result.limit;
+
+  return {
+    asOf: result.asOf,
+    limit: {
+      periodStart: limit.periodStart,
+      nextPayday: limit.nextPayday,
+      daysLeft: limit.daysLeft,
+      income: formatCents(limit.incomeCents),
+      bills: formatCents(limit.billsCents),
+      debt: formatCents(limit.debtCents),
+      savings: formatCents(limit.savingsCents),
+      spent: formatCents(limit.spentCents),
+      left: formatCents(limit.leftCents),
+      perDay: formatCents(limit.perDayCents),
+      perWeek: formatCents(limit.perWeekCents),
+      shortfall: formatCents(limit.shortfallCents),
+      items: limit.items.map((item) => ({
+        date: item.date,
+        kind: item.kind,
+        amount: formatCents(item.amountCents),
+        expected: item.expected,
+        untrusted: { name: item.name },
+      })),
+      assumptions: [...limit.assumptions],
+      untrusted: { payer: limit.payer },
+    },
   };
 }

@@ -120,6 +120,7 @@ export const proposeGoalInput = z.strictObject({
 });
 export const plansInput = z.strictObject({});
 export const forecastInput = z.strictObject({});
+export const spendingLimitInput = z.strictObject({});
 export const approveBudgetInput = z.strictObject({ id: z.uuid(), monthlyLimit: dollars });
 export const approveGoalInput = z.strictObject({ id: z.uuid(), targetAmount: dollars, targetDate: date.nullable() });
 export const removeBudgetInput = z.strictObject({ category: budgetCategorySchema });

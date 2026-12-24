@@ -45,7 +45,7 @@ afterEach(async () => {
 describe("get_forecast", () => {
   it("is a read tool that says how to use its figures, and gets the forecast with names only inside untrusted", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(14);
+    expect(tools).toHaveLength(15);
     const tool = tools.find((t) => t.name === "get_forecast")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
     for (const part of ["estimate", "main assumptions", "positive", "`direction`", "Labeling bills"]) {

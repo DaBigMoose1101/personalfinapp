@@ -344,7 +344,7 @@ describe("ChatLog", () => {
     expect(log.querySelector(".chat-agent .chat-author")!.textContent).toBe("Claude");
     const lines = [...log.querySelectorAll(".chat-tool")].map((p) => p.textContent);
     expect(lines).toEqual(AGENT_TOOL_NAMES.map((name) => TOOL_PHRASES[name]));
-    expect(new Set(lines).size).toBe(14);
+    expect(new Set(lines).size).toBe(15);
     expect(lines).toContain("Looked at your accounts");
     expect(lines).toContain("Saved a chart");
   });
@@ -463,7 +463,7 @@ describe("ChatSection", () => {
 
 describe("App", () => {
   const overview: Overview = {
-    dataSet: "sample", revision: 1, charts: [], categories: [], cashFlow: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], transactions: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null },
+    dataSet: "sample", revision: 1, charts: [], categories: [], cashFlow: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], transactions: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   };
 

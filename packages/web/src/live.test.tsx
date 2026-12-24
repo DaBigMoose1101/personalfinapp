@@ -29,7 +29,7 @@ const overview = (revision: number, charts: OverviewChart[] = []): Overview => (
   spending: [],
   rules: [],
   ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
-  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null },
+  forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
 });
 
 /** What the server answers now; a test changes these. */
