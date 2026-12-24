@@ -239,6 +239,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "016-data-export",
+      "title": "Export to CSV or Excel",
+      "branch": "factory/016-data-export",
+      "builder": "a1922727554b9131b",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

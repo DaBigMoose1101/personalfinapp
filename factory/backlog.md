@@ -26,7 +26,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Custom metrics from definition files, proposed by the agent or added by the user, without new code (015-custom-metrics)
 
 ## Data in and out
-- [ ] Export any data set to CSV or Excel, from the dashboard and through an MCP tool
+- [x] Export any data set to CSV or Excel, from the dashboard and through an MCP tool (016-data-export)
 - [ ] Import transactions from CSV, then PDF statements, for banks Plaid can't reach
 
 ## Real use
