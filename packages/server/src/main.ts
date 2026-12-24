@@ -5,8 +5,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
 import { startClaude } from "./agent-process.ts";
+import { createBanks, type Banks } from "./banks.ts";
 import { createChat, type Chat } from "./chat.ts";
-import { parsePort, resolveDataDir } from "./config.ts";
+import { parseDataSet, parsePort, resolveDataDir } from "./config.ts";
+import { createPlaidClient, type PlaidClient } from "./plaid-client.ts";
+import { PlaidSetupError, readPlaidKeys } from "./plaid-files.ts";
 import { startServer, type RunningServer } from "./server.ts";
 import { dataSetDir, readDataFile, writeDataFile, type DataFile } from "./storage.ts";
 
@@ -47,22 +50,60 @@ function createAppChat(dataDir: string): Chat {
 }
 
 /**
- * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await
- * chat.close() (ends Claude's processes); await server.close().
+ * The banks of sandbox mode. configDir = join(home, ".config", "personalfinapp"), dir =
+ * dataSetDir(dataDir, "sandbox"). Reads the keys with readPlaidKeys(configDir): success gives
+ * client = createPlaidClient({ keys }) and setup null; a PlaidSetupError gives client null and
+ * setup = its message (any other error rejects). Returns createBanks({ client, setup, dir,
+ * configDir }). Never passes baseUrl.
  */
-async function stopApp(chat: Chat, server: RunningServer, dataDir: string, agentToken: string): Promise<void> {
+async function createAppBanks(dataDir: string, home: string): Promise<Banks> {
+  const configDir = join(home, ".config", "personalfinapp");
+  const dir = dataSetDir(dataDir, "sandbox");
+
+  let client: PlaidClient | null = null;
+  let setup: string | null = null;
+
+  try {
+    const keys = await readPlaidKeys(configDir);
+    client = createPlaidClient({ keys });
+  } catch (err) {
+    if (err instanceof PlaidSetupError) {
+      setup = err.message;
+    } else {
+      throw err;
+    }
+  }
+
+  return createBanks({ client, setup, dir, configDir });
+}
+
+/**
+ * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await
+ * chat.close() (ends Claude's processes); await banks?.close(); await server.close().
+ */
+async function stopApp(
+  chat: Chat,
+  banks: Banks | undefined,
+  server: RunningServer,
+  dataDir: string,
+  agentToken: string,
+): Promise<void> {
   await removeAgentSession(dataDir, agentToken);
   await chat.close();
+  await banks?.close();
   await server.close();
 }
 
 /**
  * The program behind `npm start`. Reads process.env.FINAPP_PORT with parsePort, then
- * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()). Takes the web root to be
+ * process.env.FINAPP_DATA_DIR with resolveDataDir(value, homedir()), then process.env.FINAPP_DATA_SET
+ * with parseDataSet. In sandbox mode the banks are createAppBanks(dataDir, homedir()); in sample
+ * mode there are none and no Plaid file is read. After printing the address, sync({ refresh: false })
+ * is started if the banks need no setup. Takes the web root to be
  * packages/web/dist located relative to this file (not the working directory):
  * fileURLToPath(new URL("../../web/dist", import.meta.url)). Makes two different tokens for this
  * launch, each with randomBytes(32).toString("hex"): the dashboard token and the agent token.
- * Starts the server with api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), chat },
+ * Starts the server with api: { token, agentToken, dir: dataSetDir(dataDir, dataSet), chat, banks },
  * where chat is createAppChat(dataDir). It starts Claude only when a message is sent.
  * Once it is listening, writes { port: server.port, token: agentToken } with
  * writeDataFile(dataDir, AGENT_SESSION_FILE, ...). If that fails, closes the server, prints
@@ -79,15 +120,17 @@ async function main(): Promise<void> {
     const webRoot = fileURLToPath(new URL("../../web/dist", import.meta.url));
     const port = parsePort(process.env.FINAPP_PORT);
     const dataDir = resolveDataDir(process.env.FINAPP_DATA_DIR, homedir());
+    const dataSet = parseDataSet(process.env.FINAPP_DATA_SET);
     const token = randomBytes(32).toString("hex");
     const agentToken = randomBytes(32).toString("hex");
 
     const chat = createAppChat(dataDir);
+    const banks = dataSet === "sandbox" ? await createAppBanks(dataDir, homedir()) : undefined;
 
     const server = await startServer({
       port,
       webRoot,
-      api: { token, agentToken, dir: dataSetDir(dataDir, "sample"), chat },
+      api: { token, agentToken, dir: dataSetDir(dataDir, dataSet), chat, banks },
     });
 
     try {
@@ -100,7 +143,7 @@ async function main(): Promise<void> {
     }
 
     const handleSignal = async () => {
-      await stopApp(chat, server, dataDir, agentToken);
+      await stopApp(chat, banks, server, dataDir, agentToken);
       process.exit(0);
     };
 
@@ -108,6 +151,8 @@ async function main(): Promise<void> {
     process.once("SIGTERM", handleSignal);
 
     console.log(`Personal Finance is running at ${server.url}/#token=${token}`);
+
+    if (banks && banks.state().setup === null) banks.sync({ refresh: false });
   } catch (error) {
     if (error instanceof Error) {
       process.stderr.write(error.message + "\n");

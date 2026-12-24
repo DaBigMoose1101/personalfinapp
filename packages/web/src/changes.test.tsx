@@ -23,7 +23,7 @@ const spent = (month: string, total: string, category: "dining" | "travel" | nul
 });
 
 const BEFORE: Overview = {
-  revision: 1,
+  dataSet: "sample", revision: 1,
   charts: [],
   accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   transactions: [tx(1), tx(2, { category: null, merchant: null, description: "" })],

@@ -2,6 +2,7 @@
 import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
 import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
+import { basename } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
@@ -68,6 +69,13 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
     if (a.id > b.id) return 1;
     return 0;
   });
+}
+
+/**
+ * The data set a directory holds: "sandbox" if basename(dir) is "sandbox", else "sample".
+ */
+function dataSetOf(dir: string): Overview["dataSet"] {
+  return basename(dir) === "sandbox" ? "sandbox" : "sample";
 }
 
 /**
@@ -164,6 +172,7 @@ export async function readOverview(dir: string): Promise<Overview> {
 
   return {
     revision,
+    dataSet: dataSetOf(dir),
     accounts: sources.accounts,
     transactions: overviewTransactions,
     cashFlow,

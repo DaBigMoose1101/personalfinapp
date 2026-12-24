@@ -434,3 +434,28 @@ rect.series-net,
 .chat-log:empty { border: 0; padding: 0; }
 .chat form, .chat-working, .chat-error { margin-top: 0.75rem; }
 .chat-working p { margin: 0; }
+
+/* The next note or card must not butt against the bank list. */
+.banks {
+  margin-bottom: 2rem;
+}
+
+.bank-actions,
+.bank-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.bank-link p {
+  flex-basis: 100%;
+}
+
+/* A long message wraps instead of widening the page. */
+.banks-setup,
+.banks-error {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 import type { Account } from "@finapp/shared/schemas";
 import { afterEach, describe, expect, it } from "vitest";
-import { categoryLabel, formatBalance, formatDay, formatMonth } from "./format.ts";
+import { categoryLabel, formatBalance, formatDateTime, formatDay, formatMonth } from "./format.ts";
 
 const zone = process.env.TZ;
 afterEach(() => {
@@ -51,5 +51,13 @@ describe("formatBalance", () => {
 describe("categoryLabel with the user's own categories", () => {
   it("shows their names unchanged", () => {
     for (const name of ["kids", "my_stuff", "constructor"]) expect(categoryLabel(name)).toBe(name);
+  });
+});
+
+describe("formatDateTime", () => {
+  it.each(["UTC", "Pacific/Kiritimati", "Pacific/Pago_Pago"])("shows local time in the dashboard's style in %s", (tz) => {
+    process.env.TZ = tz;
+    expect(formatDateTime(new Date(2026, 11, 23, 15, 4, 5).toISOString())).toMatch(/^Dec 23, 2026, 3:04\sPM$/);
+    expect(formatDateTime(new Date(2026, 0, 1, 0, 0).toISOString())).toMatch(/^Jan 1, 2026, 12:00\sAM$/);
   });
 });

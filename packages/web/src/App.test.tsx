@@ -18,7 +18,7 @@ const tx = (n: number, fields: Partial<OverviewTransaction> = {}): OverviewTrans
 });
 
 const OVERVIEW: Overview = {
-  revision: 1,
+  dataSet: "sample", revision: 1,
   charts: [],
   accounts: [
     account("chk", "Everyday", "checking", 123456),

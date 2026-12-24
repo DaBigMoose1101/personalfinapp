@@ -57,10 +57,11 @@ async function freePort(): Promise<number> {
 /** A data directory that does not exist, inside the temporary project. */
 const dataDir = (project: string) => join(project, "data");
 
-function run(project: string, port: string, data = dataDir(project)) {
+function run(project: string, port: string, data = dataDir(project), extra: Record<string, string> = {}) {
   const child = spawn(process.execPath, [join(project, "packages", "server", "src", "main.ts")], {
     cwd: tmpdir(), // not the project: the web root must not depend on the working directory
-    env: { ...process.env, FINAPP_PORT: port, FINAPP_DATA_DIR: data, NODE_OPTIONS: "" },
+    // HOME is inside the temporary project, so no test ever reads the real one.
+    env: { ...process.env, HOME: join(project, "home"), FINAPP_PORT: port, FINAPP_DATA_DIR: data, FINAPP_DATA_SET: "", NODE_OPTIONS: "", ...extra },
   });
   children.push(child);
   const out = { stdout: "", stderr: "" };
@@ -141,7 +142,7 @@ describe("main", () => {
     const url = `http://127.0.0.1:${first.port}/api/overview`;
     const reply = await fetch(url, { headers: { Authorization: `Bearer ${first.token}` } });
     expect(reply.status).toBe(200);
-    expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: 1, charts: [] });
+    expect(await reply.json()).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: 1, charts: [], dataSet: "sample" });
     const other = await fetch(url, { headers: { Authorization: `Bearer ${second.token}` } });
     expect(other.status).toBe(401);
     expect(await readdir(dataDir(built))).toEqual(["agent-session.json"]);
@@ -223,5 +224,75 @@ describe("main", () => {
 
   it("reports a relative FINAPP_DATA_DIR", async () => {
     await expectFailure(built, String(await freePort()), "FINAPP_DATA_DIR must be an absolute path", "data");
+  });
+
+  async function start(extra: Record<string, string>) {
+    const port = await freePort();
+    const running = run(built, String(port), dataDir(built), extra);
+    await running.ready;
+    const token = running.out.stdout.trim().split("#token=")[1] ?? "";
+    const get = async (path: string) => {
+      const reply = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+      return { status: reply.status, text: await reply.text() };
+    };
+    return { ...running, port, get };
+  }
+
+  it("starts in sandbox mode without keys and shows the setup message", async () => {
+    await rm(dataDir(built), { recursive: true, force: true });
+    const app = await start({ FINAPP_DATA_SET: "sandbox" });
+    try {
+      expect(app.out.stdout).toMatch(line(app.port));
+      expect(JSON.parse((await app.get("/api/overview")).text)).toMatchObject({ dataSet: "sandbox", accounts: [] });
+      expect(JSON.parse((await app.get("/api/banks")).text)).toMatchObject({
+        status: "idle",
+        setup: "Add PLAID_CLIENT_ID and PLAID_SECRET to ~/.config/personalfinapp/.env, then restart the app.",
+      });
+      app.child.kill("SIGTERM");
+      expect(await app.exit).toBe(0);
+      expect(app.out.stderr).toBe("");
+    } finally {
+      await rm(dataDir(built), { recursive: true, force: true });
+    }
+  });
+
+  it("reads the keys from HOME in sandbox mode without printing or storing them", async () => {
+    const config = join(built, "home", ".config", "personalfinapp");
+    await mkdir(config, { recursive: true });
+    await writeFile(join(config, ".env"), "PLAID_CLIENT_ID=MARK-id\nPLAID_SECRET=MARK-secret\n", { mode: 0o600 });
+    try {
+      const app = await start({ FINAPP_DATA_SET: "sandbox" });
+      const banks = await app.get("/api/banks");
+      expect(JSON.parse(banks.text)).toMatchObject({ setup: null, banks: [], status: "idle" });
+      expect(banks.text + app.out.stdout + app.out.stderr).not.toContain("MARK");
+      app.child.kill("SIGINT");
+      expect(await app.exit).toBe(0);
+    } finally {
+      await rm(join(built, "home"), { recursive: true, force: true });
+      await rm(dataDir(built), { recursive: true, force: true });
+    }
+  });
+
+  it("serves sample data by default and ignores a .env in HOME", async () => {
+    const config = join(built, "home", ".config", "personalfinapp");
+    await mkdir(config, { recursive: true });
+    await writeFile(join(config, ".env"), "MARK", { mode: 0o644 });
+    try {
+      const app = await start({});
+      expect(JSON.parse((await app.get("/api/overview")).text)).toMatchObject({ dataSet: "sample" });
+      expect((await app.get("/api/banks")).status).toBe(404);
+      app.child.kill("SIGTERM");
+      expect(await app.exit).toBe(0);
+      expect(app.out.stderr).toBe("");
+    } finally {
+      await rm(join(built, "home"), { recursive: true, force: true });
+    }
+  });
+
+  it("reports an invalid FINAPP_DATA_SET", async () => {
+    const { out, exit } = run(built, String(await freePort()), dataDir(built), { FINAPP_DATA_SET: "production" });
+    expect(await exit).toBe(1);
+    expect(out.stderr).toBe("FINAPP_DATA_SET must be sample or sandbox\n");
+    expect(out.stdout).toBe("");
   });
 });

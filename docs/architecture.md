@@ -158,6 +158,33 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 There is no operating system sandbox: the process runs as the user, so a flaw in Claude Code
 itself isn't covered.
 
+## Banks
+
+`FINAPP_DATA_SET` is `sample` (the default) or `sandbox`. Only in sandbox mode does the app read
+Plaid files or contact Plaid; in sample mode the bank routes are 404. These routes need the
+dashboard's token, and each replies with the bank state (never a token):
+
+| Route | Body |
+|---|---|
+| `GET /api/banks` | none |
+| `POST /api/banks/connect` | `{}` |
+| `POST /api/banks/cancel` | `{}` |
+| `POST /api/banks/sync` | `{}` |
+
+Two files are in `~/.config/personalfinapp`, outside the data directory: `.env` with the keys,
+which the user creates with mode 600, and `plaid-items.sandbox.json` with each bank's access
+token, written with mode 600.
+
+**Connecting** uses Plaid Hosted Link: Plaid's page opens in its own tab, so no Plaid script runs
+in the dashboard and the Content-Security-Policy stays strict. The server asks
+`/link/token/get` every 2 seconds, for at most 30 minutes, then exchanges the public token.
+
+**Syncing** reads accounts, `/transactions/sync` and liabilities, then writes labels,
+transactions, accounts and debts, and last the sync state, so repeating an interrupted sync
+repairs it. Plaid's categories are used only for moves between the user's accounts (card
+payments, loan payments and transfers). They are stored as agent labels, which the agent, a rule
+or the user can replace.
+
 ## Planning rules
 
 - **Transfers:** moves between the user's own accounts, including credit card payments,

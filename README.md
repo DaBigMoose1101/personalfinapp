@@ -20,7 +20,7 @@ npm test      # type check, then run the tests
 
 Run `npm run sample-data` first, then `npm start`, and open the full link it prints, including
 the part after `#`. The link changes at each launch and gives access to the data, so don't share
-it. The dashboard shows only the sample set.
+it. It shows the sample set unless you choose the Plaid sandbox (below).
 
 The server listens only on this computer, at `http://127.0.0.1:4827` by default. Set
 `FINAPP_PORT` to a number from 1024 to 65535 to use another port, for example
@@ -30,6 +30,49 @@ Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAP
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
 transaction months, clears suggestions waiting for approval, and removes your charts.
+
+### Try the bank connection with Plaid's sandbox
+
+The sandbox has made-up test banks, so no real bank or money is involved.
+
+1. Sign up at [dashboard.plaid.com](https://dashboard.plaid.com) and copy your `client_id` and
+   your **sandbox** secret from the keys page.
+2. Create the key file, readable only by you:
+
+   ```sh
+   mkdir -p -m 700 ~/.config/personalfinapp
+   (umask 077; touch ~/.config/personalfinapp/.env)
+   chmod 600 ~/.config/personalfinapp/.env
+   ```
+
+   Open it in an editor and add:
+
+   ```
+   PLAID_CLIENT_ID=your-client-id
+   PLAID_SECRET=your-sandbox-secret
+   ```
+
+3. Run `FINAPP_DATA_SET=sandbox npm start` and open the link it prints.
+4. Press "Connect a bank", then "Continue to Plaid". Pick any test bank and sign in with
+   `user_good` / `pass_good`. Come back to the dashboard; the accounts appear by themselves.
+
+The app syncs each time it starts and when you press "Sync", which also asks Plaid to check the
+bank again. Plaid does that in the background, so very new transactions may arrive at the next
+sync. Card payments and transfers between accounts are labeled from Plaid's categories, so they
+aren't counted as spending; you can change those labels like any other.
+
+What is stored where:
+
+- `~/.config/personalfinapp/.env`: your Plaid keys. The app reads them from this file only,
+  never from environment variables.
+- `~/.config/personalfinapp/plaid-items.sandbox.json`: one access token per connected bank, in
+  plain text, readable only by you.
+- `~/.local/share/personalfinapp/sandbox/`: accounts, transactions, debts, labels and how far
+  each bank has been synced. No keys or tokens.
+
+Not yet possible: disconnecting a bank, signing in to it again, or connecting a second login at
+the same bank. To start over, stop the app, then delete both the `sandbox` folder in the data
+directory and `plaid-items.sandbox.json`.
 
 ### Label your spending
 
@@ -99,7 +142,7 @@ in the dashboard or a rule you approved. An answer you give in the chat is saved
 agent's label, so approve the rule it offers if you want it remembered. The app looks nothing
 up on the web.
 
-It serves the sample set only. To connect Claude
+It serves whichever set the running app uses. To connect Claude
 Code, replace `<project>` with this folder's full path:
 
 ```sh

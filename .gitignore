@@ -3,5 +3,6 @@ node_modules/
 factory/local/usage.jsonl
 __pycache__/
 dist/
-.env
+.env*
+!.env.example
 agent/.claude/settings.local.json

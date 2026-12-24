@@ -101,6 +101,7 @@ describe("GET /api/overview", () => {
       ruleProposals: [],
       revision: expect.any(Number),
       charts: [],
+      dataSet: "sample",
     });
   });
 
@@ -118,7 +119,7 @@ describe("GET /api/overview", () => {
   it("gives empty arrays when there is no data directory", async () => {
     const server = await start({ token: TOKEN, dir: join(base, "none") });
     const reply = await send(server, "/api/overview", { headers: AUTH });
-    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: expect.any(Number), charts: [] });
+    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], revision: expect.any(Number), charts: [], dataSet: "sample" });
   });
 
   it("answers HEAD with no body", async () => {
