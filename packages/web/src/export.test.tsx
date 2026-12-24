@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // Spec 016, AC10: the Export section.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ExportSection } from "./ExportSection.tsx";
@@ -79,6 +81,11 @@ describe("ExportSection", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(button().getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("leaves space between the controls and the folder note", () => {
+    const styles = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    expect(styles).toMatch(/\.export-form \{[^}]*margin-bottom: 0\.75rem;[^}]*\}/);
   });
 
   it("downloads each option under its file name, then removes the link and revokes the URL", async () => {
