@@ -295,10 +295,10 @@ function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRo
  * Call the hooks before returning null.
  */
 function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportSummary[]; accounts: Account[]; saving: boolean; onRemove: (importId: string) => void }): ReactElement | null {
-  if (imports.length === 0) return null;
-
   const [asking, setAsking] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState<string | null>(null);
+
+  if (imports.length === 0) return null;
 
   return (
     <>
@@ -390,7 +390,8 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
  *    transactions were found in that file."; over MAX_IMPORT_ROWS: "That file has more than 5,000
  *    transactions. Split it into smaller files.". skippedText(skippedLines), if not "", in a
  *    <p className="note">. With rows and no problem: <p>{summaryText(preview)}</p>, PreviewTable
- *    and <button type="button">Import <n> transactions</button> (n = ticked rows, "1 transaction"
+ *    and, in its own <div className="import-form import-submit"> so it never touches "Show more",
+ *    <button type="button">Import <n> transactions</button> (n = ticked rows, "1 transaction"
  *    for one; aria-disabled "true" while saving).
  *    preview = previewRows(rows, existing, edits), existing = the overview's transactions of the
  *    selected account (none when new) except ids starting "import-<importId>-".
@@ -584,9 +585,11 @@ export function ImportSection({ token, overview, saving, onChange, onLocked }: {
                   return next;
                 });
               }} onMore={() => setShown((s) => s + PAGE)} />
-              <button type="button" aria-disabled={saving ? "true" : undefined} onClick={handleImport}>
-                Import {tickedCount} {transactionWord}
-              </button>
+              <div className="import-form import-submit">
+                <button type="button" aria-disabled={saving ? "true" : undefined} onClick={handleImport}>
+                  Import {tickedCount} {transactionWord}
+                </button>
+              </div>
             </>
           )}
         </>

@@ -402,7 +402,11 @@ describe("review round 1", () => {
     expect(within(table()).getByRole("columnheader", { name: "Amount" }).className).toBe("amount");
     const row = table().querySelector("tbody tr")!;
     expect([row.children[1]!.className, row.children[2]!.className]).toEqual(["date", "name-cell"]);
-    expect(q().getByRole("button", { name: "Show more" }).closest(".table-scroll")).toBeNull();
+    const more = q().getByRole("button", { name: "Show more" });
+    expect(more.closest(".table-scroll")).toBeNull();
+    const submitRow = importButton()!.parentElement!;
+    expect(submitRow.className).toBe("import-form import-submit");
+    expect(submitRow.contains(more)).toBe(false);
     await pick("%PDF-1.4", "s.pdf");
     expect(box("Statement end date").closest(".import-form")).not.toBeNull();
     spaced();

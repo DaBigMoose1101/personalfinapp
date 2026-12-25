@@ -73,14 +73,12 @@ export function parseStatementAmount(text: string): ParsedAmount | null {
   let amountPart = explicit !== null ? s.slice(0, -2).trimEnd() : s;
 
   // Handle "$" - must be at the very start, or right after a leading sign or "("
-  let dollarUsed = false;
   if (amountPart.includes("$")) {
     const dollarIndex = amountPart.indexOf("$");
     const validDollarPos = dollarIndex === 0
       || (dollarIndex === 1 && (amountPart[0] === "+" || amountPart[0] === "-" || amountPart.charCodeAt(0) === 0x2212 || amountPart[0] === "("));
     if (!validDollarPos) return null;
     amountPart = amountPart.replace("$", "");
-    dollarUsed = true;
   }
 
   // Check for signs - at most one sign type allowed

@@ -556,3 +556,7 @@ rect.series-net,
 .import-form select {
   max-width: 100%;
 }
+
+.import-submit {
+  margin-top: 0.75rem;
+}
