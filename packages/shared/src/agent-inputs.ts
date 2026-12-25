@@ -1,9 +1,11 @@
 // The inputs of the tools and of the dashboard's changes. The MCP server and the local server
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
+import { cleanBankText } from "./bank-text.ts";
 import { MAX_CHAT_TEXT } from "./chat.ts";
 import { EXPORT_DATA_SETS, EXPORT_FORMATS } from "./export.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
+import { MAX_IMPORT_ROWS } from "./statement.ts";
 import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, checkMetricFields, goalNameSchema, metricFields, metricSpecSchema } from "./schemas.ts";
 
 const date = z.iso.date();
@@ -174,3 +176,35 @@ export const exportInput = z.strictObject({
   format: z.enum(EXPORT_FORMATS).default("csv").describe('"csv", or "xlsx" for Excel'),
 });
 export type ExportInput = z.output<typeof exportInput>;
+
+/** A name typed for an imported account: already what cleanBankText would make it. */
+const importName = z.string().min(1).max(60).refine((value) => cleanBankText(value) === value);
+const importCents = z.int().min(-1_000_000_000).max(1_000_000_000);
+const importRow = z.strictObject({
+  date: date.refine((value) => value >= "1990-01-01"),
+  description: z.string().refine((value) => Array.from(value).length <= 200),
+  amountCents: importCents.refine((value) => value !== 0),
+});
+
+/** Lowercase only: ids are built from it, and listImports matches lowercase. */
+const importId = z.uuid().refine((value) => value === value.toLowerCase());
+
+/** POST /api/import/save. */
+export const saveImportInput = z.strictObject({
+  importId,
+  account: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("existing"), id: z.string().min(1).max(200), balanceCents: importCents.nullable() }),
+    z.strictObject({
+      kind: z.literal("new"),
+      name: importName,
+      institution: importName,
+      type: z.enum(["checking", "savings", "credit", "loan"]),
+      balanceCents: importCents,
+    }),
+  ]),
+  rows: z.array(importRow).min(1).max(MAX_IMPORT_ROWS),
+});
+export type SaveImportInput = z.infer<typeof saveImportInput>;
+
+/** POST /api/import/remove. */
+export const removeImportInput = z.strictObject({ importId });

@@ -1,5 +1,6 @@
 import { APP_NAME } from "@finapp/shared";
 import type { Overview } from "@finapp/shared/overview";
+import { isImportedAccount } from "@finapp/shared/statement";
 import { useEffect, useState, type ReactElement } from "react";
 import { AccountsSection } from "./AccountsSection.tsx";
 import { BanksSection } from "./BanksSection.tsx";
@@ -12,6 +13,7 @@ import { CostCutsSection } from "./CostCutsSection.tsx";
 import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
 import { ExportSection } from "./ExportSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
+import { ImportSection } from "./ImportSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { MetricsSection } from "./MetricsSection.tsx";
 import { loadOverview, type LoadState } from "./load.ts";
@@ -23,8 +25,35 @@ import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
 /**
- * The loaded data, as a fragment with two children, always in these two places so that
- * BanksSection keeps its state when the first accounts arrive:
+ * The note saying what is made up. No account passes isImportedAccount:
+ * "Showing sample data. These accounts and transactions are made up." or, when overview.dataSet is
+ * "sandbox", "Showing Plaid sandbox data. These banks and transactions are made up.".
+ * With an imported account: "Showing sample data. The accounts and transactions are made up, except
+ * those you imported. Running npm run sample-data deletes your imports." or, in sandbox,
+ * "Showing Plaid sandbox data. These banks and transactions are made up, except those you
+ * imported.". Each is one line, with single spaces.
+ */
+function dataNote(overview: Overview): string {
+  const hasImported = overview.accounts.some((a) => isImportedAccount(a.id));
+  const isSandbox = overview.dataSet === "sandbox";
+
+  if (hasImported) {
+    if (isSandbox) {
+      return "Showing Plaid sandbox data. These banks and transactions are made up, except those you imported.";
+    }
+    return "Showing sample data. The accounts and transactions are made up, except those you imported. Running npm run sample-data deletes your imports.";
+  }
+
+  if (isSandbox) {
+    return "Showing Plaid sandbox data. These banks and transactions are made up.";
+  }
+  return "Showing sample data. These accounts and transactions are made up.";
+}
+
+/**
+ * The loaded data, as a fragment with three children, always in these three places so that
+ * BanksSection and ImportSection keep their state when the first accounts arrive (the third is
+ * <ImportSection token overview saving onChange onLocked>):
  * 1. overview.dataSet === "sandbox" ? <BanksSection token={token} onLocked={onLocked} /> : null
  * 2. the rest:
  *    - no accounts and no transactions: <section className="empty-state"> with
@@ -32,9 +61,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  *      then reload this page.</p> or, in sandbox,
  *      <p>Connect a bank to see its accounts and transactions.</p>
  *    - otherwise a fragment of, in order:
- *      <p className="note"> with, in sample, "Showing sample data. These accounts and transactions
- *      are made up." or, in sandbox, "Showing Plaid sandbox data. These banks and transactions are
- *      made up.",
+ *      <p className="note">{dataNote(overview)}</p>,
  *      <ChatSection token onLocked>,
  *      <AccountsSection accounts>, <SpendingLimitSection result={overview.spendingLimit}>,
  *      <CashFlowSection cashFlow>,
@@ -73,11 +100,7 @@ function Dashboard({
       {isSandbox ? <BanksSection token={token} onLocked={onLocked} /> : null}
       {hasData ? (
         <>
-          <p className="note">
-            {isSandbox
-              ? "Showing Plaid sandbox data. These banks and transactions are made up."
-              : "Showing sample data. These accounts and transactions are made up."}
-          </p>
+          <p className="note">{dataNote(overview)}</p>
           <ChatSection token={token} onLocked={onLocked} />
           <AccountsSection accounts={overview.accounts} />
           <SpendingLimitSection result={overview.spendingLimit} />
@@ -125,6 +148,7 @@ function Dashboard({
           </p>
         </section>
       )}
+      <ImportSection token={token} overview={overview} saving={saving} onChange={onChange} onLocked={onLocked} />
     </>
   );
 }

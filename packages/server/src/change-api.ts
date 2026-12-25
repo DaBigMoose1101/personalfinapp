@@ -1,4 +1,4 @@
-// The POST routes: the agent's seven changes and the dashboard's seventeen.
+// The POST routes: the agent's seven changes and the dashboard's nineteen.
 import {
   addCategoryInput,
   addMetricInput,
@@ -15,8 +15,10 @@ import {
   proposeRuleInput,
   removeBudgetInput,
   removeGoalInput,
+  removeImportInput,
   removeRuleInput,
   saveChartInput,
+  saveImportInput,
   setDebtTermsInput,
   setExtraPaymentInput,
   setLabelInput,
@@ -24,6 +26,7 @@ import {
 import { removeChart, saveChart } from "./charts.ts";
 import { setDebtTerms, setExtraPayment } from "./debts.ts";
 import { saveExport } from "./exports.ts";
+import { removeImport, saveImport } from "./imports.ts";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { addMetric, approveMetric, proposeMetric, rejectMetric, removeMetric } from "./metrics.ts";
 import { readOverview } from "./overview.ts";
@@ -58,6 +61,8 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/metrics/approve",
   "/api/metrics/reject",
   "/api/metrics/remove",
+  "/api/import/save",
+  "/api/import/remove",
 ]);
 
 /**
@@ -216,6 +221,32 @@ async function applyExportChange(dir: string, path: string, data: unknown): Prom
   return null;
 }
 
+/**
+ * The two import routes. `data` is the parsed JSON body. Resolves to null for any other path.
+ * Else the path's schema safeParse fails: return invalidReply(result.error). Then:
+ *     /api/import/save    saveImportInput    saveImport(dir, result.data)
+ *     /api/import/remove  removeImportInput  removeImport(dir, result.data.importId)
+ * Success is { status: 200, body: JSON.stringify(await readOverview(dir)) }. Errors (ChangeError
+ * included) are not caught here; applyChange handles them.
+ */
+async function applyImportChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
+  if (path === "/api/import/save") {
+    const result = saveImportInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await saveImport(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/import/remove") {
+    const result = removeImportInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeImport(dir, result.data.importId);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
+}
+
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
   const path = error.issues[0]?.path.join(".") ?? "";
@@ -242,7 +273,7 @@ function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply
  *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
  * The budget and goal paths are handled by applyPlanChange, tried first, then the debt paths by
  * applyDebtChange, then the metric paths by applyMetricChange, then the export path by
- * applyExportChange.
+ * applyExportChange, then the import paths by applyImportChange.
  * - a ChangeError: its status, and its message as the body;
  * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
  *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
@@ -273,6 +304,9 @@ export async function applyChange(dir: string, path: string, text: string): Prom
 
     const exported = await applyExportChange(dir, path, data);
     if (exported !== null) return exported;
+
+    const imported = await applyImportChange(dir, path, data);
+    if (imported !== null) return imported;
 
     if (path === "/api/agent/label-transactions") {
       const result = labelTransactionsInput.safeParse(data);

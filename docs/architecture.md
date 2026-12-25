@@ -124,6 +124,10 @@ readable only by the user, so the MCP server can find the running app. Its token
   most 20 names, saved and waiting together. The dashboard adds with `POST /api/metrics/add` and
   has `/approve`, `/reject` and `/remove` there too.
 - When a pending transaction posts under a new id, its label carries over.
+- An import adds rows from a CSV or PDF statement, only to accounts made by import. Ids are
+  `import-account-<uuid>` for the account and `import-<uuid>-<n>` for its transactions, where the
+  uuid is the import's. `merchant` is the description, or `null` if empty. Saving again with the
+  same uuid replaces that import's rows. The statement file is not kept.
 - An export is one whole data set (`transactions`, `accounts`, `debts`, `cash-flow`, `spending`,
   `budgets`, `goals` or `rules`) as CSV or Excel, built from the data when asked. The dashboard
   downloads it (`GET /api/export?dataSet=&format=`); the agent has the app write it to
@@ -199,6 +203,30 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 
 There is no operating system sandbox: the process runs as the user, so a flaw in Claude Code
 itself isn't covered.
+
+## Import
+
+The browser reads CSV; for PDF the server only turns the file into text lines, and code shared
+with the dashboard (`statement.ts`) reads the rows. These routes accept only `POST`, need the
+dashboard's token (the agent has no import tool and its token is refused), and reply `no-store`:
+
+| Route | Body | Reply |
+|---|---|---|
+| `POST /api/import/pdf` | the PDF, at most 10 MiB | `{ "lines": [...] }`; writes nothing |
+| `POST /api/import/save` | `{ importId, account, rows }`, at most 2 MiB, 1 to 5,000 rows | the overview |
+| `POST /api/import/remove` | `{ importId }` | the overview |
+
+`account` is `{ "kind": "existing", "id", "balanceCents": n | null }` or
+`{ "kind": "new", "name", "institution", "type", "balanceCents" }`. Saving and removing run in the
+change queue and read everything before the first write. Removing deletes the labels, then the
+account if it is left empty, then the transactions.
+
+A PDF is read by `unpdf` (PDF.js without native modules) in a worker thread with an empty
+environment, a 512 MB heap limit, a 20 second time limit and at most 100 pages. PDF.js inflates
+streams into buffers outside that heap, so the worker is also stopped when the whole process has
+grown by more than 1 GB. That is checked every 50 ms, so a hostile file can overshoot it briefly.
+The limits are there to stop a bad file from hanging or exhausting the app; the worker is not a
+security sandbox.
 
 ## Banks
 
@@ -315,7 +343,8 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
    and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
    approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
-   marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas.
+   marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas. Uploaded
+   PDFs are parsed in a limited worker (see Import).
 8. **Development:** the factory's agents use only sample or Plaid sandbox data.
 
 ## Plaid notes

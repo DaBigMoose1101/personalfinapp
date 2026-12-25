@@ -13,6 +13,7 @@
     "./data-dir": "./src/data-dir.ts",
     "./agent-session": "./src/agent-session.ts",
     "./agent-inputs": "./src/agent-inputs.ts",
+    "./statement": "./src/statement.ts",
     "./reports": "./src/reports.ts",
     "./categories": "./src/categories.ts",
     "./labels": "./src/labels.ts",
