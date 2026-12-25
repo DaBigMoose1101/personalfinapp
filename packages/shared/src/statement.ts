@@ -68,16 +68,20 @@ export function parseStatementAmount(text: string): ParsedAmount | null {
     const before = s.slice(0, -2);
     const trimmedBefore = before.trimEnd();
     if (trimmedBefore.length === 0) return null;
-    const betweenPart = before.slice(trimmedBefore.length);
-    if (!/^\s*$/.test(betweenPart)) return null;
   }
 
   let amountPart = explicit !== null ? s.slice(0, -2).trimEnd() : s;
 
-  // Count $ signs - must be 0 or 1
-  const dollarCount = (amountPart.match(/\$/g) || []).length;
-  if (dollarCount > 1) return null;
-  amountPart = amountPart.replace(/\$/, "");
+  // Handle "$" - must be at the very start, or right after a leading sign or "("
+  let dollarUsed = false;
+  if (amountPart.includes("$")) {
+    const dollarIndex = amountPart.indexOf("$");
+    const validDollarPos = dollarIndex === 0
+      || (dollarIndex === 1 && (amountPart[0] === "+" || amountPart[0] === "-" || amountPart.charCodeAt(0) === 0x2212 || amountPart[0] === "("));
+    if (!validDollarPos) return null;
+    amountPart = amountPart.replace("$", "");
+    dollarUsed = true;
+  }
 
   // Check for signs - at most one sign type allowed
   let negative = false;
@@ -795,11 +799,21 @@ function trailingMoney(line: string): { text: string; amounts: ParsedAmount[] } 
     const token = tokens[i]!;
     const upper = token.toUpperCase();
     if (upper === "CR" || upper === "DR") {
-      // This CR/DR belongs to the previous token
+      // This CR/DR belongs to the previous token only when that token is itself a money token
       if (processedTokens.length > 0) {
-        processedTokens[processedTokens.length - 1] = processedTokens[processedTokens.length - 1] + " " + token;
+        const prevToken = processedTokens[processedTokens.length - 1]!;
+        // Check if the previous token is a money token (parseStatementAmount accepts it and has two decimals)
+        const hasTwoDecimals = /\.\d{2}\s*[)\u2212-]?\s*(CR|DR)?$/i.test(prevToken);
+        const prevParsed = parseStatementAmount(prevToken);
+        if (prevParsed !== null && hasTwoDecimals) {
+          processedTokens[processedTokens.length - 1] = prevToken + " " + token;
+        } else {
+          processedTokens.push(token);
+        }
+      } else {
+        // CR/DR at start of line doesn't belong to anything
+        processedTokens.push(token);
       }
-      // If no previous token, just skip (CR/DR at start of line doesn't belong to anything)
     } else {
       processedTokens.push(token);
     }

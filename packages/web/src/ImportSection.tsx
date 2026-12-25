@@ -64,7 +64,7 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
   return (
     <>
       <label>
-        Account
+        Account{" "}
         <select value={selected} onChange={(e) => setChoice(e.target.value)}>
           {imported.map((a) => (
             <option key={a.id} value={a.id}>
@@ -77,15 +77,15 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
       {selected === "new" && (
         <>
           <label>
-            Name
+            Name{" "}
             <input type="text" maxLength={60} value={draft.name} onChange={(e) => setName(e.target.value)} />
           </label>
           <label>
-            Bank
+            Bank{" "}
             <input type="text" maxLength={60} value={draft.bank} onChange={(e) => setBank(e.target.value)} />
           </label>
           <label>
-            Type
+            Type{" "}
             <select value={draft.type} onChange={(e) => setType(e.target.value as Account["type"])}>
               {Object.entries(TYPE_LABELS).map(([type, label]) => (
                 <option key={type} value={type}>
@@ -97,7 +97,7 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
         </>
       )}
       <label>
-        {isCreditOrLoan ? "Amount owed now" : "Balance now"}
+        {isCreditOrLoan ? "Amount owed now" : "Balance now"}{" "}
         <input type="text" inputMode="decimal" value={draft.balance} onChange={(e) => setBalance(e.target.value)} />
       </label>
     </>
@@ -143,19 +143,19 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
   return (
     <div className="import-form">
       <label>
-        Date column
+        Date column{" "}
         <select value={mapping.date} onChange={(e) => setDate(Number(e.target.value))}>
           {colOptions("Choose...", -1)}
         </select>
       </label>
       <label>
-        Description column
+        Description column{" "}
         <select value={mapping.description} onChange={(e) => setDescription(Number(e.target.value))}>
           {colOptions("None", -1)}
         </select>
       </label>
       <label>
-        Amounts are in
+        Amounts are in{" "}
         <select value={amount.kind} onChange={(e) => setAmount(e.target.value === "split" ? { kind: "split", out: -1, in: -1 } : { kind: "single", column: -1, positiveIs: "in" })}>
           <option value="single">One column</option>
           <option value="split">Separate out and in columns</option>
@@ -164,13 +164,13 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
       {amount.kind === "single" ? (
         <>
           <label>
-            Amount column
+            Amount column{" "}
             <select value={amount.column} onChange={(e) => setAmount({ ...amount, column: Number(e.target.value) })}>
               {colOptions("Choose...", -1)}
             </select>
           </label>
           <label>
-            Positive amounts are
+            Positive amounts are{" "}
             <select value={amount.positiveIs} onChange={(e) => setAmount({ ...amount, positiveIs: e.target.value as "in" | "out" })}>
               <option value="in">money in</option>
               <option value="out">money out</option>
@@ -180,13 +180,13 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
       ) : (
         <>
           <label>
-            Money out column
+            Money out column{" "}
             <select value={amount.out} onChange={(e) => setAmount({ ...amount, out: Number(e.target.value) })}>
               {colOptions("Choose...", -1)}
             </select>
           </label>
           <label>
-            Money in column
+            Money in column{" "}
             <select value={amount.in} onChange={(e) => setAmount({ ...amount, in: Number(e.target.value) })}>
               {colOptions("Choose...", -1)}
             </select>
@@ -215,58 +215,60 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
  */
 function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRow[]; shown: number; onTick: (index: number, ticked: boolean) => void; onFlip: (index: number) => void; onMore: () => void }): ReactElement {
   return (
-    <div className="table-scroll" tabIndex={0}>
-      <table aria-label="Statement preview">
-        <thead>
-          <tr>
-            <th>Import</th>
-            <th>Date</th>
-            <th>Description</th>
-            <th>Amount</th>
-            <th>Direction</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.slice(0, shown).map((row, i) => {
-            const n = i + 1;
-            const direction = row.amountCents >= 0 ? "in" : "out";
-            return (
-              <tr key={i}>
-                <td>
-                  <input
-                    type="checkbox"
-                    aria-label={`Import row ${n}`}
-                    checked={row.ticked}
-                    onChange={(e) => onTick(i, e.target.checked)}
-                  />
-                </td>
-                <td>{formatDay(row.date)}</td>
-                <td>
-                  {row.description}
-                  {row.duplicate && <span className="import-duplicate">Already imported?</span>}
-                </td>
-                <td className="amount">{formatCents(Math.abs(row.amountCents))}</td>
-                <td>
-                  <select
-                    aria-label={`Direction of row ${n}`}
-                    value={direction}
-                    onChange={(e) => {
-                      if (e.target.value !== direction) {
-                        onFlip(i);
-                      }
-                    }}
-                  >
-                    <option value="in">money in</option>
-                    <option value="out">money out</option>
-                  </select>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <>
+      <div className="table-scroll" tabIndex={0}>
+        <table aria-label="Statement preview">
+          <thead>
+            <tr>
+              <th>Import</th>
+              <th>Date</th>
+              <th>Description</th>
+              <th className="amount">Amount</th>
+              <th>Direction</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, shown).map((row, i) => {
+              const n = i + 1;
+              const direction = row.amountCents >= 0 ? "in" : "out";
+              return (
+                <tr key={i}>
+                  <td>
+                    <input
+                      type="checkbox"
+                      aria-label={`Import row ${n}`}
+                      checked={row.ticked}
+                      onChange={(e) => onTick(i, e.target.checked)}
+                    />
+                  </td>
+                  <td className="date">{formatDay(row.date)}</td>
+                  <td className="name-cell">
+                    {row.description}
+                    {row.duplicate && <span className="import-duplicate">Already imported?</span>}
+                  </td>
+                  <td className="amount">{formatCents(Math.abs(row.amountCents))}</td>
+                  <td>
+                    <select
+                      aria-label={`Direction of row ${n}`}
+                      value={direction}
+                      onChange={(e) => {
+                        if (e.target.value !== direction) {
+                          onFlip(i);
+                        }
+                      }}
+                    >
+                      <option value="in">money in</option>
+                      <option value="out">money out</option>
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {rows.length > shown && <button type="button" onClick={onMore}>Show more</button>}
-    </div>
+    </>
   );
 }
 // FACTORY:END preview-table
@@ -295,11 +297,14 @@ function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRo
 function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportSummary[]; accounts: Account[]; saving: boolean; onRemove: (importId: string) => void }): ReactElement | null {
   if (imports.length === 0) return null;
 
+  const [asking, setAsking] = useState<string | null>(null);
+  const [cancelled, setCancelled] = useState<string | null>(null);
+
   return (
     <>
       <h3>Past imports</h3>
       <p className="note">Removing an import also removes the labels of its transactions.</p>
-      <ul>
+      <ul className="rules">
         {imports.map((imp) => {
           const account = accounts.find((a) => a.id === imp.accountId);
           const accountName = account?.name ?? "Unknown account";
@@ -308,17 +313,55 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
           const toFormatted = formatDay(imp.to);
           const transactionText = imp.count === 1 ? "1 transaction" : `${imp.count} transactions`;
 
+          const isAsking = asking === imp.importId;
+          const isCancelled = cancelled === imp.importId;
+
           return (
             <li key={imp.importId}>
-              {accountName} ({institution}), {fromFormatted} to {toFormatted}, {transactionText}{" "}
-              <button
-                type="button"
-                aria-label={`Remove import into ${accountName}, ${fromFormatted} to ${toFormatted}`}
-                aria-disabled={saving ? "true" : undefined}
-                onClick={() => onRemove(imp.importId)}
-              >
-                Remove 
-              </button>
+              <span>{accountName} ({institution}), {fromFormatted} to {toFormatted}, {transactionText}</span>{" "}
+              {isAsking ? (
+                <>
+                  <span>{imp.count === 1 ? "Remove 1 transaction and its labels?" : `Remove ${imp.count} transactions and their labels?`}</span>
+                  <button
+                    type="button"
+                    aria-label={`Confirm removing import into ${accountName}, ${fromFormatted} to ${toFormatted}`}
+                    aria-disabled={saving ? "true" : undefined}
+                    onClick={() => {
+                      if (!saving) {
+                        onRemove(imp.importId);
+                        setAsking(null);
+                      }
+                    }}
+                  >
+                    Remove
+                  </button>
+                  <button
+                    type="button"
+                    autoFocus
+                    aria-label={`Cancel removing import into ${accountName}, ${fromFormatted} to ${toFormatted}`}
+                    onClick={() => {
+                      setCancelled(imp.importId);
+                      setAsking(null);
+                    }}
+                  >
+                    Cancel
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  autoFocus={isCancelled}
+                  aria-label={`Remove import into ${accountName}, ${fromFormatted} to ${toFormatted}`}
+                  aria-disabled={saving ? "true" : undefined}
+                  onClick={() => {
+                    if (!saving) {
+                      setAsking(imp.importId);
+                    }
+                  }}
+                >
+                  Remove
+                </button>
+              )}
             </li>
           );
         })}
@@ -402,7 +445,6 @@ export function ImportSection({ token, overview, saving, onChange, onLocked }: {
     setFormError(null);
     setSentImport(null);
     setDone(null);
-    setResetKey((k) => k + 1);
     setUserMapping(null);
     setUserEndDate("");
   };
@@ -508,14 +550,16 @@ export function ImportSection({ token, overview, saving, onChange, onLocked }: {
         </div>
       )}
       {file?.kind === "pdf" && (
-        <label>
-          Statement end date{" "}
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setUserEndDate(e.target.value)}
-          />
-        </label>
+        <div className="import-form">
+          <label>
+            Statement end date{" "}
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setUserEndDate(e.target.value)}
+            />
+          </label>
+        </div>
       )}
       {loading && <p role="status">Reading the file...</p>}
       {file && (
@@ -528,14 +572,14 @@ export function ImportSection({ token, overview, saving, onChange, onLocked }: {
               <PreviewTable rows={preview} shown={shown} onTick={(index, ticked) => {
                 setEdits((prev) => {
                   const next = new Map(prev);
-                  const edit = next.get(index) ?? { ticked: true, flipped: false };
+                  const edit = next.get(index) ?? {};
                   next.set(index, { ...edit, ticked });
                   return next;
                 });
               }} onFlip={(index) => {
                 setEdits((prev) => {
                   const next = new Map(prev);
-                  const edit = next.get(index) ?? { ticked: true, flipped: false };
+                  const edit = next.get(index) ?? {};
                   next.set(index, { ...edit, flipped: !edit.flipped });
                   return next;
                 });

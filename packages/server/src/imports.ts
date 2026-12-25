@@ -164,11 +164,9 @@ export function removeImport(dir: string, importId: string): Promise<void> {
       Object.keys(newLabels).length !== Object.keys(labels).length;
 
     // Remove accounts that are imported and have no other transaction left
-    const remainingTxIds = new Set(
-      stored.filter((t) => !importIds.has(t.id)).map((t) => t.id)
-    );
+    const importAccountIds = new Set(importTransactions.map((t) => t.accountId));
     const newAccounts = accounts.filter((a) => {
-      if (!isImportedAccount(a.id)) {
+      if (!isImportedAccount(a.id) || !importAccountIds.has(a.id)) {
         return true;
       }
       // Check if this account has any remaining transactions

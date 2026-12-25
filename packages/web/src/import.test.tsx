@@ -51,7 +51,10 @@ afterEach(() => {
 const settle = () => act(async () => { for (let i = 0; i < 5; i++) await new Promise((done) => setTimeout(done, 0)); });
 type Reply = (url: string, init: RequestInit) => Promise<Response>;
 async function open(overview: Overview = EMPTY, reply: Reply = async () => json(overview)) {
-  fetchMock.mockImplementation(async (url, init) => (init.method === "POST" ? reply(url, init) : json(overview)));
+  const banks = { status: "idle", setup: null, linkUrl: null, banks: [], error: null };
+  fetchMock.mockImplementation(async (url, init) =>
+    init.method === "POST" ? reply(url, init) : json(url === "/api/banks" ? banks : overview),
+  );
   const view = render(<App token={TOKEN} />);
   await screen.findByRole("heading", { level: 2, name: "Import" });
   return view;

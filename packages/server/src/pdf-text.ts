@@ -41,6 +41,7 @@ export function readPdfLines(bytes: Buffer, limits: PdfLimits = PDF_LIMITS): Pro
   }
 
   return new Promise<string[]>((resolve, reject) => {
+    const before = process.memoryUsage().rss;
     const worker = new Worker(new URL("./pdf-worker.ts", import.meta.url), {
       workerData: { pdfBytes: new Uint8Array(bytes) },
       env: {},
@@ -52,10 +53,17 @@ export function readPdfLines(bytes: Buffer, limits: PdfLimits = PDF_LIMITS): Pro
     worker.stdout.resume();
     worker.stderr.resume();
 
+    const watch = setInterval(() => {
+      if (process.memoryUsage().rss - before > limits.rssMb * 1024 * 1024) {
+        fail(new ChangeError(400, TOO_SLOW));
+      }
+    }, 50);
+
     let settled = false;
 
     function cleanup(): void {
       clearTimeout(timer);
+      clearInterval(watch);
       worker.terminate();
     }
 

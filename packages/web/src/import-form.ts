@@ -80,11 +80,14 @@ export function useImportFile(token: string, onLocked: () => void): ImportFile {
   const callCount = useRef(0);
 
   const choose = (f: File | null) => {
+    const currentCall = ++callCount.current;
     setFile(null);
     setError("");
-    if (f === null) return;
+    if (f === null) {
+      setLoading(false);
+      return;
+    }
 
-    const currentCall = ++callCount.current;
     const importId = crypto.randomUUID();
 
     const doCsv = async () => {
@@ -110,6 +113,13 @@ export function useImportFile(token: string, onLocked: () => void): ImportFile {
     };
 
     const doPdf = async () => {
+      if (f.size > MAX_PDF_BYTES) {
+        if (callCount.current === currentCall) {
+          setError("That file is over 10 MB. Download a shorter date range, or use CSV.");
+          setLoading(false);
+        }
+        return;
+      }
       setLoading(true);
       try {
         const result = await loadPdfLines(token, f);
@@ -328,7 +338,14 @@ export function saveRequest(importId: string, draft: AccountDraft, account: Acco
   }
 
   // Existing account
-  const bc = balanceCents(draft.balance.trim().length === 0 ? "" : draft.balance, account.type);
+  const trimmedBalance = draft.balance.trim();
+  if (trimmedBalance.length > 0) {
+    const bc = balanceCents(draft.balance, account.type);
+    if (bc === null) {
+      return { error: "Enter the balance as an amount, like 1234.56." };
+    }
+  }
+  const bc = balanceCents(trimmedBalance.length === 0 ? "" : draft.balance, account.type);
   return {
     body: {
       importId,
