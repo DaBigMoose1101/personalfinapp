@@ -2,6 +2,8 @@
 // AC12: the Banks section.
 import type { BankState } from "@finapp/shared/banks";
 import type { Overview } from "@finapp/shared/overview";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
@@ -370,6 +372,13 @@ describe("signing in again", () => {
     const view = await open();
     expect(view.container.querySelector(".bank-link")!.firstElementChild!.tagName).toBe("A");
     expect(view.container.textContent).not.toContain("on Plaid's page.");
+  });
+
+  it("wraps a long bank name in the link block", () => {
+    const styles = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    const rule = styles.match(/\n\.bank-link p \{([^}]*)\}/)![1];
+    expect(rule).toContain("min-width: 0;");
+    expect(rule).toContain("overflow-wrap: anywhere;");
   });
 
   it("does nothing while syncing", async () => {

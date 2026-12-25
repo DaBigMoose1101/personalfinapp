@@ -84,8 +84,9 @@ the sign-in link (`request_bank_sign_in`). It can't connect a bank, cancel or sy
 asks for your bank username, password or codes. The link is a temporary Plaid page address, not
 a key or token, but it goes to your AI provider like anything else a tool returns.
 
-Not yet possible: disconnecting a bank, or connecting a second login at the same bank. To start over, stop the app, then delete both the `sandbox` folder in the data
-directory and `plaid-items.sandbox.json`.
+Not yet possible: disconnecting a bank, or connecting a second login at the same bank. To start
+over, stop the app, then delete both the `sandbox` folder in the data directory and
+`plaid-items.sandbox.json`.
 
 ### Label your spending
 

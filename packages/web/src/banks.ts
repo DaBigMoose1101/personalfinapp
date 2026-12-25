@@ -86,20 +86,20 @@ function useRevisionReload(revision: number | undefined, onChange: () => void): 
 /**
  * A React hook modeled on useChat in chat.ts. signIn(bankId) POSTs "/api/banks/sign-in" with
  * { bankId }, guarded like connect. When `revision` (from the overview) changes after the first
- * render, GET "/api/banks" once, unless an action's POST is in flight. In an effect on [token] it loads GET "/api/banks" once
- * with requestBanks. Then:
+ * render, GET "/api/banks" once, unless an action's POST is in flight. In an effect on [token] it
+ * loads GET "/api/banks" once with requestBanks. Then:
  * - an "ok" reply sets banks; if banks.status isn't "idle", GET "/api/banks" again BANKS_POLL_MS
  *   later (setTimeout, never setInterval); if "idle", no more requests;
  * - "locked": onLocked(), and no more requests;
  * - a failed GET: show its message and GET again BANKS_POLL_MS later (banks is kept); the next
  *   successful reply clears that message;
- * - a failed POST (connect, cancel, sync): show its message, and GET "/api/banks" once at once to
+ * - a failed POST (connect, cancel, sync, signIn): show its message, and GET "/api/banks" once at once to
  *   learn the current state; that message stays until the user's next action is sent (a successful
  *   GET does not clear it).
  * problem is the action's message if there is one, else the GET's, else null. Keep the two apart.
  * connect(), cancel() and sync() POST "/api/banks/connect", "/cancel" and "/sync" with "{}"; each
- * clears the action message when it is sent. While one action is in flight, further connect or sync
- * calls do nothing; cancel is always sent. Use one request counter, numbered before sending, and
+ * clears the action message when it is sent. While one action is in flight, further connect, sync
+ * or signIn calls do nothing; cancel is always sent. Use one request counter, numbered before sending, and
  * ignore a reply older than one already applied. At most one timer is pending: starting a request
  * clears it. After every await, if the signal is aborted, do nothing at all. Unmounting (or a new
  * token) clears the timer and aborts all requests with one AbortController. Keep onLocked in a ref
