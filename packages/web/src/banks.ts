@@ -20,7 +20,6 @@ export type BankControls = {
   signIn(bankId: string): void;
 };
 
-// FACTORY:BEGIN request-banks
 /**
  * One bank request. With `post` false: fetch(path, { signal, headers: { Authorization:
  * "Bearer <token>" } }). With `post` true also method "POST", "Content-Type": "application/json"
@@ -57,9 +56,7 @@ export async function requestBanks(
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END request-banks
 
-// FACTORY:BEGIN use-revision-reload
 /**
  * A React hook: calls onChange() once, in an effect, each time `revision` differs from the value of
  * the previous render. Never on the first render, and not on a re-render with the same value. Use a
@@ -81,7 +78,6 @@ function useRevisionReload(revision: number | undefined, onChange: () => void): 
     onChange();
   }, [revision, onChange]);
 }
-// FACTORY:END use-revision-reload
 
 /**
  * A React hook modeled on useChat in chat.ts. signIn(bankId) POSTs "/api/banks/sign-in" with
@@ -168,7 +164,6 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
     });
   };
 
-  // FACTORY:BEGIN banks-send
   /**
    * Sends one action: setActionProblem(null); requestNumber = ++requestNumberRef.current;
    * clearTimer(); signal = abortControllerRef.current?.signal, return if none. Then
@@ -189,9 +184,7 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
     if (signal.aborted) return;
     apply(result, requestNumber, true);
   }
-  // FACTORY:END banks-send
 
-  // FACTORY:BEGIN reload-unless-posting
   /**
    * Calls loadBanks() unless an action's POST is in flight (postsInFlightRef.current > 0): that
    * reply brings the state, and a newer GET would make its error be ignored.
@@ -200,7 +193,6 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
     if (postsInFlightRef.current > 0) return;
     loadBanks();
   }
-  // FACTORY:END reload-unless-posting
 
   useRevisionReload(revision, reloadUnlessPosting);
 
@@ -246,7 +238,6 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
     connectSyncInFlightRef.current = false;
   };
 
-  // FACTORY:BEGIN banks-sign-in
   /**
    * Guarded exactly like connect: does nothing without a token or while connectSyncInFlightRef is
    * true. Else sets it, awaits send("/api/banks/sign-in", JSON.stringify({ bankId })), clears it.
@@ -257,7 +248,6 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
     await send("/api/banks/sign-in", JSON.stringify({ bankId }));
     connectSyncInFlightRef.current = false;
   }
-  // FACTORY:END banks-sign-in
 
   return { banks, problem: actionProblem ?? loadProblem, connect, cancel, sync, signIn };
 }

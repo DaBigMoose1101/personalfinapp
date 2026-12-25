@@ -247,7 +247,6 @@ function registerExportTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => sendChange(dataDir, "export-data", args)));
 }
 
-// FACTORY:BEGIN register-bank-tools
 /**
  * Registers the two bank tools on `server`, exactly like the registrations in registerPlanTools
  * (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations, _meta:
@@ -263,7 +262,6 @@ function registerBankTools(server: McpServer, dataDir: string): void {
   server.registerTool("request_bank_sign_in", { description: DESCRIPTIONS.request_bank_sign_in, inputSchema: signInInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "bank-sign-in", args)));
 }
-// FACTORY:END register-bank-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty-two

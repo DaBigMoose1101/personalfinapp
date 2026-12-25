@@ -35,7 +35,6 @@ export const AGENT_BANK_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
   [AGENT_SIGN_IN_PATH, "POST"],
 ]);
 
-// FACTORY:BEGIN apply-bank-request
 /**
  * Answers one of BANK_ROUTES whose method and token have been checked. A 200 body is
  * JSON.stringify of the BankState.
@@ -106,9 +105,7 @@ export async function applyBankRequest(banks: Banks, path: string, text: string)
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END apply-bank-request
 
-// FACTORY:BEGIN bank-connections-report
 /**
  * What the agent may know about the banks. `banks` is undefined in sample mode: return
  * { available: false, status: "idle", setup: null, banks: [] }. Else from banks.state() only (no
@@ -136,9 +133,7 @@ export function bankConnectionsReport(banks: Banks | undefined): BankConnections
     })),
   };
 }
-// FACTORY:END bank-connections-report
 
-// FACTORY:BEGIN apply-agent-sign-in
 /**
  * Answers the agent's POST for a sign-in link, its method and token already checked. In order:
  * - JSON.parse(text) fails or signInInput.safeParse fails: { status: 400, body: "Invalid input" }
@@ -189,4 +184,3 @@ export async function applyAgentSignIn(banks: Banks | undefined, text: string): 
 
   return { status: 200, body: JSON.stringify({ link: state.linkUrl, untrusted: { name } }) };
 }
-// FACTORY:END apply-agent-sign-in

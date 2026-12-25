@@ -4,7 +4,6 @@ import { useRef, type ReactElement } from "react";
 import { useBanks } from "./banks.ts";
 import { formatDateTime } from "./format.ts";
 
-// FACTORY:BEGIN bank-row
 /**
  * One bank, as <li> holding, in order:
  * - <p className="merchant">{bank.name}</p>
@@ -70,9 +69,7 @@ export function BankRow({
     </li>
   );
 }
-// FACTORY:END bank-row
 
-// FACTORY:BEGIN banks-section
 /**
  * <section className="banks" aria-labelledby="banks-heading"> with, in order:
  * - <h2 id="banks-heading">Banks</h2>
@@ -190,4 +187,3 @@ export function BanksSection({
     </section>
   );
 }
-// FACTORY:END banks-section

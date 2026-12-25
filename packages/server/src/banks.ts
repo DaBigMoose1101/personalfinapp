@@ -140,7 +140,6 @@ class BankManager implements Banks {
     this.syncStates = syncStates;
   }
 
-  // FACTORY:BEGIN bank-state
   /**
    * A fresh copy of what the dashboard may see:
    * { status, setup, linkUrl, signInBankId: this.signInBankId, banks, error }. banks is one per
@@ -171,7 +170,6 @@ class BankManager implements Banks {
       error: this.error,
     };
   }
-  // FACTORY:END bank-state
 
   /**
    * Throws BankError(this.setup, 409) while setup is set, and BankError(BUSY_MESSAGE, 409) unless
@@ -214,7 +212,6 @@ class BankManager implements Banks {
     return this.state();
   }
 
-  // FACTORY:BEGIN bank-sign-in
   /**
    * Starts renewing one bank's sign-in on Plaid's page (bankId is its itemId). It is async, so every
    * throw rejects. Checks, in this order:
@@ -286,9 +283,7 @@ class BankManager implements Banks {
 
     return this.state();
   }
-  // FACTORY:END bank-sign-in
 
-  // FACTORY:BEGIN bank-cancel
   /**
    * Only when status is "connecting": aborts this.linkAbort, sets linkAbort null, status "idle",
    * linkUrl null, signInBankId null and error null. In every other status does nothing. A bank stays
@@ -306,7 +301,6 @@ class BankManager implements Banks {
     this.error = null;
     return this.state();
   }
-  // FACTORY:END bank-cancel
 
   /**
    * Throws (synchronously) BankError(this.setup, 409) while setup is set, and
@@ -353,7 +347,6 @@ class BankManager implements Banks {
     return work;
   }
 
-  // FACTORY:BEGIN end-connect
   /**
    * Ends a connect or sign-in attempt: status "idle", linkUrl null, signInBankId null,
    * error = `error`.
@@ -364,7 +357,6 @@ class BankManager implements Banks {
     this.signInBankId = null;
     this.error = error;
   }
-  // FACTORY:END end-connect
 
   /**
    * Waits for the user to finish on Plaid's page. start = this.now(). Loop:
@@ -481,7 +473,6 @@ class BankManager implements Banks {
     this.status = "idle";
   }
 
-  // FACTORY:BEGIN watch-sign-in
   /**
    * Waits for the user to finish signing in again on Plaid's page. Never rejects. Follows watchLink:
    * start = this.now(). Loop: await this.wait(LINK_CHECK_MS, signal); return if signal.aborted;
@@ -531,9 +522,7 @@ class BankManager implements Banks {
       }
     }
   }
-  // FACTORY:END watch-sign-in
 
-  // FACTORY:BEGIN finish-sign-in
   /**
    * Plaid's page is finished; a sync decides whether it worked. Never rejects. Before the first
    * await: status "syncing", linkUrl null, signInBankId null, error null. Then await
@@ -554,9 +543,7 @@ class BankManager implements Banks {
       this.endConnect(null);
     }
   }
-  // FACTORY:END finish-sign-in
 
-  // FACTORY:BEGIN sync-one
   /**
    * Syncs one bank and returns whether its history is complete. Never rejects. In a try:
    * 1. needed = await this.client!.needsSignIn(item.accessToken, this.closing.signal); if true, throw
@@ -609,7 +596,6 @@ class BankManager implements Banks {
       return false;
     }
   }
-  // FACTORY:END sync-one
 
   /**
    * The work behind sync(). With `refresh`: for each item in turn, await this.client!.refresh(

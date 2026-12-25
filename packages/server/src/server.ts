@@ -515,7 +515,6 @@ async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: s
   }
 }
 
-// FACTORY:BEGIN respond-to-agent-banks
 /**
  * Answers a request to one of AGENT_BANK_ROUTES that has passed the Host and Origin checks. Every
  * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
@@ -601,7 +600,6 @@ async function respondToAgentBanks(
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
   }
 }
-// FACTORY:END respond-to-agent-banks
 
 /**
  * Serves one request. Checks, in order:

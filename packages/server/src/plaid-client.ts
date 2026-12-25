@@ -289,7 +289,6 @@ export async function linkResult(post: PlaidPost, linkToken: string, signal: Abo
   return { status: "waiting" };
 }
 
-// FACTORY:BEGIN create-sign-in-link
 /**
  * POST "/link/token/create" (schema linkTokenReply) in Plaid's update mode, to sign in to a bank
  * again. The body is exactly:
@@ -322,9 +321,7 @@ export async function createSignInLink(
   }
   return { linkToken: result.link_token, url: result.hosted_link_url };
 }
-// FACTORY:END create-sign-in-link
 
-// FACTORY:BEGIN needs-sign-in
 /**
  * POST "/item/get" (schema itemReply) with exactly { access_token: accessToken }. Resolves true if
  * item.error?.error_code is "ITEM_LOGIN_REQUIRED", and also if the call itself rejects with a
@@ -342,7 +339,6 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
     throw error;
   }
 }
-// FACTORY:END needs-sign-in
 
 /**
  * The PlaidClient over plaidPost(keys, baseUrl ?? PLAID_SANDBOX_URL). Returns an object with:
