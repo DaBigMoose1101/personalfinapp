@@ -1,6 +1,7 @@
 // The bank routes' work, apart from HTTP.
 import { chatEmptyInput, signInInput } from "@finapp/shared/agent-inputs";
 import { cleanBankText } from "@finapp/shared/bank-text";
+import type { BankState } from "@finapp/shared/banks";
 import { BankError, type Banks } from "./banks.ts";
 import { enqueue } from "./queue.ts";
 
@@ -48,7 +49,62 @@ export const AGENT_BANK_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
  * - any other path: 404 "Not found". Other errors are not caught.
  */
 export async function applyBankRequest(banks: Banks, path: string, text: string): Promise<BankReply> {
-  throw new Error("not implemented");
+  if (path === "/api/banks") {
+    return { status: 200, body: JSON.stringify(banks.state()) };
+  }
+
+  if (path === "/api/banks/connect" || path === "/api/banks/cancel" || path === "/api/banks/sync") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { status: 400, body: "Invalid input" };
+    }
+    const parsedResult = chatEmptyInput.safeParse(parsed);
+    if (!parsedResult.success) {
+      return { status: 400, body: "Invalid input" };
+    }
+
+    try {
+      if (path === "/api/banks/connect") {
+        return { status: 200, body: JSON.stringify(await banks.connect()) };
+      }
+      if (path === "/api/banks/cancel") {
+        return { status: 200, body: JSON.stringify(banks.cancel()) };
+      }
+      // path === "/api/banks/sync"
+      return { status: 200, body: JSON.stringify(banks.sync({ refresh: true })) };
+    } catch (error) {
+      if (error instanceof BankError) {
+        return { status: error.status, body: error.message };
+      }
+      throw error;
+    }
+  }
+
+  if (path === "/api/banks/sign-in") {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      return { status: 400, body: "Invalid input" };
+    }
+    const parsedResult = signInInput.safeParse(parsed);
+    if (!parsedResult.success) {
+      return { status: 400, body: "Invalid input" };
+    }
+
+    try {
+      return { status: 200, body: JSON.stringify(await banks.signIn(parsedResult.data.bankId)) };
+    } catch (error) {
+      if (error instanceof BankError) {
+        return { status: error.status, body: error.message };
+      }
+      throw error;
+    }
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END apply-bank-request
 
@@ -61,7 +117,24 @@ export async function applyBankRequest(banks: Banks, path: string, text: string)
  * cleanBankText(name) } } }. Exactly these keys: never linkUrl, signInBankId or any other field.
  */
 export function bankConnectionsReport(banks: Banks | undefined): BankConnections {
-  throw new Error("not implemented");
+  if (!banks) {
+    return { available: false, status: "idle", setup: null, banks: [] };
+  }
+
+  const state = banks.state();
+
+  return {
+    available: true,
+    status: state.status,
+    setup: state.setup,
+    banks: state.banks.map((bank) => ({
+      id: bank.id,
+      needsSignIn: bank.needsSignIn,
+      lastSyncedAt: bank.syncedAt,
+      problem: bank.error,
+      untrusted: { name: cleanBankText(bank.name) },
+    })),
+  };
 }
 // FACTORY:END bank-connections-report
 
@@ -80,6 +153,40 @@ export function bankConnectionsReport(banks: Banks | undefined): BankConnections
  * The revision is not raised for any refusal.
  */
 export async function applyAgentSignIn(banks: Banks | undefined, text: string): Promise<BankReply> {
-  throw new Error("not implemented");
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { status: 400, body: "Invalid input" };
+  }
+  const parsedResult = signInInput.safeParse(parsed);
+  if (!parsedResult.success) {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  if (!banks) {
+    return { status: 400, body: SAMPLE_BANKS_MESSAGE };
+  }
+
+  let state: BankState;
+  try {
+    state = await banks.signIn(parsedResult.data.bankId);
+  } catch (error) {
+    if (error instanceof BankError) {
+      return { status: 400, body: error.message };
+    }
+    throw error;
+  }
+
+  if (state.linkUrl === null || state.signInBankId !== parsedResult.data.bankId) {
+    return { status: 400, body: SIGN_IN_CANCELLED_MESSAGE };
+  }
+
+  const bank = state.banks.find((b) => b.id === parsedResult.data.bankId);
+  const name = bank ? cleanBankText(bank.name) : "";
+
+  await enqueue(async () => {});
+
+  return { status: 200, body: JSON.stringify({ link: state.linkUrl, untrusted: { name } }) };
 }
 // FACTORY:END apply-agent-sign-in

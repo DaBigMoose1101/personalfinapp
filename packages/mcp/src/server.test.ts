@@ -293,6 +293,7 @@ describe("createMcpServer", () => {
       propose_goal: { name: "Vacation", targetAmount: "5000.00" },
       propose_metric: { name: "Spent", operation: "sum", of: "out" },
       export_data: { dataSet: "accounts" },
+      request_bank_sign_in: { bankId: "item-1" },
     };
     for (const name of ALL) {
       expect(await call(name, args[name])).toEqual({ content: [{ type: "text", text: NOT_RUNNING }], isError: true });

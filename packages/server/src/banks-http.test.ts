@@ -1,4 +1,4 @@
-// AC9 and AC10: the four bank routes, with a hand-made Banks and then the real one.
+// AC9 and AC10: the dashboard's bank routes, with a hand-made Banks and then the real one.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
@@ -193,6 +193,7 @@ it("never sends a key or token in a reply or writes one to the data set", async 
       "/link/token/create": { link_token: "link-MARK", hosted_link_url: "https://secure.plaid.com/hl/x" },
       "/link/token/get": { link_sessions: [{ results: { item_add_results: [{ public_token: "public-MARK", institution: { name: "P", institution_id: "ins_1" } }] } }] },
       "/item/public_token/exchange": { item_id: "item1", access_token: "access-MARK" },
+      "/item/get": { item: { error: null } },
       "/accounts/get": { accounts: [account("chk")] },
       "/transactions/sync": page({ added: [transaction("t1")] }),
       "/liabilities/get": { liabilities: {} },

@@ -150,7 +150,26 @@ class BankManager implements Banks {
    * public token.
    */
   state(): BankState {
-    throw new Error("not implemented");
+    const banks = this.items.map((item) => {
+      const syncState = this.syncStates.find((s) => s.itemId === item.itemId);
+      return {
+        id: item.itemId,
+        name: item.institution,
+        syncedAt: syncState?.syncedAt ?? null,
+        skippedAccounts: syncState?.skippedAccounts ?? 0,
+        error: this.errors.get(item.itemId) ?? null,
+        needsSignIn: this.needSignIn.has(item.itemId),
+      };
+    });
+
+    return {
+      status: this.status,
+      setup: this.setup,
+      linkUrl: this.linkUrl,
+      signInBankId: this.signInBankId,
+      banks,
+      error: this.error,
+    };
   }
   // FACTORY:END bank-state
 
@@ -216,7 +235,56 @@ class BankManager implements Banks {
    *    with this.state().
    */
   async signIn(bankId: string): Promise<BankState> {
-    throw new Error("not implemented");
+    if (this.setup) throw new BankError(this.setup, 409);
+    if (this.closed) throw new BankError(BUSY_MESSAGE, 409);
+
+    if (this.status === "connecting" && this.signInBankId === bankId && this.linkUrl !== null) {
+      return this.state();
+    }
+
+    if (this.status !== "idle") throw new BankError(BUSY_MESSAGE, 409);
+
+    const item = this.items.find((i) => i.itemId === bankId);
+    if (!item) throw new BankError(UNKNOWN_BANK_MESSAGE, 404);
+    if (!this.needSignIn.has(bankId)) throw new BankError(NO_SIGN_IN_NEEDED_MESSAGE, 409);
+
+    this.status = "connecting";
+    this.signInBankId = bankId;
+    this.error = null;
+    this.linkUrl = null;
+    const abort = new AbortController();
+    this.linkAbort = abort;
+
+    let linkResult: { linkToken: string; url: string };
+    try {
+      linkResult = await this.track(
+        this.client!.createSignInLink(item.accessToken, abort.signal)
+      );
+    } catch (error) {
+      if (abort.signal.aborted) {
+        if (this.closing.signal.aborted) {
+          this.status = "idle";
+          this.signInBankId = null;
+        }
+        return this.state();
+      }
+      this.status = "idle";
+      this.signInBankId = null;
+      throw new BankError(bankErrorMessage(error), 502);
+    }
+
+    if (abort.signal.aborted) {
+      if (this.closing.signal.aborted) {
+        this.status = "idle";
+        this.signInBankId = null;
+      }
+      return this.state();
+    }
+
+    this.linkUrl = linkResult.url;
+    this.track(this.watchSignIn(item, linkResult.linkToken, abort.signal));
+
+    return this.state();
   }
   // FACTORY:END bank-sign-in
 
@@ -227,7 +295,16 @@ class BankManager implements Banks {
    * marked as needing a sign-in. Returns this.state().
    */
   cancel(): BankState {
-    throw new Error("not implemented");
+    if (this.status !== "connecting") {
+      return this.state();
+    }
+    this.linkAbort?.abort();
+    this.linkAbort = null;
+    this.status = "idle";
+    this.linkUrl = null;
+    this.signInBankId = null;
+    this.error = null;
+    return this.state();
   }
   // FACTORY:END bank-cancel
 
@@ -282,7 +359,10 @@ class BankManager implements Banks {
    * error = `error`.
    */
   private endConnect(error: string | null): void {
-    throw new Error("not implemented");
+    this.status = "idle";
+    this.linkUrl = null;
+    this.signInBankId = null;
+    this.error = error;
   }
   // FACTORY:END end-connect
 
@@ -415,7 +495,41 @@ class BankManager implements Banks {
    *   this.endConnect(SIGN_IN_UNFINISHED_MESSAGE); return.
    */
   private async watchSignIn(item: PlaidItem, linkToken: string, signal: AbortSignal): Promise<void> {
-    throw new Error("not implemented");
+    const start = this.now();
+
+    while (true) {
+      await this.wait(LINK_CHECK_MS, signal);
+      if (signal.aborted) return;
+
+      let result: LinkResult;
+      try {
+        result = await this.client!.linkResult(linkToken, signal);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof PlaidError && error.code === "UNREACHABLE") {
+          if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+            this.endConnect(SIGN_IN_UNFINISHED_MESSAGE);
+            return;
+          }
+          continue;
+        }
+        this.endConnect(bankErrorMessage(error));
+        return;
+      }
+
+      if (signal.aborted) return;
+
+      if (result.status === "done" || result.status === "ended") {
+        await this.finishSignIn(item);
+        return;
+      }
+
+      // result.status === "waiting"
+      if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+        this.endConnect(SIGN_IN_UNFINISHED_MESSAGE);
+        return;
+      }
+    }
   }
   // FACTORY:END watch-sign-in
 
@@ -427,7 +541,18 @@ class BankManager implements Banks {
    * this.needSignIn.has(item.itemId), else this.endConnect(null).
    */
   private async finishSignIn(item: PlaidItem): Promise<void> {
-    throw new Error("not implemented");
+    this.status = "syncing";
+    this.linkUrl = null;
+    this.signInBankId = null;
+    this.error = null;
+
+    await this.syncOne(item);
+
+    if (this.needSignIn.has(item.itemId)) {
+      this.endConnect(SIGN_IN_UNFINISHED_MESSAGE);
+    } else {
+      this.endConnect(null);
+    }
   }
   // FACTORY:END finish-sign-in
 
@@ -448,7 +573,41 @@ class BankManager implements Banks {
    * Return false. While closing, change nothing and return false.
    */
   private async syncOne(item: PlaidItem): Promise<boolean> {
-    throw new Error("not implemented");
+    try {
+      const needed = await this.client!.needsSignIn(item.accessToken, this.closing.signal);
+      if (needed) {
+        throw new PlaidError("ITEM_LOGIN_REQUIRED");
+      }
+
+      const states: SyncState[] = await readDataFile(this.dir, SYNC_STATE_FILE);
+      const entry = states.find((s) => s.itemId === item.itemId);
+      const cursor = entry?.cursor ?? null;
+
+      const update = await fetchBank(this.client!, item, cursor, this.closing.signal);
+
+      if (this.closing.signal.aborted) {
+        return false;
+      }
+
+      await applyBankUpdate(this.dir, item.itemId, update, this.now());
+
+      this.syncStates = await readDataFile(this.dir, SYNC_STATE_FILE);
+      this.errors.delete(item.itemId);
+      this.needSignIn.delete(item.itemId);
+      return update.historyComplete;
+    } catch (error) {
+      if (this.closing.signal.aborted) {
+        return false;
+      }
+
+      if (error instanceof PlaidError && error.code === "ITEM_LOGIN_REQUIRED") {
+        this.needSignIn.add(item.itemId);
+        this.errors.delete(item.itemId);
+      } else {
+        this.errors.set(item.itemId, bankErrorMessage(error));
+      }
+      return false;
+    }
   }
   // FACTORY:END sync-one
 

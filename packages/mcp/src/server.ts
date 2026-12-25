@@ -258,7 +258,10 @@ function registerExportTools(server: McpServer, dataDir: string): void {
  * Reads nothing and contacts nothing while registering.
  */
 function registerBankTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("get_bank_connections", { description: DESCRIPTIONS.get_bank_connections, inputSchema: bankConnectionsInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "bank-connections", args)));
+  server.registerTool("request_bank_sign_in", { description: DESCRIPTIONS.request_bank_sign_in, inputSchema: signInInput, annotations: CHANGES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "bank-sign-in", args)));
 }
 // FACTORY:END register-bank-tools
 

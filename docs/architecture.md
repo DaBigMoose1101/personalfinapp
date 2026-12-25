@@ -146,6 +146,7 @@ readable only by the user, so the MCP server can find the running app. Its token
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric |
 | Export | write CSV or Excel to an exports folder |
+| Banks | which banks need a new sign-in (`get_bank_connections`); a sign-in link for one of them (`request_bank_sign_in`) |
 
 **Categorizing:** the agent first reads the categories and what the user chose before for
 each merchant (their own labels and approved rules, never the agent's labels). Code decides
@@ -186,10 +187,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the twenty tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the twenty-two tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`, `request_bank_sign_in`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -240,6 +241,18 @@ dashboard's token, and each replies with the bank state (never a token):
 | `POST /api/banks/connect` | `{}` |
 | `POST /api/banks/cancel` | `{}` |
 | `POST /api/banks/sync` | `{}` |
+| `POST /api/banks/sign-in` | `{ "bankId" }` |
+
+The agent has two routes of its own, which need the agent's token:
+
+| Route | Body | Reply |
+|---|---|---|
+| `GET /api/agent/bank-connections` | none | `{ available, status, setup, banks: [{ id, needsSignIn, lastSyncedAt, problem, untrusted: { name } }] }` |
+| `POST /api/agent/bank-sign-in` | `{ "bankId" }` | `{ link, untrusted: { name } }` |
+
+The GET makes no Plaid call and never includes a link. In sample mode it replies
+`available: false`, and the POST is refused. Every refusal of the POST is a 400 with its reason.
+A successful one raises the revision, so an open dashboard notices.
 
 Two files are in `~/.config/personalfinapp`, outside the data directory: `.env` with the keys,
 which the user creates with mode 600, and `plaid-items.sandbox.json` with each bank's access
@@ -248,6 +261,13 @@ token, written with mode 600.
 **Connecting** uses Plaid Hosted Link: Plaid's page opens in its own tab, so no Plaid script runs
 in the dashboard and the Content-Security-Policy stays strict. The server asks
 `/link/token/get` every 2 seconds, for at most 30 minutes, then exchanges the public token.
+
+**Signing in again.** Each bank's sync first asks `/item/get`. `ITEM_LOGIN_REQUIRED`, from there
+or from any later call of the sync, marks the bank as needing a sign-in, in memory only (the
+launch sync finds it again); a successful sync clears the mark. A renewal uses Hosted Link in
+update mode, with the bank's access token and no products. When Plaid's page is finished,
+successfully or not, nothing is exchanged or saved: the app syncs that bank from its stored
+cursor, and the result decides whether the sign-in worked.
 
 **Syncing** reads accounts, `/transactions/sync` and liabilities, then writes labels,
 transactions, accounts and debts, and last the sync state, so repeating an interrupted sync
@@ -342,6 +362,7 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
    and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
    approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect banks, or change settings.
+   It can request a sign-in link only for a bank already marked as needing one.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas. Uploaded
    PDFs are parsed in a limited worker (see Import).

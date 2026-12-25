@@ -784,8 +784,11 @@ describe("signIn", () => {
   it("refuses while busy: another bank, a new connection, a link being made", async () => {
     const banks = await marked();
     hold = true;
+    let answer!: (link: { linkToken: string; url: string }) => void;
+    client.createSignInLink.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
     const work = banks.signIn("item-1");
     await refused(banks, "item-1", 409, BUSY);
+    answer({ linkToken: "l", url: AGAIN });
     await work;
     await refused(banks, "item-2", 409, BUSY);
     await refused(banks, "nope", 409, BUSY);

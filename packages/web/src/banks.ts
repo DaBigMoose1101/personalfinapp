@@ -36,7 +36,26 @@ export async function requestBanks(
   signal: AbortSignal,
   body: string = "{}",
 ): Promise<BankResult> {
-  throw new Error("not implemented");
+  try {
+    const init: RequestInit = { signal, headers: { Authorization: `Bearer ${token}` } };
+    if (post) {
+      init.method = "POST";
+      init.headers = { ...init.headers, "Content-Type": "application/json" };
+      init.body = body;
+    }
+    const response = await fetch(path, init);
+    if (response.status === 200) {
+      const banks: BankState = await response.json();
+      return { status: "ok", banks };
+    }
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END request-banks
 
@@ -49,7 +68,18 @@ export async function requestBanks(
  * An undefined revision that stays undefined never calls it.
  */
 function useRevisionReload(revision: number | undefined, onChange: () => void): void {
-  throw new Error("not implemented");
+  const lastRevisionRef = useRef(revision);
+
+  useEffect(() => {
+    const last = lastRevisionRef.current;
+    lastRevisionRef.current = revision;
+
+    if (last === undefined) return;
+    if (revision === undefined) return;
+    if (revision === last) return;
+
+    onChange();
+  }, [revision, onChange]);
 }
 // FACTORY:END use-revision-reload
 
@@ -147,7 +177,17 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
    * apply(result, requestNumber, true). An undefined `body` means requestBanks' default "{}".
    */
   async function send(path: string, body?: string): Promise<void> {
-    throw new Error("not implemented");
+    setActionProblem(null);
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    postsInFlightRef.current++;
+    const result = await requestBanks(token, path, true, signal, body);
+    postsInFlightRef.current--;
+    if (signal.aborted) return;
+    apply(result, requestNumber, true);
   }
   // FACTORY:END banks-send
 
@@ -157,7 +197,8 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
    * reply brings the state, and a newer GET would make its error be ignored.
    */
   function reloadUnlessPosting(): void {
-    throw new Error("not implemented");
+    if (postsInFlightRef.current > 0) return;
+    loadBanks();
   }
   // FACTORY:END reload-unless-posting
 
@@ -211,7 +252,10 @@ export function useBanks(token: string, onLocked: () => void, revision?: number)
    * true. Else sets it, awaits send("/api/banks/sign-in", JSON.stringify({ bankId })), clears it.
    */
   async function signIn(bankId: string): Promise<void> {
-    throw new Error("not implemented");
+    if (!token || connectSyncInFlightRef.current) return;
+    connectSyncInFlightRef.current = true;
+    await send("/api/banks/sign-in", JSON.stringify({ bankId }));
+    connectSyncInFlightRef.current = false;
   }
   // FACTORY:END banks-sign-in
 

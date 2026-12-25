@@ -304,7 +304,23 @@ export async function createSignInLink(
   accessToken: string,
   signal: AbortSignal,
 ): Promise<{ linkToken: string; url: string }> {
-  throw new Error("not implemented");
+  const result = await post(
+    "/link/token/create",
+    {
+      client_name: "Personal Finance",
+      language: "en",
+      country_codes: ["US"],
+      user: { client_user_id: "local-user" },
+      access_token: accessToken,
+      hosted_link: {},
+    },
+    linkTokenReply,
+    signal,
+  );
+  if (!isPlaidUrl(result.hosted_link_url)) {
+    throw new PlaidError(null);
+  }
+  return { linkToken: result.link_token, url: result.hosted_link_url };
 }
 // FACTORY:END create-sign-in-link
 
@@ -316,7 +332,15 @@ export async function createSignInLink(
  * Every other failure rejects as it came (a PlaidError).
  */
 export async function needsSignIn(post: PlaidPost, accessToken: string, signal: AbortSignal): Promise<boolean> {
-  throw new Error("not implemented");
+  try {
+    const result = await post("/item/get", { access_token: accessToken }, itemReply, signal);
+    return result.item?.error?.error_code === "ITEM_LOGIN_REQUIRED";
+  } catch (error) {
+    if (error instanceof PlaidError && error.code === "ITEM_LOGIN_REQUIRED") {
+      return true;
+    }
+    throw error;
+  }
 }
 // FACTORY:END needs-sign-in
 

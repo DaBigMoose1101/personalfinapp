@@ -30,7 +30,45 @@ export function BankRow({
   idle?: boolean;
   onSignIn?: () => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <li>
+      <p className="merchant">{bank.name}</p>
+      <p className="note">
+        {bank.syncedAt == null
+          ? "Not synced yet"
+          : `Last synced ${formatDateTime(bank.syncedAt)}`}
+      </p>
+      {bank.needsSignIn && (
+        <>
+          <p role="alert" className="banks-error">
+            Needs a new sign-in. Its data won't update until you sign in again.
+          </p>
+          {onSignIn != null && (
+            <button
+              type="button"
+              aria-label={`Sign in again to ${bank.name}`}
+              aria-disabled={!idle}
+              onClick={() => {
+                if (idle) onSignIn();
+              }}
+            >
+              Sign in again
+            </button>
+          )}
+        </>
+      )}
+      {bank.error != null && (
+        <p role="alert" className="banks-error">{bank.error}</p>
+      )}
+      {bank.skippedAccounts > 0 && (
+        <p className="note">
+          {bank.skippedAccounts === 1
+            ? "1 account of a kind the app doesn't support"
+            : `${bank.skippedAccounts} accounts of a kind the app doesn't support`}
+        </p>
+      )}
+    </li>
+  );
 }
 // FACTORY:END bank-row
 
@@ -67,6 +105,89 @@ export function BanksSection({
   onLocked: () => void;
   revision?: number;
 }): ReactElement {
-  throw new Error("not implemented");
+  const { banks, problem, connect, cancel, sync, signIn } = useBanks(token, onLocked, revision);
+  const connectButtonRef = useRef<HTMLButtonElement>(null);
+
+  return (
+    <section className="banks" aria-labelledby="banks-heading">
+      <h2 id="banks-heading">Banks</h2>
+      {banks == null && problem != null && (
+        <p role="alert" className="banks-error">{problem}</p>
+      )}
+      {banks != null && banks.setup != null && (
+        <p className="banks-setup">{banks.setup}</p>
+      )}
+      {banks != null && banks.setup == null && (
+        <div className="bank-actions">
+          <button
+            type="button"
+            ref={connectButtonRef}
+            aria-disabled={banks.status !== "idle"}
+            onClick={() => {
+              if (banks.status === "idle") connect();
+            }}
+          >
+            Connect a bank
+          </button>
+          {banks.banks.length > 0 && (
+            <button
+              type="button"
+              aria-disabled={banks.status !== "idle"}
+              onClick={() => {
+                if (banks.status === "idle") sync();
+              }}
+            >
+              Sync
+            </button>
+          )}
+        </div>
+      )}
+      {banks != null && banks.linkUrl != null && (
+        <div className="bank-link">
+          {banks.signInBankId != null && (
+            <p>
+              {`Sign in to ${
+                banks.banks.find((b) => b.id === banks.signInBankId)!.name
+              } on Plaid's page.`}
+            </p>
+          )}
+          <a href={banks.linkUrl} target="_blank" rel="noopener noreferrer">
+            Continue to Plaid
+          </a>
+          <p>Finish in the Plaid tab, then come back here.</p>
+          <button
+            type="button"
+            onClick={() => {
+              cancel();
+              connectButtonRef.current?.focus();
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      )}
+      {banks != null && banks.status === "syncing" && (
+        <p role="status">Syncing...</p>
+      )}
+      {banks != null && banks.error != null && (
+        <p role="alert" className="banks-error">{banks.error}</p>
+      )}
+      {banks != null && problem != null && (
+        <p role="alert" className="banks-error">{problem}</p>
+      )}
+      {banks != null && banks.banks.length > 0 && (
+        <ul className="rules">
+          {banks.banks.map((bank) => (
+            <BankRow
+              key={bank.id}
+              bank={bank}
+              idle={banks.status === "idle"}
+              onSignIn={banks.setup ? undefined : () => signIn(bank.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 // FACTORY:END banks-section
