@@ -71,9 +71,22 @@ What is stored where:
 - `~/.local/share/personalfinapp/sandbox/`: accounts, transactions, debts, labels and how far
   each bank has been synced. No keys or tokens.
 
-Not yet possible: disconnecting a bank, signing in to it again, or connecting a second login at
-the same bank. To start over, stop the app, then delete both the `sandbox` folder in the data
-directory and `plaid-items.sandbox.json`.
+#### Signing in again
+
+When a bank's login expires, the next sync (at launch or with "Sync") marks that bank under
+"Banks" as needing a new sign-in, and its data stops updating. Press "Sign in again", then
+"Continue to Plaid", and sign in on Plaid's page. The app then syncs that bank from where it
+stopped, with the same accounts, labels and history; new transactions may arrive at the next
+sync. To try it, Plaid's sandbox can expire a login with `/sandbox/item/reset_login`.
+
+Your agent can tell you which banks need it (`get_bank_connections`) and, when you ask, get you
+the sign-in link (`request_bank_sign_in`). It can't connect a bank, cancel or sync, and never
+asks for your bank username, password or codes. The link is a temporary Plaid page address, not
+a key or token, but it goes to your AI provider like anything else a tool returns.
+
+Not yet possible: disconnecting a bank, or connecting a second login at the same bank. To start
+over, stop the app, then delete both the `sandbox` folder in the data directory and
+`plaid-items.sandbox.json`.
 
 ### Label your spending
 
@@ -255,7 +268,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's twenty tools (listed below): it has no shell, can't read or
+your first message, with only the app's twenty-two tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -277,13 +290,14 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with twenty tools. Twelve only read: the categories and your earlier
+The app has an MCP server with twenty-two tools. Thirteen only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
 for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
-where you could cut costs (`get_cost_cuts`), and your metrics with the suggestions still waiting (`get_metrics`).
-Eight change things:
+where you could cut costs (`get_cost_cuts`), your metrics with the suggestions still waiting (`get_metrics`), and which connected banks need a
+new sign-in, as of the last sync (`get_bank_connections`).
+Nine act:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
@@ -296,6 +310,8 @@ Eight change things:
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
 - `export_data` writes one data set to a CSV or Excel file in the `exports` folder. The agent is
   told to do so only when you ask, and the reply it gets holds none of the data.
+- `request_bank_sign_in` gets the link to sign in again to a bank that needs it. Nothing changes
+  unless you log in on Plaid's page.
 
 The agent is told to follow what you chose before for a merchant, and otherwise to label only
 what it is sure of from what it already knows. When it is unsure, or your earlier choices for

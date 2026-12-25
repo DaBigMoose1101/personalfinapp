@@ -1,4 +1,4 @@
-// AC9 and AC10: the four bank routes, with a hand-made Banks and then the real one.
+// AC9 and AC10: the dashboard's bank routes, with a hand-made Banks and then the real one.
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { request, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
@@ -13,11 +13,12 @@ import { startServer, type RunningServer } from "./server.ts";
 
 const TOKEN = "a1".repeat(32);
 const AGENT_TOKEN = "b2".repeat(32);
-const STATE: BankState = { status: "idle", setup: null, linkUrl: null, banks: [], error: "é" };
+const STATE: BankState = { status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: "é" };
 
 const banks = {
   state: vi.fn(() => STATE),
   connect: vi.fn(async () => STATE),
+  signIn: vi.fn(async (_bankId: string) => STATE),
   cancel: vi.fn(() => STATE),
   sync: vi.fn((_options: { refresh: boolean }) => STATE),
   close: vi.fn(async () => {}),
@@ -69,9 +70,10 @@ const ROUTES = [
   ["POST", "/api/banks/connect", "{}"],
   ["POST", "/api/banks/cancel", "{}"],
   ["POST", "/api/banks/sync", "{}"],
+  ["POST", "/api/banks/sign-in", '{"bankId":"item_1"}'],
 ] as const;
 const nothingCalled = () => {
-  for (const fn of [banks.state, banks.connect, banks.cancel, banks.sync]) expect(fn).not.toHaveBeenCalled();
+  for (const fn of [banks.state, banks.connect, banks.cancel, banks.sync, banks.signIn]) expect(fn).not.toHaveBeenCalled();
 };
 
 describe.each(ROUTES)("%s %s", (method, path, body) => {
@@ -152,6 +154,34 @@ describe("bank bodies and errors", () => {
     expect([reply.status, reply.body]).toEqual([500, "Internal error"]);
   });
 
+  it("signs in to the bank named in the body", async () => {
+    expect((await post("/api/banks/sign-in", '{"bankId":"Ab_-9"}')).status).toBe(200);
+    expect(banks.signIn).toHaveBeenCalledWith("Ab_-9");
+  });
+
+  it("wants a bank id and nothing else", async () => {
+    const bad = ["", "SECRET", "{}", "[]", "null", '{"bankId":1}', '{"bankId":""}', '{"bankId":"-a"}', '{"bankId":"_a"}', '{"bankId":"a b"}', '{"bankId":"../x"}',
+      `{"bankId":"${"a".repeat(101)}"}`, '{"bankId":"a","SECRET":1}', '{"__proto__":{},"bankId":"a"}'];
+    for (const body of bad) {
+      const reply = await post("/api/banks/sign-in", body);
+      expect([reply.status, reply.body]).toEqual([400, "Invalid input"]);
+    }
+    nothingCalled();
+    expect((await post("/api/banks/sign-in", `{"bankId":"${"a".repeat(100)}"}`)).status).toBe(200);
+  });
+
+  it.each([404, 409, 502] as const)("answers a refused sign-in %s", async (status) => {
+    banks.signIn.mockRejectedValueOnce(new BankError("why", status));
+    const reply = await post("/api/banks/sign-in", '{"bankId":"a"}');
+    expect([reply.status, reply.body]).toEqual([status, "why"]);
+    expect(reply.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("answers 413 to a sign-in body over 256 KB", async () => {
+    expect((await post("/api/banks/sign-in", "a".repeat(256 * 1024 + 1))).status).toBe(413);
+    nothingCalled();
+  });
+
   it("applyBankRequest answers 404 to another path", async () => {
     await expect(applyBankRequest(banks, "/api/banks/other", "{}")).resolves.toEqual({ status: 404, body: "Not found" });
   });
@@ -163,6 +193,7 @@ it("never sends a key or token in a reply or writes one to the data set", async 
       "/link/token/create": { link_token: "link-MARK", hosted_link_url: "https://secure.plaid.com/hl/x" },
       "/link/token/get": { link_sessions: [{ results: { item_add_results: [{ public_token: "public-MARK", institution: { name: "P", institution_id: "ins_1" } }] } }] },
       "/item/public_token/exchange": { item_id: "item1", access_token: "access-MARK" },
+      "/item/get": { item: { error: null } },
       "/accounts/get": { accounts: [account("chk")] },
       "/transactions/sync": page({ added: [transaction("t1")] }),
       "/liabilities/get": { liabilities: {} },

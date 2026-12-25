@@ -54,7 +54,8 @@ function dataNote(overview: Overview): string {
  * The loaded data, as a fragment with three children, always in these three places so that
  * BanksSection and ImportSection keep their state when the first accounts arrive (the third is
  * <ImportSection token overview saving onChange onLocked>):
- * 1. overview.dataSet === "sandbox" ? <BanksSection token={token} onLocked={onLocked} /> : null
+ * 1. overview.dataSet === "sandbox" ? <BanksSection token onLocked revision={overview.revision} />
+ *    : null
  * 2. the rest:
  *    - no accounts and no transactions: <section className="empty-state"> with
  *      <h2>No accounts yet</h2> and, in sample, <p>Run npm run sample-data in the project folder,
@@ -97,7 +98,7 @@ function Dashboard({
 
   return (
     <>
-      {isSandbox ? <BanksSection token={token} onLocked={onLocked} /> : null}
+      {isSandbox ? <BanksSection token={token} onLocked={onLocked} revision={overview.revision} /> : null}
       {hasData ? (
         <>
           <p className="note">{dataNote(overview)}</p>

@@ -2,6 +2,8 @@
 // AC12: the Banks section.
 import type { BankState } from "@finapp/shared/banks";
 import type { Overview } from "@finapp/shared/overview";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.tsx";
@@ -10,8 +12,8 @@ import { BankRow, BanksSection } from "./BanksSection.tsx";
 import { NOT_RUNNING } from "./load.ts";
 
 const TOKEN = "ab".repeat(32);
-const bank = { id: "1", name: "Platypus", syncedAt: "2026-03-01T12:00:00.000Z", skippedAccounts: 0, error: null };
-const state = (fields: Partial<BankState> = {}): BankState => ({ status: "idle", setup: null, linkUrl: null, banks: [], error: null, ...fields });
+const bank = { id: "1", name: "Platypus", syncedAt: "2026-03-01T12:00:00.000Z", skippedAccounts: 0, error: null, needsSignIn: false };
+const state = (fields: Partial<BankState> = {}): BankState => ({ status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: null, ...fields });
 const linking = state({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/x" });
 const json = (value: unknown) => new Response(JSON.stringify(value));
 const text = (body: string, status: number) => new Response(body, { status });
@@ -305,7 +307,8 @@ describe("the sandbox dashboard", () => {
     expect(screen.getByText("Showing Plaid sandbox data. These banks and transactions are made up.")).toBeTruthy();
     expect(view.container.querySelector("section.banks")).toBe(section);
     expect(view.container.querySelector("main")!.firstElementChild).toBe(section);
-    expect(calls("/api/banks")).toHaveLength(1);
+    // The first load, and one for the new revision.
+    expect(calls("/api/banks")).toHaveLength(2);
   });
 
   it("has no Banks section for the sample set, with its own note", async () => {
@@ -320,5 +323,148 @@ describe("the sandbox dashboard", () => {
     replies["/api/banks"] = () => text("Unauthorized", 401);
     await app();
     expect(screen.getByRole("heading", { name: "Open the link from your terminal" })).toBeTruthy();
+  });
+});
+
+const WARNING = "Needs a new sign-in. Its data won't update until you sign in again.";
+const needy = { ...bank, needsSignIn: true };
+const other = { ...bank, id: "2", name: "Gingham" };
+const renewing = state({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/again", signInBankId: "1", banks: [needy, other] });
+const signInButton = () => button("Sign in again to Platypus");
+
+describe("signing in again", () => {
+  beforeEach(() => {
+    replies["/api/banks"] = () => json(state({ banks: [needy, other] }));
+  });
+
+  it("shows the status and the button on a marked bank only, before any error", async () => {
+    replies["/api/banks"] = () => json(state({ banks: [{ ...needy, error: "Bank trouble." }, other] }));
+    await open();
+    expect(alerts()).toEqual([WARNING, "Bank trouble."]);
+    expect(signInButton().textContent).toBe("Sign in again");
+    expect(signInButton().getAttribute("aria-disabled")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Sign in again to Gingham" })).toBeNull();
+  });
+
+  it("sends the bank id, shows whose sign-in it is, and cancels", async () => {
+    replies["/api/banks/sign-in"] = () => { replies["/api/banks"] = () => json(renewing); return json(renewing); };
+    replies["/api/banks/cancel"] = () => { replies["/api/banks"] = () => json(state({ banks: [needy] })); return json(state({ banks: [needy] })); };
+    const view = await open();
+    await click("Sign in again to Platypus");
+    expect(calls("/api/banks/sign-in")[0]![1]).toMatchObject({
+      method: "POST", body: '{"bankId":"1"}', headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+    });
+    const block = view.container.querySelector(".bank-link")!;
+    expect(block.firstElementChild!.textContent).toBe("Sign in to Platypus on Plaid's page.");
+    expect(screen.getByRole("link", { name: "Continue to Plaid" }).getAttribute("href")).toBe(renewing.linkUrl);
+    expect(screen.getByText("Finish in the Plaid tab, then come back here.")).toBeTruthy();
+    expect(signInButton().getAttribute("aria-disabled")).toBe("true");
+    await click("Sign in again to Platypus");
+    expect(calls("/api/banks/sign-in")).toHaveLength(1);
+    await click("Cancel");
+    expect(calls("/api/banks/cancel")).toHaveLength(1);
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(signInButton()).toBeTruthy();
+  });
+
+  it("names no bank in the link block for a new connection", async () => {
+    replies["/api/banks"] = () => json(state({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/x", banks: [needy] }));
+    const view = await open();
+    expect(view.container.querySelector(".bank-link")!.firstElementChild!.tagName).toBe("A");
+    expect(view.container.textContent).not.toContain("on Plaid's page.");
+  });
+
+  it("wraps a long bank name in the link block", () => {
+    const styles = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    const rule = styles.match(/\n\.bank-link p \{([^}]*)\}/)![1];
+    expect(rule).toContain("min-width: 0;");
+    expect(rule).toContain("overflow-wrap: anywhere;");
+  });
+
+  it("does nothing while syncing", async () => {
+    replies["/api/banks"] = () => json(state({ status: "syncing", banks: [needy] }));
+    await open();
+    expect(signInButton().getAttribute("aria-disabled")).toBe("true");
+    expect(signInButton().hasAttribute("disabled")).toBe(false);
+    await click("Sign in again to Platypus");
+    expect(calls("/api/banks/sign-in")).toHaveLength(0);
+  });
+
+  it("sends one sign-in while one is on its way", async () => {
+    replies["/api/banks/sign-in"] = () => new Promise<Response>(() => {});
+    await open();
+    await click("Sign in again to Platypus");
+    await click("Sign in again to Platypus");
+    await click("Connect a bank");
+    expect(calls("/api/banks/sign-in")).toHaveLength(1);
+    expect(calls("/api/banks/connect")).toHaveLength(0);
+  });
+
+  it("has the status but no button while setup is set", async () => {
+    replies["/api/banks"] = () => json(state({ setup: "Add the keys.", banks: [needy] }));
+    await open();
+    expect(alerts()).toEqual([WARNING]);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shows a hostile name as text", async () => {
+    const name = '"><img src=x onerror=alert(1)>';
+    replies["/api/banks"] = () => json(state({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/x", signInBankId: "1", banks: [{ ...needy, name }] }));
+    const view = await open();
+    expect(button(`Sign in again to ${name}`)).toBeTruthy();
+    expect(screen.getByText(`Sign in to ${name} on Plaid's page.`)).toBeTruthy();
+    expect(view.container.querySelector("img")).toBeNull();
+  });
+});
+
+describe("a new revision", () => {
+  const section = (revision: number) => <BanksSection token={TOKEN} onLocked={() => {}} revision={revision} />;
+
+  it("loads once per change, and shows a renewal the agent started", async () => {
+    replies["/api/banks"] = () => json(state({ banks: [needy, other] }));
+    const view = render(section(1));
+    await pass();
+    view.rerender(section(1));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(1);
+    replies["/api/banks"] = () => json(renewing);
+    view.rerender(section(2));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(2);
+    expect(screen.getByText("Sign in to Platypus on Plaid's page.")).toBeTruthy();
+    view.rerender(section(2));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(2);
+  });
+
+  it("keeps an action's error", async () => {
+    replies["/api/banks"] = () => json(state({ banks: [needy] }));
+    replies["/api/banks/sign-in"] = () => text("Couldn't reach Plaid. Try again.", 502);
+    const view = render(section(1));
+    await pass();
+    await click("Sign in again to Platypus");
+    view.rerender(section(2));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(3);
+    expect(alerts()).toEqual(["Couldn't reach Plaid. Try again.", WARNING]);
+  });
+
+  it.each(["sign-in", "connect", "cancel"])("does not load while a %s is on its way, so its error is kept", async (action) => {
+    replies["/api/banks"] = () => json(action === "cancel" ? renewing : state({ banks: [needy] }));
+    let answer!: (reply: Response) => void;
+    replies[`/api/banks/${action}`] = () => new Promise<Response>((resolve) => (answer = resolve));
+    const view = render(section(1));
+    await pass();
+    await click({ "sign-in": "Sign in again to Platypus", connect: "Connect a bank", cancel: "Cancel" }[action]!);
+    view.rerender(section(2));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(1);
+    await act(async () => answer(text("Plaid down", 502)));
+    await pass();
+    expect(alerts()).toContain("Plaid down");
+    view.rerender(section(3));
+    await pass();
+    expect(calls("/api/banks")).toHaveLength(3);
+    expect(alerts()).toContain("Plaid down");
   });
 });

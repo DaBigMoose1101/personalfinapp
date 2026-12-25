@@ -9,6 +9,8 @@ export type ConnectedBank = {
   /** Accounts of a kind the app doesn't support. */
   skippedAccounts: number;
   error: string | null;
+  /** The bank's login expired: it won't update until the user signs in again. */
+  needsSignIn: boolean;
 };
 
 export type BankState = {
@@ -17,6 +19,8 @@ export type BankState = {
   setup: string | null;
   /** The Plaid Hosted Link page, only while connecting. */
   linkUrl: string | null;
+  /** The bank a sign-in renewal is under way for, only while connecting; null for a new bank. */
+  signInBankId: string | null;
   banks: ConnectedBank[];
   error: string | null;
 };

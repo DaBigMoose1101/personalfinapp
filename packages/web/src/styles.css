@@ -501,6 +501,9 @@ rect.series-net,
 
 .bank-link p {
   flex-basis: 100%;
+  /* A long bank name wraps instead of widening the page. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* A long message wraps instead of widening the page. */

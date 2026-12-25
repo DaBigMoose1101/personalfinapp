@@ -77,6 +77,69 @@ describe("createLink", () => {
   });
 });
 
+describe("createSignInLink", () => {
+  it("asks for update mode: the access token and no products", async () => {
+    next = link("https://secure.plaid.com/hl/again");
+    await expect(client.createSignInLink("access-1", signal)).resolves.toStrictEqual({ linkToken: "link-1", url: "https://secure.plaid.com/hl/again" });
+    sent("/link/token/create", {
+      client_name: "Personal Finance",
+      language: "en",
+      country_codes: ["US"],
+      user: { client_user_id: "local-user" },
+      access_token: "access-1",
+      hosted_link: {},
+    });
+  });
+
+  it.each(["http://secure.plaid.com/x", "https://plaid.com.evil.com/x", "https://evilplaid.com/x", "https://plaid.com@evil.com/", "javascript:alert(1)", ""])(
+    "refuses the address %j",
+    async (url) => {
+      next = link(url);
+      await failure(client.createSignInLink("MARK-access", signal), null);
+    },
+  );
+
+  it("fails as a PlaidError with the code", async () => {
+    next = { status: 400, body: { error_code: "INVALID_ACCESS_TOKEN", error_message: "MARK-body" } };
+    await failure(client.createSignInLink("MARK-access", signal), "INVALID_ACCESS_TOKEN");
+  });
+});
+
+describe("needsSignIn", () => {
+  const item = (error?: unknown) => ({ body: { item: { item_id: "item_1", ...(error === undefined ? {} : { error }) }, status: null } });
+
+  it("asks /item/get with the access token only", async () => {
+    next = item(null);
+    await expect(client.needsSignIn("access-1", signal)).resolves.toBe(false);
+    sent("/item/get", { access_token: "access-1" });
+  });
+
+  it.each([
+    ["a null error", null, false],
+    ["a missing error", undefined, false],
+    ["the login error", { error_type: "ITEM_ERROR", error_code: "ITEM_LOGIN_REQUIRED" }, true],
+    ["another error", { error_type: "ITEM_ERROR", error_code: "INSUFFICIENT_CREDENTIALS" }, false],
+    ["an error without a code", {}, false],
+  ])("reads %s", async (_name, error, expected) => {
+    next = item(error);
+    await expect(client.needsSignIn("access-1", signal)).resolves.toBe(expected);
+  });
+
+  it("is true when the call itself fails with the login code", async () => {
+    next = { status: 400, body: { error_code: "ITEM_LOGIN_REQUIRED" } };
+    await expect(client.needsSignIn("access-1", signal)).resolves.toBe(true);
+  });
+
+  it("rejects any other failure", async () => {
+    next = { status: 400, body: { error_code: "INVALID_ACCESS_TOKEN", error_message: "MARK-body" } };
+    await failure(client.needsSignIn("MARK-access", signal), "INVALID_ACCESS_TOKEN");
+    next = { body: { item: "MARK-body" } };
+    await failure(client.needsSignIn("MARK-access", signal), null);
+    next = { status: 500, raw: "<html>MARK" };
+    await failure(client.needsSignIn("MARK-access", signal), null);
+  });
+});
+
 describe("linkResult", () => {
   const get = async (link_sessions: unknown) => {
     next = { body: { link_token: "link-1", link_sessions } };

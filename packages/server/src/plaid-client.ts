@@ -87,6 +87,8 @@ export const liabilitiesReply = z.object({
       .nullish(),
   }),
 });
+/** /item/get: only the Item's error is used. */
+export const itemReply = z.object({ item: z.object({ error: z.object({ error_code: text }).nullish() }) });
 export const refreshReply = z.object({});
 export const syncReply = z.object({
   added: z.array(transactionReply),
@@ -113,6 +115,8 @@ export type TransactionPage = {
 
 export type PlaidClient = {
   createLink(signal: AbortSignal): Promise<{ linkToken: string; url: string }>;
+  createSignInLink(accessToken: string, signal: AbortSignal): Promise<{ linkToken: string; url: string }>;
+  needsSignIn(accessToken: string, signal: AbortSignal): Promise<boolean>;
   linkResult(linkToken: string, signal: AbortSignal): Promise<LinkResult>;
   exchange(publicToken: string, signal: AbortSignal): Promise<{ itemId: string; accessToken: string }>;
   accounts(accessToken: string, signal: AbortSignal): Promise<PlaidAccount[]>;
@@ -286,9 +290,62 @@ export async function linkResult(post: PlaidPost, linkToken: string, signal: Abo
 }
 
 /**
+ * POST "/link/token/create" (schema linkTokenReply) in Plaid's update mode, to sign in to a bank
+ * again. The body is exactly:
+ * { client_name: "Personal Finance", language: "en", country_codes: ["US"],
+ *   user: { client_user_id: "local-user" }, access_token: accessToken, hosted_link: {} }
+ * No products, required_if_supported_products or transactions.
+ * Returns { linkToken: link_token, url: hosted_link_url }. Throws new PlaidError(null) if
+ * !isPlaidUrl(hosted_link_url). Errors from `post` (PlaidError) pass through.
+ */
+export async function createSignInLink(
+  post: PlaidPost,
+  accessToken: string,
+  signal: AbortSignal,
+): Promise<{ linkToken: string; url: string }> {
+  const result = await post(
+    "/link/token/create",
+    {
+      client_name: "Personal Finance",
+      language: "en",
+      country_codes: ["US"],
+      user: { client_user_id: "local-user" },
+      access_token: accessToken,
+      hosted_link: {},
+    },
+    linkTokenReply,
+    signal,
+  );
+  if (!isPlaidUrl(result.hosted_link_url)) {
+    throw new PlaidError(null);
+  }
+  return { linkToken: result.link_token, url: result.hosted_link_url };
+}
+
+/**
+ * POST "/item/get" (schema itemReply) with exactly { access_token: accessToken }. Resolves true if
+ * item.error?.error_code is "ITEM_LOGIN_REQUIRED", and also if the call itself rejects with a
+ * PlaidError of that code. A null or missing item.error, or any other error_code, is false.
+ * Every other failure rejects as it came (a PlaidError).
+ */
+export async function needsSignIn(post: PlaidPost, accessToken: string, signal: AbortSignal): Promise<boolean> {
+  try {
+    const result = await post("/item/get", { access_token: accessToken }, itemReply, signal);
+    return result.item?.error?.error_code === "ITEM_LOGIN_REQUIRED";
+  } catch (error) {
+    if (error instanceof PlaidError && error.code === "ITEM_LOGIN_REQUIRED") {
+      return true;
+    }
+    throw error;
+  }
+}
+
+/**
  * The PlaidClient over plaidPost(keys, baseUrl ?? PLAID_SANDBOX_URL). Returns an object with:
  * - createLink(signal): createLink(post, signal);
  * - linkResult(linkToken, signal): linkResult(post, linkToken, signal);
+ * - createSignInLink(accessToken, signal) and needsSignIn(accessToken, signal): the module
+ *   functions of those names, given post;
  * - exchange(publicToken, signal): POST "/item/public_token/exchange" { public_token: publicToken }
  *   (exchangeReply), returning { itemId: item_id, accessToken: access_token };
  * - accounts(accessToken, signal): POST "/accounts/get" { access_token: accessToken }
@@ -307,6 +364,8 @@ export function createPlaidClient(options: { keys: PlaidKeys; baseUrl?: string }
 
   return {
     createLink: (signal: AbortSignal) => createLink(post, signal),
+    createSignInLink: (accessToken: string, signal: AbortSignal) => createSignInLink(post, accessToken, signal),
+    needsSignIn: (accessToken: string, signal: AbortSignal) => needsSignIn(post, accessToken, signal),
     linkResult: (linkToken: string, signal: AbortSignal) => linkResult(post, linkToken, signal),
     exchange: (publicToken: string, signal: AbortSignal) =>
       post("/item/public_token/exchange", { public_token: publicToken }, exchangeReply, signal).then((r) => ({

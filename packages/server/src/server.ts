@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { exportInput } from "@finapp/shared/agent-inputs";
 import { parseQuery, readAgentReport } from "./agent-api.ts";
-import { applyBankRequest, BANK_ROUTES } from "./bank-api.ts";
+import {
+  AGENT_BANK_ROUTES,
+  AGENT_CONNECTIONS_PATH,
+  applyAgentSignIn,
+  applyBankRequest,
+  BANK_ROUTES,
+  bankConnectionsReport,
+} from "./bank-api.ts";
 import type { Banks } from "./banks.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
@@ -509,9 +516,96 @@ async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: s
 }
 
 /**
+ * Answers a request to one of AGENT_BANK_ROUTES that has passed the Host and Origin checks. Every
+ * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
+ * TEXT_PLAIN. In order:
+ * - the method: AGENT_CONNECTIONS_PATH accepts GET and HEAD, the other path only POST. Otherwise
+ *   405 "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST";
+ * - `api` is undefined: 404 "Not found";
+ * - req.headers.authorization must pass isAllowedToken with api.agentToken, or with api.token when
+ *   agentToken is undefined: else 401 "Unauthorized" (so the dashboard's token is refused);
+ * - api.agentToken is undefined: 404 "Not found";
+ * - AGENT_CONNECTIONS_PATH: `query` (the text after "?", or "") is not "": 400 "Invalid input";
+ *   else 200, JSON_TYPE, JSON.stringify(bankConnectionsReport(api.banks)). api.banks may be
+ *   undefined (sample mode) and that is not an error;
+ * - the POST: only now readBody(req, MAX_BODY_BYTES); null: 413 "Request too large"; then
+ *   applyAgentSignIn(api.banks, body): reply with its status and body, JSON_TYPE for 200,
+ *   TEXT_PLAIN otherwise;
+ * - any failure: 500 "Internal error".
+ * Never rejects. Logs nothing.
+ */
+async function respondToAgentBanks(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  query: string,
+  api: ApiOptions | undefined,
+): Promise<void> {
+  // Method check
+  if (path === AGENT_CONNECTIONS_PATH) {
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+      return;
+    }
+  } else {
+    // AGENT_SIGN_IN_PATH
+    if (req.method !== "POST") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST", "Cache-Control": "no-store" });
+      return;
+    }
+  }
+
+  // api is undefined
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  // Authorization check
+  const tokenToUse = api.agentToken !== undefined ? api.agentToken : api.token;
+  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  // api.agentToken is undefined
+  if (api.agentToken === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    // AGENT_CONNECTIONS_PATH
+    if (path === AGENT_CONNECTIONS_PATH) {
+      if (query !== "") {
+        respond(res, 400, TEXT_PLAIN, "Invalid input", { "Cache-Control": "no-store" });
+        return;
+      }
+      const report = bankConnectionsReport(api.banks);
+      respond(res, 200, JSON_TYPE, JSON.stringify(report), { "Cache-Control": "no-store" });
+      return;
+    }
+
+    // POST (AGENT_SIGN_IN_PATH)
+    const body = await readBody(req, MAX_BODY_BYTES);
+    if (body === null) {
+      respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+      return;
+    }
+
+    const result = await applyAgentSignIn(api.banks, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
+}
+
+/**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
- * 2. The path PDF_PATH is answered by respondToPdf. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
+ * 2. A path in AGENT_BANK_ROUTES is answered by respondToAgentBanks (and one in BANK_ROUTES by
+ *    respondToBanks). The path PDF_PATH is answered by respondToPdf. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
  *    405 "Method not allowed" with "Allow: POST"; a POST is answered by
  *    respondToChange(req, res, path, options.api), and nothing below applies.
  *    Otherwise a method other than GET or HEAD: 405 "Method not allowed" with "Allow: GET, HEAD".
@@ -556,6 +650,11 @@ export async function handleRequest(
 
     if (BANK_ROUTES.has(pathWithoutQuery)) {
       await respondToBanks(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    if (AGENT_BANK_ROUTES.has(pathWithoutQuery)) {
+      await respondToAgentBanks(req, res, pathWithoutQuery, query, options.api);
       return;
     }
 

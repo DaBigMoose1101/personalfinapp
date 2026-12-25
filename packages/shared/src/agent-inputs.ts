@@ -208,3 +208,14 @@ export type SaveImportInput = z.infer<typeof saveImportInput>;
 
 /** POST /api/import/remove. */
 export const removeImportInput = z.strictObject({ importId });
+
+export const bankConnectionsInput = z.strictObject({});
+
+/** POST /api/banks/sign-in, and the request_bank_sign_in tool. */
+export const signInInput = z.strictObject({
+  bankId: z
+    .string()
+    .regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/)
+    .describe("A bank id from get_bank_connections"),
+});
+export type SignInInput = z.output<typeof signInInput>;

@@ -51,6 +51,8 @@ export function page(fields: Partial<TransactionPage> = {}): TransactionPage {
 export function fakeClient() {
   return {
     createLink: vi.fn<PlaidClient["createLink"]>(async () => ({ linkToken: "link-MARK", url: "https://secure.plaid.com/hl/x" })),
+    createSignInLink: vi.fn<PlaidClient["createSignInLink"]>(async () => ({ linkToken: "link-MARK-2", url: "https://secure.plaid.com/hl/again" })),
+    needsSignIn: vi.fn<PlaidClient["needsSignIn"]>(async () => false),
     linkResult: vi.fn<PlaidClient["linkResult"]>(async () => ({ status: "waiting" })),
     exchange: vi.fn<PlaidClient["exchange"]>(async () => ({ itemId: "item-1", accessToken: "access-MARK-1" })),
     accounts: vi.fn<PlaidClient["accounts"]>(async () => [account("chk")]),
