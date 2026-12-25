@@ -271,6 +271,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "018-bank-sign-in-renewal",
+      "title": "Bank sign-in renewal",
+      "branch": "factory/018-bank-sign-in-renewal",
+      "builder": "ace155ee81c8cee6d",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

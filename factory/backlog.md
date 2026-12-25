@@ -30,7 +30,7 @@ unchecked one, ticks it, and appends its job id. Design: `docs/architecture.md`.
 - [x] Import transactions from CSV, then PDF statements, for banks Plaid can't reach (017-statement-import)
 
 ## Real use
-- [ ] Bank sign-in renewal: detect when Plaid says a connection needs a new sign-in, show its status with a "Sign in again" button in the dashboard, and add MCP tools to check connection status and request a sign-in link. The server makes every Plaid call, the agent never sees keys or access tokens, and the user does the login on Plaid's page
+- [x] Bank sign-in renewal: detect when Plaid says a connection needs a new sign-in, show its status with a "Sign in again" button in the dashboard, and add MCP tools to check connection status and request a sign-in link. The server makes every Plaid call, the agent never sees keys or access tokens, and the user does the login on Plaid's page (018-bank-sign-in-renewal)
 - [ ] Production Plaid: separate real data, connection-slot warnings, 730 days of history, and a full security check before the first real bank
 - [ ] Add Codex, Gemini and Grok as selectable chat agents, each passing the same restriction tests as Claude
 - [ ] Explore a local model through an ACP-compatible agent
