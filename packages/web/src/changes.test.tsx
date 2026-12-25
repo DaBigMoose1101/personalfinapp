@@ -161,7 +161,7 @@ describe("category cells", () => {
 describe("spending by category", () => {
   it("shows the newest month first and another on request", async () => {
     await open();
-    expect(headings()).toEqual(["Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Suggested rules", "Your rules", "Your categories", "Transactions", "Export"]);
+    expect(headings()).toEqual(["Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Suggested rules", "Your rules", "Your categories", "Transactions", "Export", "Import"]);
     expect([...select("Month").options].map((o) => o.textContent)).toEqual(["December 2026 (so far)", "November 2026", "October 2026"]);
     const rows = () => within(screen.getByRole("table", { name: "Spending by category" }))
       .getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));

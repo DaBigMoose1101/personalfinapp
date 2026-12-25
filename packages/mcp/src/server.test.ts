@@ -302,5 +302,5 @@ describe("createMcpServer", () => {
 });
 
 it("calls the data test data, which is true of the sample and the sandbox sets", () => {
-  expect(NOTICE.startsWith("Test data: these accounts and transactions are made up.")).toBe(true);
+  expect(NOTICE.startsWith("Test data: these accounts and transactions are made up, except those the user imported.")).toBe(true);
 });

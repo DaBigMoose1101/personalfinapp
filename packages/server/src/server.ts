@@ -11,6 +11,7 @@ import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
 import type { Chat } from "./chat.ts";
 import { buildExport } from "./exports.ts";
 import { ChangeError } from "./labeling.ts";
+import { readPdfLines } from "./pdf-text.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
 import { readOverview } from "./overview.ts";
 import { currentRevision } from "./queue.ts";
@@ -41,6 +42,11 @@ const SECURITY_HEADERS = {
 
 /** The largest request body a change may send. */
 const MAX_BODY_BYTES = 256 * 1024;
+/** The same for /api/import/save, which carries a whole statement's rows. */
+const MAX_IMPORT_BODY_BYTES = 2 * 1024 * 1024;
+/** The route that reads an uploaded PDF, and the largest file it takes. */
+const PDF_PATH = "/api/import/pdf";
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
 
 const TEXT_PLAIN = "text/plain; charset=utf-8";
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -190,14 +196,14 @@ async function respondToApi(
 }
 
 /**
- * The request's whole body as UTF-8 text (join the chunks as Buffers before decoding), or null
+ * The request's whole body as one Buffer, or null
  * as soon as more than `limit` bytes have arrived (exactly `limit` is allowed). After that
  * nothing more is kept: drop what was collected and let the rest flow and be discarded (do not
  * destroy the request, so that a reply can still be sent). Rejects if the request fails or is
  * aborted before it ends.
  */
-function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
-  return new Promise<string | null>((resolve, reject) => {
+function readBodyBytes(req: IncomingMessage, limit: number): Promise<Buffer | null> {
+  return new Promise<Buffer | null>((resolve, reject) => {
     const chunks: Buffer[] = [];
     let exceeded = false;
     let total = 0;
@@ -219,8 +225,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
       if (exceeded) {
         // Already resolved null above
       } else {
-        const combined = Buffer.concat(chunks);
-        resolve(combined.toString("utf-8"));
+        resolve(Buffer.concat(chunks));
       }
     });
 
@@ -234,6 +239,30 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
   });
 }
 
+/** readBodyBytes decoded as UTF-8 (after joining, so no character is split), or null. */
+async function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
+  const bytes = await readBodyBytes(req, limit);
+  return bytes === null ? null : bytes.toString("utf-8");
+}
+
+// FACTORY:BEGIN respond-to-pdf
+/**
+ * Answers a request to PDF_PATH that has passed the Host and Origin checks. Every reply is sent
+ * with respond() and the extra header "Cache-Control": "no-store"; errors are TEXT_PLAIN. In order:
+ * - a method other than POST: 405 "Method not allowed" with "Allow: POST";
+ * - `api` is undefined: 404 "Not found";
+ * - req.headers.authorization must pass isAllowedToken with api.token (the agent's is refused):
+ *   else 401 "Unauthorized";
+ * - only now readBodyBytes(req, MAX_PDF_BYTES); null: 413 "Request too large";
+ * - 200, JSON_TYPE, JSON.stringify({ lines: await readPdfLines(bytes) });
+ * - a ChangeError: its status and message; any other failure: 500 "Internal error".
+ * Writes nothing and does not use enqueue. Never rejects. Logs nothing.
+ */
+async function respondToPdf(req: IncomingMessage, res: ServerResponse, api: ApiOptions | undefined): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END respond-to-pdf
+
 /**
  * Answers a POST to one of CHANGE_PATHS that has passed the Host, Origin and method checks.
  * Every reply has the extra header "Cache-Control": "no-store"; errors are TEXT_PLAIN. In order:
@@ -242,7 +271,8 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
  *   undefined, req.headers.authorization must pass isAllowedToken with api.agentToken; every
  *   other case with api.token. Else 401 "Unauthorized";
  * - an agent path while api.agentToken is undefined: 404 "Not found";
- * - only now read the body with readBody(req, MAX_BODY_BYTES); null: 413 "Request too large";
+ * - only now read the body with readBody(req, MAX_BODY_BYTES), or MAX_IMPORT_BODY_BYTES for
+ *   "/api/import/save"; null: 413 "Request too large";
  * - applyChange(api.dir, path, body): reply with its status and body, JSON_TYPE for 200,
  *   TEXT_PLAIN otherwise;
  * - a DataFileError: 500 with its message; any other failure (readBody included): 500
@@ -275,7 +305,7 @@ async function respondToChange(
 
   let body: string | null;
   try {
-    body = await readBody(req, MAX_BODY_BYTES);
+    body = await readBody(req, path === "/api/import/save" ? MAX_IMPORT_BODY_BYTES : MAX_BODY_BYTES);
   } catch {
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
     return;
@@ -446,7 +476,7 @@ async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: s
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
- * 2. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
+ * 2. The path PDF_PATH is answered by respondToPdf. If the path (req.url up to the first "?") is in CHANGE_PATHS: a method other than POST is
  *    405 "Method not allowed" with "Allow: POST"; a POST is answered by
  *    respondToChange(req, res, path, options.api), and nothing below applies.
  *    Otherwise a method other than GET or HEAD: 405 "Method not allowed" with "Allow: GET, HEAD".
@@ -478,6 +508,11 @@ export async function handleRequest(
     const queryIndex = rawUrl.indexOf("?");
     const pathWithoutQuery = queryIndex === -1 ? rawUrl : rawUrl.slice(0, queryIndex);
     const query = queryIndex === -1 ? "" : rawUrl.slice(queryIndex + 1);
+
+    if (pathWithoutQuery === PDF_PATH) {
+      await respondToPdf(req, res, options.api);
+      return;
+    }
 
     if (CHAT_ROUTES.has(pathWithoutQuery)) {
       await respondToChat(req, res, pathWithoutQuery, options.api);

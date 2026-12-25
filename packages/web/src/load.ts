@@ -138,3 +138,21 @@ export async function loadExport(token: string, dataSet: ExportDataSet, format: 
     return { status: "error", message: NOT_RUNNING };
   }
 }
+
+export type PdfResult =
+  | { status: "loaded"; lines: string[] }
+  | { status: "locked" }
+  | { status: "error"; message: string };
+
+// FACTORY:BEGIN load-pdf-lines
+/**
+ * POSTs the file itself as the body of "/api/import/pdf" once with fetch, with the headers
+ * Authorization: "Bearer <token>" and "Content-Type": "application/pdf". Like postChange: status
+ * 200: { status: "loaded", lines: the reply's JSON .lines }; 401: { status: "locked" }; any other
+ * status: { status: "error", message: the reply's text }; fetch or reading the reply failing:
+ * { status: "error", message: NOT_RUNNING }. Never rejects.
+ */
+export async function loadPdfLines(token: string, file: Blob): Promise<PdfResult> {
+  throw new Error("not implemented");
+}
+// FACTORY:END load-pdf-lines
