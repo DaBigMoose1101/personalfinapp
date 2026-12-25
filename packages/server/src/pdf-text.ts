@@ -17,7 +17,6 @@ const MESSAGES: Record<PdfFailure, string> = {
   "too-many-pages": "That PDF has more than 100 pages.",
 };
 
-// FACTORY:BEGIN read-pdf-lines
 /**
  * The text lines of a PDF. Rejects with ChangeError(400, message), the message never holding file
  * text:
@@ -124,4 +123,3 @@ export function readPdfLines(bytes: Buffer, limits: PdfLimits = PDF_LIMITS): Pro
     });
   });
 }
-// FACTORY:END read-pdf-lines

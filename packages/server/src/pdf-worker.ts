@@ -11,7 +11,6 @@ export type TextPiece = { str: string; x: number; y: number; width: number };
 
 const MAX_PAGES = 100;
 
-// FACTORY:BEGIN page-lines
 /**
  * The text lines of one page. Pieces whose baselines are within 2 points of a line's first piece
  * (its highest) form that line. Lines go top to bottom (greatest y first), pieces left to right.
@@ -103,9 +102,7 @@ export function pageLines(pieces: TextPiece[]): string[] {
 
   return result;
 }
-// FACTORY:END page-lines
 
-// FACTORY:BEGIN failure-reason
 /**
  * "password" if `error` is an object whose name is "PasswordException", else "unreadable".
  */
@@ -120,9 +117,7 @@ export function failureReason(error: unknown): "password" | "unreadable" {
   }
   return "unreadable";
 }
-// FACTORY:END failure-reason
 
-// FACTORY:BEGIN extract-lines
 /**
  * The lines of the whole document, page by page in order. Opens it with
  * getDocumentProxy(new Uint8Array(bytes), { verbosity: 0 }). More than MAX_PAGES pages
@@ -171,7 +166,6 @@ export async function extractLines(bytes: Uint8Array): Promise<WorkerReply> {
     return { ok: false, reason: failureReason(error) };
   }
 }
-// FACTORY:END extract-lines
 
 if (!isMainThread && parentPort && workerData?.pdfBytes instanceof Uint8Array) {
   const port = parentPort;

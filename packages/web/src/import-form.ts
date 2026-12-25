@@ -33,7 +33,6 @@ export type ImportFile = {
   clear: () => void;
 };
 
-// FACTORY:BEGIN account-choice
 /**
  * The selected account: `choice` if it is "new" or the id of one of `imported`; else the first of
  * `imported`'s ids, or "new" when there are none.
@@ -44,9 +43,7 @@ export function accountChoice(choice: string, imported: Account[]): string {
   if (imported.length > 0) return imported[0]!.id;
   return "new";
 }
-// FACTORY:END account-choice
 
-// FACTORY:BEGIN is-pdf-file
 /**
  * True if the file's first five bytes are "%PDF-" (read with file.slice(0, 5).text()).
  */
@@ -55,9 +52,7 @@ export async function isPdfFile(file: Blob): Promise<boolean> {
   const text = await slice.text();
   return text === "%PDF-";
 }
-// FACTORY:END is-pdf-file
 
-// FACTORY:BEGIN use-import-file
 /**
  * A React hook holding the chosen statement. file starts null, loading false, error "".
  * choose(f): first clears file and error and counts the call, so anything still loading is
@@ -166,9 +161,7 @@ export function useImportFile(token: string, onLocked: () => void): ImportFile {
 
   return { file, loading, error, choose, clear };
 }
-// FACTORY:END use-import-file
 
-// FACTORY:BEGIN column-names
 /**
  * The option text for each column, as many as the longest of the first 20 records. With headerRow
  * >= 0: that record's cell, trimmed, or "Column <n>" (n from 1) when empty. With -1: "Column <n>:
@@ -201,9 +194,7 @@ export function columnNames(records: CsvRecord[], headerRow: number): string[] {
   }
   return result;
 }
-// FACTORY:END column-names
 
-// FACTORY:BEGIN mapping-complete
 /**
  * True if the date column and the amount column (or both out and in) are chosen, that is >= 0.
  * The description may be -1.
@@ -213,9 +204,7 @@ export function mappingComplete(mapping: CsvMapping): boolean {
   if (mapping.amount.kind === "single") return mapping.amount.column >= 0;
   return mapping.amount.out >= 0 && mapping.amount.in >= 0;
 }
-// FACTORY:END mapping-complete
 
-// FACTORY:BEGIN preview-rows
 /**
  * The rows of the preview. For each row i: amountCents is reversed if edits.get(i)?.flipped;
  * duplicate = duplicateRows(those rows, existing)[i]; ticked = edits.get(i)?.ticked ?? !duplicate.
@@ -235,9 +224,7 @@ export function previewRows(rows: ImportRow[], existing: Transaction[], edits: R
     return { ...row, duplicate: duplicates[i]!, ticked };
   });
 }
-// FACTORY:END preview-rows
 
-// FACTORY:BEGIN summary-text
 /**
  * "<n> transactions, <in> in, <out> out" for the ticked rows ("1 transaction" for one), where in
  * is formatCents of the sum of positive amounts and out of the positive sum of negative ones.
@@ -250,9 +237,7 @@ export function summaryText(rows: PreviewRow[]): string {
   const transactionWord = count === 1 ? "transaction" : "transactions";
   return `${count} ${transactionWord}, ${formatCents(inSum)} in, ${formatCents(outSum)} out`;
 }
-// FACTORY:END summary-text
 
-// FACTORY:BEGIN skipped-text
 /**
  * "" for none. Else "Skipped lines: 3, 7" with the first SHOWN_SKIPPED numbers, followed by
  * " and <n> more" when there are more.
@@ -267,9 +252,7 @@ export function skippedText(lines: number[]): string {
   }
   return `Skipped lines: ${part}`;
 }
-// FACTORY:END skipped-text
 
-// FACTORY:BEGIN balance-cents
 /**
  * The stored balance for what the user typed, or null if it is not an amount. The value is
  * parseStatementAmount(text).cents; for "credit" and "loan" (the text is the amount owed) it is
@@ -284,9 +267,7 @@ export function balanceCents(text: string, type: Account["type"]): number | null
   }
   return cents === 0 ? 0 : cents;
 }
-// FACTORY:END balance-cents
 
-// FACTORY:BEGIN save-request
 /**
  * The body to POST to /api/import/save, or the message saying why not. `account` is the selected
  * existing account, or null for a new one. Rows are the ticked ones, as {date, description,
@@ -354,4 +335,3 @@ export function saveRequest(importId: string, draft: AccountDraft, account: Acco
     },
   };
 }
-// FACTORY:END save-request

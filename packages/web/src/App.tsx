@@ -24,7 +24,6 @@ import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
-// FACTORY:BEGIN data-note
 /**
  * The note saying what is made up. No account passes isImportedAccount:
  * "Showing sample data. These accounts and transactions are made up." or, when overview.dataSet is
@@ -50,7 +49,6 @@ function dataNote(overview: Overview): string {
   }
   return "Showing sample data. These accounts and transactions are made up.";
 }
-// FACTORY:END data-note
 
 /**
  * The loaded data, as a fragment with three children, always in these three places so that

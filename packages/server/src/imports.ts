@@ -12,7 +12,6 @@ import { ACCOUNTS_FILE, LABELS_FILE, writeDataFile, writeTransactions } from "./
 const NOT_IMPORTED = "That account wasn't created by an import.";
 const NO_IMPORT = "That import no longer exists.";
 
-// FACTORY:BEGIN months-of
 /**
  * The transactions grouped by month (date.slice(0, 7)), each month's in the given order.
  */
@@ -29,9 +28,7 @@ function monthsOf(transactions: Transaction[]): Map<string, Transaction[]> {
   }
   return result;
 }
-// FACTORY:END months-of
 
-// FACTORY:BEGIN save-import
 /**
  * Saves one import, inside enqueue. Read with readLabelSources(dir) (accounts, transactions, and
  * also labels and rules so a damaged one stops the save before anything is written).
@@ -130,9 +127,7 @@ export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
     }
   });
 }
-// FACTORY:END save-import
 
-// FACTORY:BEGIN remove-import
 /**
  * Removes one import, inside enqueue. Read with readLabelSources(dir). Its transactions are those
  * whose id starts with "import-<importId>-"; none: ChangeError(404, NO_IMPORT). Then, in this order:
@@ -200,4 +195,3 @@ export function removeImport(dir: string, importId: string): Promise<void> {
     }
   });
 }
-// FACTORY:END remove-import

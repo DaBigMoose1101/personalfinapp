@@ -221,7 +221,6 @@ async function applyExportChange(dir: string, path: string, data: unknown): Prom
   return null;
 }
 
-// FACTORY:BEGIN apply-import-change
 /**
  * The two import routes. `data` is the parsed JSON body. Resolves to null for any other path.
  * Else the path's schema safeParse fails: return invalidReply(result.error). Then:
@@ -247,7 +246,6 @@ async function applyImportChange(dir: string, path: string, data: unknown): Prom
   }
   return null;
 }
-// FACTORY:END apply-import-change
 
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {

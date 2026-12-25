@@ -40,7 +40,6 @@ const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "ju
 const IN_HEADINGS = ["deposits", "credits", "additions", "payments received", "refunds"];
 const OUT_HEADINGS = ["withdrawals", "debits", "checks", "purchases", "fees", "interest charged"];
 
-// FACTORY:BEGIN parse-statement-amount
 /**
  * Reads one amount written by a bank, or null if the text is anything else. No float arithmetic
  * (build cents from the digit strings: whole * 100 + fraction padded to two digits). The text is
@@ -132,9 +131,7 @@ export function parseStatementAmount(text: string): ParsedAmount | null {
 
   return { cents: resultCents, explicit };
 }
-// FACTORY:END parse-statement-amount
 
-// FACTORY:BEGIN iso-date
 /**
  * "YYYY-MM-DD" (padded) if year (1000 to 9999), month and day are a real calendar date, leap years
  * included; else null.
@@ -152,9 +149,7 @@ function isoDate(year: number, month: number, day: number): string | null {
 
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
-// FACTORY:END iso-date
 
-// FACTORY:BEGIN parse-statement-date
 /**
  * The trimmed text as YYYY-MM-DD, or null. Accepted, and nothing else:
  * - YYYY-MM-DD, alone or followed by a space or "T" and a time (the time starts with 1 or 2
@@ -188,9 +183,7 @@ export function parseStatementDate(text: string): string | null {
 
   return null;
 }
-// FACTORY:END parse-statement-date
 
-// FACTORY:BEGIN delimiter-of
 /**
  * The delimiter of a CSV text: whichever of ",", ";" and tab occurs most often outside double
  * quotes in the first non-blank line; "," on a tie, or when none occurs. A line ends at CR or LF
@@ -256,9 +249,7 @@ function delimiterOf(text: string): "," | ";" | "\t" {
   if (tabCount > commaCount && tabCount > semiCount) return "\t";
   return ",";
 }
-// FACTORY:END delimiter-of
 
-// FACTORY:BEGIN parse-csv
 /**
  * The records of a CSV text, each with the 1-based line it starts on. A leading BOM (U+FEFF) is
  * dropped. The delimiter is delimiterOf(text). A cell that starts with a double quote is quoted:
@@ -361,9 +352,7 @@ export function parseCsv(text: string): CsvRecord[] {
 
   return records;
 }
-// FACTORY:END parse-csv
 
-// FACTORY:BEGIN clean-description
 /**
  * A description from bank text: each control character (/\p{Cc}/gu) replaced by a space, runs of
  * whitespace collapsed to one space, trimmed, then cut to the first MAX_DESCRIPTION code points
@@ -385,9 +374,7 @@ function cleanDescription(text: string): string {
   }
   return result;
 }
-// FACTORY:END clean-description
 
-// FACTORY:BEGIN find-header
 /**
  * The header among the first 20 records: the first one whose cells (trimmed, lower case) hold a
  * name of DATE_NAMES and either a name of AMOUNT_NAMES or both one of OUT_NAMES and one of
@@ -455,9 +442,7 @@ function findHeader(records: CsvRecord[]): CsvColumns | null {
   }
   return null;
 }
-// FACTORY:END find-header
 
-// FACTORY:BEGIN longest-text-column
 /**
  * Of the columns not in `used`, the one whose trimmed cells have the greatest total length over
  * `records`; the lowest index on a tie. -1 if no unused column has any text.
@@ -490,9 +475,7 @@ function longestTextColumn(records: CsvRecord[], used: ReadonlySet<number>): num
   // -1 if no unused column has any text
   return bestTotal > 0 ? bestCol : -1;
 }
-// FACTORY:END longest-text-column
 
-// FACTORY:BEGIN guess-columns
 /**
  * Columns of a file without a header, from the first record only: date is the first column where
  * parseStatementDate is not null; amount is {kind: "single"} at the first other column where
@@ -537,9 +520,7 @@ function guessColumns(records: CsvRecord[]): CsvColumns | null {
     amount: { kind: "single", column: amountCol },
   };
 }
-// FACTORY:END guess-columns
 
-// FACTORY:BEGIN guess-csv-mapping
 /**
  * The guessed column choice, or null. columns = findHeader(records) ?? guessColumns(records). A
  * description of -1 is replaced by longestTextColumn(records after headerRow, the date and amount
@@ -599,9 +580,7 @@ export function guessCsvMapping(records: CsvRecord[], type: Account["type"]): Cs
 
   return { headerRow: columns.headerRow, date: columns.date, description, amount };
 }
-// FACTORY:END guess-csv-mapping
 
-// FACTORY:BEGIN csv-rows
 /**
  * The rows of the records after mapping.headerRow (all of them for -1). Per record: date =
  * parseStatementDate of the date cell; a missing cell is "". For a single column, amount =
@@ -706,9 +685,7 @@ export function csvRows(records: CsvRecord[], mapping: CsvMapping): ReadResult {
 
   return { rows, skippedLines };
 }
-// FACTORY:END csv-rows
 
-// FACTORY:BEGIN leading-date
 /**
  * The date a statement line starts with (leading whitespace allowed), and the rest of the line
  * after it, or null. Forms: "M/D", "M/D/YY" (year 20YY), "M/D/YYYY", and a month name followed by
@@ -773,9 +750,7 @@ function leadingDate(line: string): LeadingDate | null {
 
   return null;
 }
-// FACTORY:END leading-date
 
-// FACTORY:BEGIN trailing-money
 /**
  * Splits the money amounts off the end of a line. The line is split at whitespace into tokens. A
  * money token is one that parseStatementAmount accepts AND that has exactly two decimals (a "."
@@ -842,9 +817,7 @@ function trailingMoney(line: string): { text: string; amounts: ParsedAmount[] } 
 
   return { text, amounts };
 }
-// FACTORY:END trailing-money
 
-// FACTORY:BEGIN heading-direction
 /**
  * The direction a section heading announces, or null to leave the section unchanged. null for a
  * line with a leading date (leadingDate) or an amount (a digit, ".", two digits anywhere). Else,
@@ -878,9 +851,7 @@ function headingDirection(line: string): Direction | null {
   if (hasOut) return "out";
   return null;
 }
-// FACTORY:END heading-direction
 
-// FACTORY:BEGIN resolve-year
 /**
  * The date with the given month and day in the latest year that makes it on or before `endDate`
  * (YYYY-MM-DD), trying endDate's year and up to 8 years before (for 29 February); null if none.
@@ -899,9 +870,7 @@ function resolveYear(month: number, day: number, endDate: string): string | null
 
   return null;
 }
-// FACTORY:END resolve-year
 
-// FACTORY:BEGIN statement-direction
 /**
  * Whether a statement row is money in or out. The first that applies:
  * 1. amount.explicit;
@@ -946,9 +915,7 @@ function statementDirection(amount: ParsedAmount, type: Account["type"], balance
   // 5. "out"
   return "out";
 }
-// FACTORY:END statement-direction
 
-// FACTORY:BEGIN statement-rows
 /**
  * The transactions in the text lines of a statement. Line numbers are 1-based.
  * For each line: if leadingDate(line) is null, only update the section: headingDirection(line),
@@ -1016,9 +983,7 @@ export function statementRows(lines: string[], type: Account["type"], endDate: s
 
   return { rows, skippedLines };
 }
-// FACTORY:END statement-rows
 
-// FACTORY:BEGIN full-dates
 /**
  * Every date with a year in `text`, in order, with its start and end (exclusive) index. Forms:
  * M/D/YYYY, M/D/YY (20YY), YYYY-MM-DD, and "Jan 5, 2026" (month names as in leadingDate; the
@@ -1089,9 +1054,7 @@ function fullDates(text: string): FullDate[] {
 
   return results;
 }
-// FACTORY:END full-dates
 
-// FACTORY:BEGIN guess-statement-end
 /**
  * The statement's last day, or null. First: the second date of the first range found, line by line:
  * two neighbouring fullDates on one line with only "-", "\u2013", "\u2014", "to" or "through"
@@ -1133,9 +1096,7 @@ export function guessStatementEnd(lines: string[], today: string): string | null
 
   return latest;
 }
-// FACTORY:END guess-statement-end
 
-// FACTORY:BEGIN duplicate-rows
 /**
  * One boolean per row: true if an existing transaction has the same date and amountCents. Each
  * existing transaction covers at most one row, earlier rows first.
@@ -1152,18 +1113,14 @@ export function duplicateRows(rows: ImportRow[], existing: Transaction[]): boole
     return false;
   });
 }
-// FACTORY:END duplicate-rows
 
-// FACTORY:BEGIN is-imported-account
 /**
  * True if the account id starts with "import-account-".
  */
 export function isImportedAccount(accountId: string): boolean {
   return accountId.startsWith("import-account-");
 }
-// FACTORY:END is-imported-account
 
-// FACTORY:BEGIN list-imports
 /**
  * The imports in the transactions, grouped from ids of the form "import-<uuid>-<n>" (uuid: 8-4-4-4-12
  * hex digits; n: digits). Other ids are ignored. Per import: importId (the uuid), accountId (of its
@@ -1209,4 +1166,3 @@ export function listImports(transactions: Transaction[]): ImportSummary[] {
 
   return result;
 }
-// FACTORY:END list-imports

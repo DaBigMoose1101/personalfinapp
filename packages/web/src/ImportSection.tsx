@@ -38,7 +38,6 @@ const PAGE = 100;
 const BLANK_MAPPING: CsvMapping = { headerRow: -1, date: -1, description: -1, amount: { kind: "single", column: -1, positiveIs: "in" } };
 const TYPE_LABELS: Record<Account["type"], string> = { checking: "Checking", savings: "Savings", credit: "Credit card", loan: "Loan" };
 
-// FACTORY:BEGIN account-fields
 /**
  * A fragment of labelled controls (label text wraps the control, so it is the accessible name):
  * - "Account" <select value={selected}>: one option per imported account, value its id, text
@@ -103,9 +102,7 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
     </>
   );
 }
-// FACTORY:END account-fields
 
-// FACTORY:BEGIN csv-controls
 /**
  * <div className="import-form"> with labelled selects, values being column indexes and option texts
  * from columnNames(records, mapping.headerRow):
@@ -196,9 +193,7 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
     </div>
   );
 }
-// FACTORY:END csv-controls
 
-// FACTORY:BEGIN preview-table
 /**
  * <div className="table-scroll" tabIndex={0}> with a <table aria-label="Statement preview">: header cells
  * Import, Date, Description, Amount (with className "amount"), Direction, then the first `shown` rows. For row i (number
@@ -271,9 +266,7 @@ function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRo
     </>
   );
 }
-// FACTORY:END preview-table
 
-// FACTORY:BEGIN past-imports
 /**
  * null when there are no imports. Else a fragment: <h3>Past imports</h3>,
  * <p className="note">Removing an import also removes the labels of its transactions.</p> and a
@@ -369,9 +362,7 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
     </>
   );
 }
-// FACTORY:END past-imports
 
-// FACTORY:BEGIN import-section
 /**
  * <section aria-labelledby={id}> (useId) with <h2 id={id}>Import</h2>, then in order:
  * 1. <div className="import-form"> with AccountFields and <label>Statement file <input
@@ -606,4 +597,3 @@ export function ImportSection({ token, overview, saving, onChange, onLocked }: {
     </section>
   );
 }
-// FACTORY:END import-section

@@ -144,7 +144,6 @@ export type PdfResult =
   | { status: "locked" }
   | { status: "error"; message: string };
 
-// FACTORY:BEGIN load-pdf-lines
 /**
  * POSTs the file itself as the body of "/api/import/pdf" once with fetch, with the headers
  * Authorization: "Bearer <token>" and "Content-Type": "application/pdf". Like postChange: status
@@ -175,4 +174,3 @@ export async function loadPdfLines(token: string, file: Blob): Promise<PdfResult
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END load-pdf-lines

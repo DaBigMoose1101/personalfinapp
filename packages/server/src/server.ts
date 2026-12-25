@@ -245,7 +245,6 @@ async function readBody(req: IncomingMessage, limit: number): Promise<string | n
   return bytes === null ? null : bytes.toString("utf-8");
 }
 
-// FACTORY:BEGIN respond-to-pdf
 /**
  * Answers a request to PDF_PATH that has passed the Host and Origin checks. Every reply is sent
  * with respond() and the extra header "Cache-Control": "no-store"; errors are TEXT_PLAIN. In order:
@@ -298,7 +297,6 @@ async function respondToPdf(req: IncomingMessage, res: ServerResponse, api: ApiO
     }
   }
 }
-// FACTORY:END respond-to-pdf
 
 /**
  * Answers a POST to one of CHANGE_PATHS that has passed the Host, Origin and method checks.
