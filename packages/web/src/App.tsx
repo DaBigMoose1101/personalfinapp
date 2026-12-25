@@ -35,7 +35,20 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
  * imported.". Each is one line, with single spaces.
  */
 function dataNote(overview: Overview): string {
-  throw new Error("not implemented");
+  const hasImported = overview.accounts.some((a) => isImportedAccount(a.id));
+  const isSandbox = overview.dataSet === "sandbox";
+
+  if (hasImported) {
+    if (isSandbox) {
+      return "Showing Plaid sandbox data. These banks and transactions are made up, except those you imported.";
+    }
+    return "Showing sample data. The accounts and transactions are made up, except those you imported. Running npm run sample-data deletes your imports.";
+  }
+
+  if (isSandbox) {
+    return "Showing Plaid sandbox data. These banks and transactions are made up.";
+  }
+  return "Showing sample data. These accounts and transactions are made up.";
 }
 // FACTORY:END data-note
 

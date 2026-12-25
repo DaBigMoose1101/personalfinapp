@@ -231,7 +231,21 @@ async function applyExportChange(dir: string, path: string, data: unknown): Prom
  * included) are not caught here; applyChange handles them.
  */
 async function applyImportChange(dir: string, path: string, data: unknown): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/import/save") {
+    const result = saveImportInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await saveImport(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/import/remove") {
+    const result = removeImportInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await removeImport(dir, result.data.importId);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
 }
 // FACTORY:END apply-import-change
 

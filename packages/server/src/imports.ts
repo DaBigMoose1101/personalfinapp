@@ -17,7 +17,17 @@ const NO_IMPORT = "That import no longer exists.";
  * The transactions grouped by month (date.slice(0, 7)), each month's in the given order.
  */
 function monthsOf(transactions: Transaction[]): Map<string, Transaction[]> {
-  throw new Error("not implemented");
+  const result = new Map<string, Transaction[]>();
+  for (const tx of transactions) {
+    const month = tx.date.slice(0, 7);
+    const existing = result.get(month);
+    if (existing) {
+      existing.push(tx);
+    } else {
+      result.set(month, [tx]);
+    }
+  }
+  return result;
 }
 // FACTORY:END months-of
 
@@ -37,7 +47,88 @@ function monthsOf(transactions: Transaction[]): Map<string, Transaction[]> {
  * "import-<importId>-"), oldest first, with writeTransactions. So saving again never doubles.
  */
 export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const { accounts, transactions: stored } = sources;
+
+    const importId = input.importId;
+    const account = input.account;
+
+    // Handle account
+    let accountId: string;
+    let newAccounts: Account[];
+
+    if (account.kind === "existing") {
+      const existingAccount = accounts.find(
+        (a) => a.id === account.id
+      );
+      if (!existingAccount || !isImportedAccount(existingAccount.id)) {
+        throw new ChangeError(404, NOT_IMPORTED);
+      }
+      accountId = existingAccount.id;
+      newAccounts = accounts.map((a) => {
+        if (a.id === existingAccount.id) {
+          return {
+            ...a,
+            balanceCents:
+              account.balanceCents !== null
+                ? account.balanceCents
+                : a.balanceCents,
+          };
+        }
+        return a;
+      });
+    } else {
+      accountId = `import-account-${importId}`;
+      const newAccount: Account = {
+        id: accountId,
+        name: account.name,
+        institution: account.institution,
+        type: account.type,
+        balanceCents: account.balanceCents,
+        creditLimitCents: null,
+      };
+      const existingIndex = accounts.findIndex((a) => a.id === accountId);
+      if (existingIndex >= 0) {
+        newAccounts = [...accounts];
+        newAccounts[existingIndex] = newAccount;
+      } else {
+        newAccounts = [...accounts, newAccount];
+      }
+    }
+
+    // Create transactions from rows
+    const newTransactions: Transaction[] = input.rows.map((row, i) => ({
+      id: `import-${importId}-${i}`,
+      accountId,
+      date: row.date,
+      amountCents: row.amountCents,
+      description: row.description,
+      merchant: row.description === "" ? null : row.description,
+      pending: false,
+      pendingTransactionId: null,
+    }));
+
+    // Compute old import transaction ids to remove
+    const oldImportIds = stored
+      .filter((t) => t.id.startsWith(`import-${importId}-`))
+      .map((t) => t.id);
+
+    // Compute changed months
+    const storedMonths = monthsOf(stored);
+    const changed = changedMonths(storedMonths, newTransactions, oldImportIds);
+
+    // Write accounts
+    await writeDataFile(dir, ACCOUNTS_FILE, newAccounts);
+
+    // Write transactions for each changed month (oldest first)
+    const sortedMonths = Array.from(changed.entries()).sort(
+      (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+    );
+    for (const [month, txs] of sortedMonths) {
+      await writeTransactions(dir, month, txs);
+    }
+  });
 }
 // FACTORY:END save-import
 
@@ -52,6 +143,63 @@ export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
  *    writeTransactions.
  */
 export function removeImport(dir: string, importId: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const sources = await readLabelSources(dir);
+    const { accounts, labels, transactions: stored } = sources;
+
+    // Find import transactions
+    const importTransactions = stored.filter((t) =>
+      t.id.startsWith(`import-${importId}-`)
+    );
+    if (importTransactions.length === 0) {
+      throw new ChangeError(404, NO_IMPORT);
+    }
+    const importIds = new Set(importTransactions.map((t) => t.id));
+
+    // Remove labels for import transactions
+    const newLabels = Object.fromEntries(
+      Object.entries(labels).filter(([key]) => !importIds.has(key))
+    );
+    const labelsChanged =
+      Object.keys(newLabels).length !== Object.keys(labels).length;
+
+    // Remove accounts that are imported and have no other transaction left
+    const remainingTxIds = new Set(
+      stored.filter((t) => !importIds.has(t.id)).map((t) => t.id)
+    );
+    const newAccounts = accounts.filter((a) => {
+      if (!isImportedAccount(a.id)) {
+        return true;
+      }
+      // Check if this account has any remaining transactions
+      const hasRemainingTx = stored.some(
+        (t) => t.accountId === a.id && !importIds.has(t.id)
+      );
+      return hasRemainingTx;
+    });
+    const accountsChanged = newAccounts.length !== accounts.length;
+
+    // Write labels if changed
+    if (labelsChanged) {
+      await writeDataFile(dir, LABELS_FILE, newLabels);
+    }
+
+    // Write accounts if changed
+    if (accountsChanged) {
+      await writeDataFile(dir, ACCOUNTS_FILE, newAccounts);
+    }
+
+    // Write changed months
+    const storedMonths = monthsOf(stored);
+    const changed = changedMonths(storedMonths, [], importTransactions.map((t) => t.id));
+
+    // Write transactions for each changed month (oldest first)
+    const sortedMonths = Array.from(changed.entries()).sort(
+      (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)
+    );
+    for (const [month, txs] of sortedMonths) {
+      await writeTransactions(dir, month, txs);
+    }
+  });
 }
 // FACTORY:END remove-import

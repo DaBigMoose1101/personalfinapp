@@ -259,7 +259,44 @@ async function readBody(req: IncomingMessage, limit: number): Promise<string | n
  * Writes nothing and does not use enqueue. Never rejects. Logs nothing.
  */
 async function respondToPdf(req: IncomingMessage, res: ServerResponse, api: ApiOptions | undefined): Promise<void> {
-  throw new Error("not implemented");
+  if (req.method !== "POST") {
+    respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST", "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (!isAllowedToken(req.headers.authorization, api.token)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let bytes: Buffer | null;
+  try {
+    bytes = await readBodyBytes(req, MAX_PDF_BYTES);
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (bytes === null) {
+    respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const lines = await readPdfLines(bytes);
+    respond(res, 200, JSON_TYPE, JSON.stringify({ lines }), { "Cache-Control": "no-store" });
+  } catch (err) {
+    if (err instanceof ChangeError) {
+      respond(res, err.status, TEXT_PLAIN, err.message, { "Cache-Control": "no-store" });
+    } else {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+    }
+  }
 }
 // FACTORY:END respond-to-pdf
 

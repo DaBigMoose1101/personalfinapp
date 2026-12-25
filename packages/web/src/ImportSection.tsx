@@ -51,7 +51,56 @@ const TYPE_LABELS: Record<Account["type"], string> = { checking: "Checking", sav
  * `choice`).
  */
 function AccountFields({ imported, selected, draft, onChange }: { imported: Account[]; selected: string; draft: AccountDraft; onChange: (draft: AccountDraft) => void }): ReactElement {
-  throw new Error("not implemented");
+  const acctType = selected === "new" ? draft.type : imported.find((a) => a.id === selected)?.type ?? "checking";
+  const isCreditOrLoan = acctType === "credit" || acctType === "loan";
+
+  const setChoice = (choice: string) => onChange({ ...draft, choice });
+  const setName = (name: string) => onChange({ ...draft, name });
+  const setBank = (bank: string) => onChange({ ...draft, bank });
+  const setType = (type: Account["type"]) => onChange({ ...draft, type, balance: "" });
+  const setBalance = (balance: string) => onChange({ ...draft, balance });
+
+  return (
+    <>
+      <label>
+        Account
+        <select value={selected} onChange={(e) => setChoice(e.target.value)}>
+          {imported.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name} ({a.institution})
+            </option>
+          ))}
+          <option value="new">New account</option>
+        </select>
+      </label>
+      {selected === "new" && (
+        <>
+          <label>
+            Name
+            <input type="text" maxLength={60} value={draft.name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            Bank
+            <input type="text" maxLength={60} value={draft.bank} onChange={(e) => setBank(e.target.value)} />
+          </label>
+          <label>
+            Type
+            <select value={draft.type} onChange={(e) => setType(e.target.value as Account["type"])}>
+              {Object.entries(TYPE_LABELS).map(([type, label]) => (
+                <option key={type} value={type}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      <label>
+        {isCreditOrLoan ? "Amount owed now" : "Balance now"}
+        <input type="text" inputMode="decimal" value={draft.balance} onChange={(e) => setBalance(e.target.value)} />
+      </label>
+    </>
+  );
 }
 // FACTORY:END account-fields
 
@@ -70,7 +119,80 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
  * Each change calls onChange with a new mapping; `mapping` is not changed.
  */
 function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; mapping: CsvMapping; onChange: (mapping: CsvMapping) => void }): ReactElement {
-  throw new Error("not implemented");
+  const names = columnNames(records, mapping.headerRow);
+
+  const colOptions = (firstText: string, firstValue: number) => (
+    <>
+      <option value={firstValue}>{firstText}</option>
+      {names.map((name, i) => (
+        <option key={i} value={i}>
+          {name}
+        </option>
+      ))}
+    </>
+  );
+
+  const setAmount = (amount: CsvMapping["amount"]) => onChange({ ...mapping, amount });
+  const setDate = (date: number) => onChange({ ...mapping, date });
+  const setDescription = (description: number) => onChange({ ...mapping, description });
+
+  const amount = mapping.amount;
+
+  return (
+    <div className="import-form">
+      <label>
+        Date column
+        <select value={mapping.date} onChange={(e) => setDate(Number(e.target.value))}>
+          {colOptions("Choose...", -1)}
+        </select>
+      </label>
+      <label>
+        Description column
+        <select value={mapping.description} onChange={(e) => setDescription(Number(e.target.value))}>
+          {colOptions("None", -1)}
+        </select>
+      </label>
+      <label>
+        Amounts are in
+        <select value={amount.kind} onChange={(e) => setAmount(e.target.value === "split" ? { kind: "split", out: -1, in: -1 } : { kind: "single", column: -1, positiveIs: "in" })}>
+          <option value="single">One column</option>
+          <option value="split">Separate out and in columns</option>
+        </select>
+      </label>
+      {amount.kind === "single" ? (
+        <>
+          <label>
+            Amount column
+            <select value={amount.column} onChange={(e) => setAmount({ ...amount, column: Number(e.target.value) })}>
+              {colOptions("Choose...", -1)}
+            </select>
+          </label>
+          <label>
+            Positive amounts are
+            <select value={amount.positiveIs} onChange={(e) => setAmount({ ...amount, positiveIs: e.target.value as "in" | "out" })}>
+              <option value="in">money in</option>
+              <option value="out">money out</option>
+            </select>
+          </label>
+        </>
+      ) : (
+        <>
+          <label>
+            Money out column
+            <select value={amount.out} onChange={(e) => setAmount({ ...amount, out: Number(e.target.value) })}>
+              {colOptions("Choose...", -1)}
+            </select>
+          </label>
+          <label>
+            Money in column
+            <select value={amount.in} onChange={(e) => setAmount({ ...amount, in: Number(e.target.value) })}>
+              {colOptions("Choose...", -1)}
+            </select>
+          </label>
+        </>
+      )}
+    </div>
+  );
 }
 // FACTORY:END csv-controls
 
@@ -90,7 +212,60 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
  * onMore.
  */
 function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRow[]; shown: number; onTick: (index: number, ticked: boolean) => void; onFlip: (index: number) => void; onMore: () => void }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label="Statement preview">
+        <thead>
+          <tr>
+            <th>Import</th>
+            <th>Date</th>
+            <th>Description</th>
+            <th>Amount</th>
+            <th>Direction</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, shown).map((row, i) => {
+            const n = i + 1;
+            const direction = row.amountCents >= 0 ? "in" : "out";
+            return (
+              <tr key={i}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={`Import row ${n}`}
+                    checked={row.ticked}
+                    onChange={(e) => onTick(i, e.target.checked)}
+                  />
+                </td>
+                <td>{formatDay(row.date)}</td>
+                <td>
+                  {row.description}
+                  {row.duplicate && <span className="import-duplicate">Already imported?</span>}
+                </td>
+                <td className="amount">{formatCents(Math.abs(row.amountCents))}</td>
+                <td>
+                  <select
+                    aria-label={`Direction of row ${n}`}
+                    value={direction}
+                    onChange={(e) => {
+                      if (e.target.value !== direction) {
+                        onFlip(i);
+                      }
+                    }}
+                  >
+                    <option value="in">money in</option>
+                    <option value="out">money out</option>
+                  </select>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {rows.length > shown && <button type="button" onClick={onMore}>Show more</button>}
+    </div>
+  );
 }
 // FACTORY:END preview-table
 
@@ -105,7 +280,38 @@ function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRo
  * </button>, which calls onRemove(importId).
  */
 function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportSummary[]; accounts: Account[]; saving: boolean; onRemove: (importId: string) => void }): ReactElement | null {
-  throw new Error("not implemented");
+  if (imports.length === 0) return null;
+
+  return (
+    <>
+      <h3>Past imports</h3>
+      <p className="note">Removing an import also removes the labels of its transactions.</p>
+      <ul>
+        {imports.map((imp) => {
+          const account = accounts.find((a) => a.id === imp.accountId);
+          const accountName = account?.name ?? "Unknown account";
+          const institution = account?.institution ?? "";
+          const fromFormatted = formatDay(imp.from);
+          const toFormatted = formatDay(imp.to);
+          const transactionText = imp.count === 1 ? "1 transaction" : `${imp.count} transactions`;
+
+          return (
+            <li key={imp.importId}>
+              {accountName} ({institution}), {fromFormatted} to {toFormatted}, {transactionText}{" "}
+              <button
+                type="button"
+                aria-label={`Remove import into ${accountName}, ${fromFormatted} to ${toFormatted}`}
+                aria-disabled={saving ? "true" : undefined}
+                onClick={() => onRemove(imp.importId)}
+              >
+                Remove 
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
 }
 // FACTORY:END past-imports
 
@@ -151,6 +357,190 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
  * Bank text is only ever rendered as React text. No inline styles.
  */
 export function ImportSection({ token, overview, saving, onChange, onLocked }: { token: string; overview: Overview; saving: boolean; onChange: Change; onLocked: () => void }): ReactElement {
-  throw new Error("not implemented");
+  const id = useId();
+  const { file, loading, error: fileError, choose, clear } = useImportFile(token, onLocked);
+
+  const today = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  const [draft, setDraft] = useState<AccountDraft>({ choice: "", name: "", bank: "", type: "checking", balance: "" });
+  const [edits, setEdits] = useState<RowEdits>(new Map());
+  const [shown, setShown] = useState(PAGE);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [sentImport, setSentImport] = useState<{ importId: string; count: number } | null>(null);
+  const [userMapping, setUserMapping] = useState<CsvMapping | null>(null);
+  const [userEndDate, setUserEndDate] = useState("");
+  const [done, setDone] = useState<string | null>(null);
+  const [resetKey, setResetKey] = useState(0);
+
+  const imported = overview.accounts.filter((a) => isImportedAccount(a.id));
+  const selected = accountChoice(draft.choice, imported);
+  const selectedAccount = selected === "new" ? null : overview.accounts.find((a) => a.id === selected) ?? null;
+  const type = selected === "new" ? draft.type : (selectedAccount?.type ?? "checking");
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    choose(f);
+    setFormError(null);
+    setSentImport(null);
+    setDone(null);
+    setResetKey((k) => k + 1);
+    setUserMapping(null);
+    setUserEndDate("");
+  };
+
+  const mapping = userMapping ?? (file?.kind === "csv" ? guessCsvMapping(file.records, type) : null) ?? BLANK_MAPPING;
+  const endDate = userEndDate || (file?.kind === "pdf" ? guessStatementEnd(file.lines, today()) : null) || today();
+
+  const resetKey2 = `${file?.importId ?? ""}-${JSON.stringify(mapping)}-${endDate}-${selected}-${type}`;
+
+  useEffect(() => {
+    setEdits(new Map());
+    setShown(PAGE);
+  }, [resetKey2]);
+
+  useEffect(() => {
+    if (sentImport) {
+      const hasTransaction = overview.transactions.some((t) => t.id.startsWith(`import-${sentImport.importId}-`));
+      if (hasTransaction) {
+        clear();
+        setDraft({ choice: "", name: "", bank: "", type: "checking", balance: "" });
+        setUserMapping(null);
+        setUserEndDate("");
+        setEdits(new Map());
+        setFormError(null);
+        setDone(`Imported ${sentImport.count} ${sentImport.count === 1 ? "transaction" : "transactions"}.`);
+        setSentImport(null);
+        setResetKey((k) => k + 1);
+      }
+    }
+  }, [sentImport, overview.transactions, clear]);
+
+  let rows: ReadResult["rows"] = [];
+  let preview: PreviewRow[] = [];
+  let problem: string | null = null;
+  let skippedLines: number[] = [];
+
+  if (file) {
+    if (file.kind === "csv") {
+      if (mappingComplete(mapping)) {
+        const result = csvRows(file.records, mapping);
+        rows = result.rows;
+        skippedLines = result.skippedLines;
+      }
+    } else {
+      const result = statementRows(file.lines, type, endDate);
+      rows = result.rows;
+      skippedLines = result.skippedLines;
+    }
+
+    if (file.kind === "csv" && !mappingComplete(mapping)) {
+      problem = "Choose the date and amount columns.";
+    } else if (rows.length === 0) {
+      problem = "No transactions were found in that file.";
+    } else if (rows.length > MAX_IMPORT_ROWS) {
+      problem = "That file has more than 5,000 transactions. Split it into smaller files.";
+    }
+
+    if (!problem) {
+      const existing = selected === "new" ? [] : overview.transactions.filter((t) => t.accountId === selected && !t.id.startsWith(`import-${file.importId}-`));
+      preview = previewRows(rows, existing, edits);
+    }
+  }
+
+  const tickedCount = preview.filter((r) => r.ticked).length;
+  const transactionWord = tickedCount === 1 ? "transaction" : "transactions";
+
+  const handleImport = () => {
+    if (saving || !file) return;
+
+    setFormError(null);
+    const result = saveRequest(file.importId, draft, selectedAccount, preview);
+    if ("error" in result) {
+      setFormError(result.error);
+      return;
+    }
+
+    setSentImport({ importId: file.importId, count: tickedCount });
+    onChange("/api/import/save", result.body);
+  };
+
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>Import</h2>
+      <div className="import-form">
+        <AccountFields imported={imported} selected={selected} draft={draft} onChange={setDraft} />
+        <label>
+          Statement file{" "}
+          <input
+            type="file"
+            accept=".csv,.pdf"
+            key={resetKey}
+            onChange={handleFileChange}
+          />
+        </label>
+      </div>
+      {file?.kind === "csv" && (
+        <div>
+          <CsvControls
+            records={file.records}
+            mapping={mapping}
+            onChange={setUserMapping}
+          />
+        </div>
+      )}
+      {file?.kind === "pdf" && (
+        <label>
+          Statement end date{" "}
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setUserEndDate(e.target.value)}
+          />
+        </label>
+      )}
+      {loading && <p role="status">Reading the file...</p>}
+      {file && (
+        <>
+          {problem && <p role="alert">{problem}</p>}
+          {skippedText(skippedLines) && <p className="note">{skippedText(skippedLines)}</p>}
+          {preview.length > 0 && !problem && (
+            <>
+              <p>{summaryText(preview)}</p>
+              <PreviewTable rows={preview} shown={shown} onTick={(index, ticked) => {
+                setEdits((prev) => {
+                  const next = new Map(prev);
+                  const edit = next.get(index) ?? { ticked: true, flipped: false };
+                  next.set(index, { ...edit, ticked });
+                  return next;
+                });
+              }} onFlip={(index) => {
+                setEdits((prev) => {
+                  const next = new Map(prev);
+                  const edit = next.get(index) ?? { ticked: true, flipped: false };
+                  next.set(index, { ...edit, flipped: !edit.flipped });
+                  return next;
+                });
+              }} onMore={() => setShown((s) => s + PAGE)} />
+              <button type="button" aria-disabled={saving ? "true" : undefined} onClick={handleImport}>
+                Import {tickedCount} {transactionWord}
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {fileError && <p role="alert">{fileError}</p>}
+      {formError && <p role="alert">{formError}</p>}
+      {done && <p role="status">{done}</p>}
+      <p className="note">Transfers and card payments count as money in or out until labeled.</p>
+      <PastImports imports={listImports(overview.transactions)} accounts={overview.accounts} saving={saving} onRemove={(importId) => {
+        if (!saving) {
+          onChange("/api/import/remove", { importId });
+        }
+      }} />
+    </section>
+  );
 }
 // FACTORY:END import-section

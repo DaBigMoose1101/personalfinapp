@@ -153,6 +153,26 @@ export type PdfResult =
  * { status: "error", message: NOT_RUNNING }. Never rejects.
  */
 export async function loadPdfLines(token: string, file: Blob): Promise<PdfResult> {
-  throw new Error("not implemented");
+  try {
+    const response = await fetch("/api/import/pdf", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/pdf" },
+      body: file,
+    });
+
+    if (response.status === 200) {
+      const data = await response.json() as { lines: string[] };
+      return { status: "loaded", lines: data.lines };
+    }
+
+    if (response.status === 401) {
+      return { status: "locked" };
+    }
+
+    const text = await response.text();
+    return { status: "error", message: text };
+  } catch {
+    return { status: "error", message: NOT_RUNNING };
+  }
 }
 // FACTORY:END load-pdf-lines

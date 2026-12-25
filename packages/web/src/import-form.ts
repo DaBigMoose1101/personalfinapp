@@ -37,7 +37,10 @@ export type ImportFile = {
  * `imported`'s ids, or "new" when there are none.
  */
 export function accountChoice(choice: string, imported: Account[]): string {
-  throw new Error("not implemented");
+  if (choice === "new") return "new";
+  if (imported.some((a) => a.id === choice)) return choice;
+  if (imported.length > 0) return imported[0]!.id;
+  return "new";
 }
 // FACTORY:END account-choice
 
@@ -46,7 +49,9 @@ export function accountChoice(choice: string, imported: Account[]): string {
  * True if the file's first five bytes are "%PDF-" (read with file.slice(0, 5).text()).
  */
 export async function isPdfFile(file: Blob): Promise<boolean> {
-  throw new Error("not implemented");
+  const slice = file.slice(0, 5);
+  const text = await slice.text();
+  return text === "%PDF-";
 }
 // FACTORY:END is-pdf-file
 
@@ -64,7 +69,87 @@ export async function isPdfFile(file: Blob): Promise<boolean> {
  * clear(): back to the start, and ignores anything still loading.
  */
 export function useImportFile(token: string, onLocked: () => void): ImportFile {
-  throw new Error("not implemented");
+  const [file, setFile] = useState<ChosenFile | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
+  const callCount = useRef(0);
+
+  const choose = (f: File | null) => {
+    setFile(null);
+    setError("");
+    if (f === null) return;
+
+    const currentCall = ++callCount.current;
+    const importId = crypto.randomUUID();
+
+    const doCsv = async () => {
+      if (f.size > MAX_CSV_BYTES) {
+        if (callCount.current === currentCall) {
+          setError("That file is over 10 MB.");
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const text = await f.text();
+        if (callCount.current === currentCall) {
+          setFile({ importId, kind: "csv", records: parseCsv(text) });
+          setLoading(false);
+        }
+      } catch {
+        if (callCount.current === currentCall) {
+          setError("Couldn't read that file.");
+          setLoading(false);
+        }
+      }
+    };
+
+    const doPdf = async () => {
+      setLoading(true);
+      try {
+        const result = await loadPdfLines(token, f);
+        if (callCount.current !== currentCall) return;
+        if (result.status === "loaded") {
+          setFile({ importId, kind: "pdf", lines: result.lines });
+          setLoading(false);
+        } else if (result.status === "locked") {
+          onLocked();
+        } else {
+          setError(result.message);
+          setLoading(false);
+        }
+      } catch {
+        if (callCount.current === currentCall) {
+          setError("Couldn't read that file.");
+          setLoading(false);
+        }
+      }
+    };
+
+    setLoading(true);
+    isPdfFile(f).then((isPdf) => {
+      if (callCount.current !== currentCall) return;
+      if (isPdf) {
+        doPdf();
+      } else {
+        doCsv();
+      }
+    }).catch(() => {
+      if (callCount.current === currentCall) {
+        setError("Couldn't read that file.");
+        setLoading(false);
+      }
+    });
+  };
+
+  const clear = () => {
+    ++callCount.current;
+    setFile(null);
+    setLoading(false);
+    setError("");
+  };
+
+  return { file, loading, error, choose, clear };
 }
 // FACTORY:END use-import-file
 
@@ -75,7 +160,31 @@ export function useImportFile(token: string, onLocked: () => void): ImportFile {
  * <the first record's cell, trimmed, first 30 characters>", or "Column <n>" when that is empty.
  */
 export function columnNames(records: CsvRecord[], headerRow: number): string[] {
-  throw new Error("not implemented");
+  const limit = Math.min(records.length, 20);
+  let maxCols = 0;
+  for (let i = 0; i < limit; i++) {
+    const len = records[i]!.cells.length;
+    if (len > maxCols) maxCols = len;
+  }
+
+  const result: string[] = [];
+  for (let n = 0; n < maxCols; n++) {
+    const colNum = n + 1;
+    if (headerRow >= 0) {
+      const cell = records[headerRow]?.cells[n];
+      const trimmed = cell?.trim();
+      result.push(trimmed ? trimmed : `Column ${colNum}`);
+    } else {
+      const firstCell = records[0]?.cells[n];
+      const trimmed = firstCell?.trim();
+      if (trimmed) {
+        result.push(`Column ${colNum}: ${trimmed.slice(0, 30)}`);
+      } else {
+        result.push(`Column ${colNum}`);
+      }
+    }
+  }
+  return result;
 }
 // FACTORY:END column-names
 
@@ -85,7 +194,9 @@ export function columnNames(records: CsvRecord[], headerRow: number): string[] {
  * The description may be -1.
  */
 export function mappingComplete(mapping: CsvMapping): boolean {
-  throw new Error("not implemented");
+  if (mapping.date < 0) return false;
+  if (mapping.amount.kind === "single") return mapping.amount.column >= 0;
+  return mapping.amount.out >= 0 && mapping.amount.in >= 0;
 }
 // FACTORY:END mapping-complete
 
@@ -96,7 +207,18 @@ export function mappingComplete(mapping: CsvMapping): boolean {
  * Does not change its inputs.
  */
 export function previewRows(rows: ImportRow[], existing: Transaction[], edits: RowEdits): PreviewRow[] {
-  throw new Error("not implemented");
+  const adjustedRows = rows.map((row, i) => {
+    const flip = edits.get(i)?.flipped;
+    return { ...row, amountCents: flip ? -row.amountCents : row.amountCents };
+  });
+
+  const duplicates = duplicateRows(adjustedRows, existing);
+
+  return adjustedRows.map((row, i) => {
+    const edit = edits.get(i);
+    const ticked = edit?.ticked ?? !duplicates[i]!;
+    return { ...row, duplicate: duplicates[i]!, ticked };
+  });
 }
 // FACTORY:END preview-rows
 
@@ -106,7 +228,12 @@ export function previewRows(rows: ImportRow[], existing: Transaction[], edits: R
  * is formatCents of the sum of positive amounts and out of the positive sum of negative ones.
  */
 export function summaryText(rows: PreviewRow[]): string {
-  throw new Error("not implemented");
+  const ticked = rows.filter((r) => r.ticked);
+  const count = ticked.length;
+  const inSum = ticked.filter((r) => r.amountCents > 0).reduce((sum, r) => sum + r.amountCents, 0);
+  const outSum = -ticked.filter((r) => r.amountCents < 0).reduce((sum, r) => sum + r.amountCents, 0);
+  const transactionWord = count === 1 ? "transaction" : "transactions";
+  return `${count} ${transactionWord}, ${formatCents(inSum)} in, ${formatCents(outSum)} out`;
 }
 // FACTORY:END summary-text
 
@@ -116,7 +243,14 @@ export function summaryText(rows: PreviewRow[]): string {
  * " and <n> more" when there are more.
  */
 export function skippedText(lines: number[]): string {
-  throw new Error("not implemented");
+  if (lines.length === 0) return "";
+  const shown = lines.slice(0, SHOWN_SKIPPED);
+  const rest = lines.length - SHOWN_SKIPPED;
+  const part = shown.join(", ");
+  if (rest > 0) {
+    return `Skipped lines: ${part} and ${rest} more`;
+  }
+  return `Skipped lines: ${part}`;
 }
 // FACTORY:END skipped-text
 
@@ -127,7 +261,13 @@ export function skippedText(lines: number[]): string {
  * reversed. Never -0 (use 0 - cents).
  */
 export function balanceCents(text: string, type: Account["type"]): number | null {
-  throw new Error("not implemented");
+  const parsed = parseStatementAmount(text);
+  if (parsed === null) return null;
+  let cents = parsed.cents;
+  if (type === "credit" || type === "loan") {
+    cents = -cents;
+  }
+  return cents === 0 ? 0 : cents;
 }
 // FACTORY:END balance-cents
 
@@ -148,6 +288,47 @@ export function balanceCents(text: string, type: Account["type"]): number | null
  * the trimmed name and bank.
  */
 export function saveRequest(importId: string, draft: AccountDraft, account: Account | null, rows: PreviewRow[]): { body: SaveRequest } | { error: string } {
-  throw new Error("not implemented");
+  const ticked = rows.filter((r) => r.ticked);
+  if (ticked.length === 0) return { error: "Tick at least one transaction." };
+
+  const isNew = account === null;
+  const trimmedName = draft.name.trim();
+  const trimmedBank = draft.bank.trim();
+
+  if (isNew) {
+    if (trimmedName.length === 0 || trimmedBank.length === 0) {
+      return { error: "Enter a name and bank for the new account." };
+    }
+    if (trimmedName.length > 60 || trimmedBank.length > 60 || cleanBankText(trimmedName) !== trimmedName || cleanBankText(trimmedBank) !== trimmedBank) {
+      return { error: "Use a name and bank of up to 60 characters, without long numbers." };
+    }
+    if (draft.balance.trim().length === 0) {
+      if (draft.type === "credit" || draft.type === "loan") {
+        return { error: "Enter the amount owed now." };
+      }
+      return { error: "Enter the balance now." };
+    }
+    const bc = balanceCents(draft.balance, draft.type);
+    if (bc === null) {
+      return { error: "Enter the balance as an amount, like 1234.56." };
+    }
+    return {
+      body: {
+        importId,
+        account: { kind: "new", name: trimmedName, institution: trimmedBank, type: draft.type, balanceCents: bc },
+        rows: ticked.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents })),
+      },
+    };
+  }
+
+  // Existing account
+  const bc = balanceCents(draft.balance.trim().length === 0 ? "" : draft.balance, account.type);
+  return {
+    body: {
+      importId,
+      account: { kind: "existing", id: account.id, balanceCents: bc },
+      rows: ticked.map((r) => ({ date: r.date, description: r.description, amountCents: r.amountCents })),
+    },
+  };
 }
 // FACTORY:END save-request

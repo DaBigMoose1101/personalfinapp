@@ -214,6 +214,38 @@ over 120 characters is cut. In CSV files, text that a spreadsheet would read as 
 starts with `=`, `+`, `-` or `@`) gets a `'` in front. Excel files don't need it, because their
 text cells are never run as formulas.
 
+### Import a statement
+
+For a bank Plaid can't reach, choose a CSV or PDF statement under "Import", at the bottom of the
+dashboard. Pick the account: one made by an earlier import, or "New account", with a name, the
+bank, the type and the balance now (the amount owed for a card or loan). The balance is what you
+type; it isn't read from the file. For an existing account, leave it blank to keep it.
+
+Check the preview before importing. For a CSV, the app guesses the date, description and amount
+columns and whether positive amounts are money in or out; change them if the guess is wrong. For a
+PDF, set the statement's end date if it is wrong, since dates without a year depend on it. Each row
+has a checkbox and a money in / money out choice. Rows with the date and amount of a transaction
+already in the account start unticked and are marked "Already imported?"; tick them if they are
+separate purchases. Skipped lines are listed by number. The description also becomes the merchant,
+so your rules apply to it; descriptions that differ, such as by a store number, need a rule each.
+Transfers and card payments count as money in or out until you label them.
+
+"Past imports" lists what you imported. "Remove" deletes that import's transactions and their
+labels, and its account if nothing else is in it.
+
+Limits:
+
+- US dollars, and dates written month first (or `YYYY-MM-DD`).
+- At most 5,000 transactions and 10 MB per file.
+- A PDF must contain text (a scan doesn't), have no password and be at most 100 pages. Reading PDFs
+  is best effort: layouts differ by bank, so check every row.
+- OFX, QFX and Excel files can't be imported, and you can't import into a Plaid or sample account.
+- The file itself isn't kept.
+
+Imports go into the data set in use (sample or sandbox). `npm run sample-data` deletes your imports
+from the sample set. Claude can read imported transactions like any others, and what it looks up is
+sent to Anthropic. It can't import or remove anything.
+
 ### Live updates
 
 An open dashboard checks every 2 seconds, while it is visible, for changes made through the
