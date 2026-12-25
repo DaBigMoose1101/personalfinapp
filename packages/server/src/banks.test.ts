@@ -73,7 +73,7 @@ describe("bankErrorMessage", () => {
   it.each([
     [new PlaidError("UNREACHABLE"), "Couldn't reach Plaid. Try again."],
     [new PlaidError("INVALID_API_KEYS"), "Plaid refused the keys. Check ~/.config/personalfinapp/.env, then restart the app."],
-    [new PlaidError("ITEM_LOGIN_REQUIRED"), "This bank needs a new sign-in, which the app can't do yet."],
+    [new PlaidError("ITEM_LOGIN_REQUIRED"), "This bank needs a new sign-in."],
     [new PlaidError("RATE_LIMIT"), "Plaid couldn't complete the request. Try again later."],
     [new PlaidError(null), "Plaid couldn't complete the request. Try again later."],
     [new DataFileError("accounts.json is damaged: not valid JSON"), "accounts.json is damaged: not valid JSON"],
@@ -115,10 +115,10 @@ describe("createBanks", () => {
     const banks = await open();
     const state = banks.state();
     expect(state).toStrictEqual({
-      status: "idle", setup: null, linkUrl: null, error: null,
+      status: "idle", setup: null, linkUrl: null, signInBankId: null, error: null,
       banks: [
-        { id: "item-1", name: "Bank 1", syncedAt: null, skippedAccounts: 0, error: null },
-        { id: "item-2", name: "Bank 2", syncedAt: "2026-03-01T00:00:00.000Z", skippedAccounts: 2, error: null },
+        { id: "item-1", name: "Bank 1", syncedAt: null, skippedAccounts: 0, error: null, needsSignIn: false },
+        { id: "item-2", name: "Bank 2", syncedAt: "2026-03-01T00:00:00.000Z", skippedAccounts: 2, error: null, needsSignIn: false },
       ],
     });
     state.banks.length = 0;
@@ -403,7 +403,7 @@ describe("sync", () => {
     expect(banks.state()).toMatchObject({
       error: null,
       banks: [
-        { error: "This bank needs a new sign-in, which the app can't do yet.", syncedAt: null },
+        { error: null, needsSignIn: true, syncedAt: null },
         { error: null, syncedAt: expect.any(String) },
       ],
     });
@@ -516,5 +516,290 @@ describe("close", () => {
     unblock();
     await closing;
     expect(Object.keys(await snapshot(dir))).toContain("sync-state.json");
+  });
+});
+
+const WRONG = "The sign-in wasn't finished. Try again.";
+const AGAIN = "https://secure.plaid.com/hl/again";
+
+describe("detecting a bank that needs a new sign-in", () => {
+  const sync = async (banks: Banks) => {
+    banks.sync({ refresh: false });
+    await idle(banks);
+    return banks.state().banks;
+  };
+
+  it("asks first, and fetches nothing from a bank that needs it", async () => {
+    await seed(item(1), item(2));
+    client.needsSignIn.mockImplementation(async (token) => token === "access-MARK-1");
+    const banks = await open();
+    const [first, second] = await sync(banks);
+    expect(client.needsSignIn.mock.calls.map((c) => c[0])).toEqual(["access-MARK-1", "access-MARK-2"]);
+    expect(client.accounts.mock.calls.map((c) => c[0])).toEqual(["access-MARK-2"]);
+    expect(first).toMatchObject({ needsSignIn: true, error: null, syncedAt: null });
+    expect(second).toMatchObject({ needsSignIn: false, error: null, syncedAt: expect.any(String) });
+    expect(banks.state().error).toBeNull();
+  });
+
+  it.each(["accounts", "transactionPage", "liabilities"] as const)("marks it from %s too", async (call) => {
+    await seed(item(1));
+    client[call].mockRejectedValue(new PlaidError("ITEM_LOGIN_REQUIRED"));
+    const banks = await open();
+    expect((await sync(banks))[0]).toMatchObject({ needsSignIn: true, error: null });
+  });
+
+  it("clears an earlier error when it marks the bank", async () => {
+    await seed(item(1));
+    client.needsSignIn.mockRejectedValueOnce(new PlaidError("UNREACHABLE"));
+    const banks = await open();
+    expect((await sync(banks))[0]).toMatchObject({ needsSignIn: false, error: "Couldn't reach Plaid. Try again." });
+    client.needsSignIn.mockResolvedValue(true);
+    expect((await sync(banks))[0]).toMatchObject({ needsSignIn: true, error: null });
+  });
+
+  it("keeps the mark through a failed sync and clears it after a good one", async () => {
+    await seed(item(1));
+    client.needsSignIn.mockResolvedValueOnce(true).mockRejectedValueOnce(new PlaidError("UNREACHABLE"));
+    const banks = await open();
+    await sync(banks);
+    expect((await sync(banks))[0]).toMatchObject({ needsSignIn: true, error: "Couldn't reach Plaid. Try again." });
+    expect((await sync(banks))[0]).toMatchObject({ needsSignIn: false, error: null, syncedAt: expect.any(String) });
+  });
+
+  it("is kept in memory only", async () => {
+    await seed(item(1));
+    client.needsSignIn.mockResolvedValue(true);
+    const banks = await open();
+    await sync(banks);
+    expect((await open()).state().banks[0]?.needsSignIn).toBe(false);
+  });
+});
+
+/** Banks with item-1 marked and item-2 healthy. */
+async function marked(): Promise<Banks> {
+  await seed(item(1), item(2));
+  client.needsSignIn.mockImplementation(async (token) => token === "access-MARK-1");
+  client.accounts.mockImplementation(async (token) => [account(`a-${token.slice(-1)}`)]);
+  client.transactionPage.mockImplementation(async (token) => page({ added: [transaction(`t${token.slice(-1)}`, { account_id: `a-${token.slice(-1)}` })] }));
+  const banks = await open();
+  banks.sync({ refresh: false });
+  await idle(banks);
+  vi.clearAllMocks();
+  waits = [];
+  return banks;
+}
+const healthy = () => client.needsSignIn.mockResolvedValue(false);
+const itemsFile = () => readFile(join(configDir, PLAID_ITEMS_FILE.name), "utf8");
+
+describe("signIn", () => {
+  it("is connecting at once, then resolves with the update mode link", async () => {
+    const banks = await marked();
+    hold = true;
+    const work = banks.signIn("item-1");
+    expect(banks.state()).toMatchObject({ status: "connecting", signInBankId: "item-1", linkUrl: null, error: null });
+    await expect(work).resolves.toMatchObject({ status: "connecting", signInBankId: "item-1", linkUrl: AGAIN });
+    expect(client.createSignInLink).toHaveBeenCalledWith("access-MARK-1", expect.anything());
+    expect(client.createLink).not.toHaveBeenCalled();
+    expect(JSON.stringify(banks.state())).not.toContain("MARK");
+  });
+
+  it.each(["done", "ended"])("syncs from the stored cursor when Plaid says %s, without exchanging", async (status) => {
+    await seed(item(1));
+    const banks = await open();
+    banks.sync({ refresh: false });
+    await idle(banks);
+    client.needsSignIn.mockResolvedValueOnce(true);
+    banks.sync({ refresh: false });
+    await idle(banks);
+    expect(banks.state().banks[0]?.needsSignIn).toBe(true);
+    vi.clearAllMocks();
+    const before = await itemsFile();
+    client.linkResult.mockResolvedValue(status === "done" ? done : { status: "ended" });
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(client.linkResult).toHaveBeenCalledWith("link-MARK-2", expect.anything());
+    expect(client.transactionPage.mock.calls.map((c) => c[1])).toEqual(["cursor-1"]);
+    expect(client.exchange).not.toHaveBeenCalled();
+    expect(await itemsFile()).toBe(before);
+    expect(banks.state()).toMatchObject({ error: null, linkUrl: null, signInBankId: null, banks: [{ id: "item-1", needsSignIn: false, error: null }] });
+  });
+
+  it("does not compare institutions or sync another bank", async () => {
+    const banks = await marked();
+    healthy();
+    client.linkResult.mockResolvedValue(done);
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(banks.state().error).toBeNull();
+    expect(client.accounts.mock.calls.map((c) => c[0])).toEqual(["access-MARK-1"]);
+  });
+
+  it("is syncing without a link while it syncs, and cancel does nothing", async () => {
+    const banks = await marked();
+    healthy();
+    client.linkResult.mockResolvedValue(done);
+    let finish!: () => void;
+    client.accounts.mockImplementation(() => new Promise((resolve) => (finish = () => resolve([account("a-1")]))));
+    await banks.signIn("item-1");
+    await vi.waitFor(() => expect(client.accounts).toHaveBeenCalled());
+    expect(banks.state()).toMatchObject({ status: "syncing", linkUrl: null, signInBankId: null });
+    expect(banks.cancel().status).toBe("syncing");
+    expect((await error(() => banks.signIn("item-1")))?.message).toBe(BUSY);
+    finish();
+    await idle(banks);
+    expect(banks.state().banks[0]?.needsSignIn).toBe(false);
+  });
+
+  it.each(["done", "ended"])("says it wasn't finished when still marked after %s", async (status) => {
+    const banks = await marked();
+    client.linkResult.mockResolvedValue(status === "done" ? done : { status: "ended" });
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(banks.state()).toMatchObject({ error: WRONG, linkUrl: null, signInBankId: null, banks: [{ needsSignIn: true }, { needsSignIn: false }] });
+    expect(client.accounts).not.toHaveBeenCalled();
+    await expect(banks.signIn("item-1")).resolves.toMatchObject({ error: null, status: "connecting" });
+  });
+
+  it.each(["waiting", "unreachable"])("gives up after 30 minutes of %s", async (kind) => {
+    const banks = await marked();
+    if (kind === "unreachable") client.linkResult.mockRejectedValue(new PlaidError("UNREACHABLE"));
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(client.linkResult).toHaveBeenCalledTimes(900);
+    expect(new Set(waits)).toEqual(new Set([2000]));
+    expect(banks.state()).toMatchObject({ error: WRONG, linkUrl: null, signInBankId: null });
+    expect(client.needsSignIn).not.toHaveBeenCalled();
+  });
+
+  it("retries an unreachable check", async () => {
+    const banks = await marked();
+    healthy();
+    client.linkResult.mockRejectedValueOnce(new PlaidError("UNREACHABLE")).mockResolvedValueOnce({ status: "waiting" }).mockResolvedValue(done);
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(client.linkResult).toHaveBeenCalledTimes(3);
+    expect(banks.state().banks[0]?.needsSignIn).toBe(false);
+  });
+
+  it("shows another failed check", async () => {
+    const banks = await marked();
+    client.linkResult.mockRejectedValue(new PlaidError("INVALID_API_KEYS"));
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(banks.state()).toMatchObject({
+      error: "Plaid refused the keys. Check ~/.config/personalfinapp/.env, then restart the app.",
+      linkUrl: null, signInBankId: null,
+    });
+    expect(client.linkResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns to idle with a 502 when the link cannot be made", async () => {
+    const banks = await marked();
+    client.createSignInLink.mockRejectedValueOnce(new PlaidError("UNREACHABLE"));
+    const e = await error(() => banks.signIn("item-1"));
+    expect(e).toBeInstanceOf(BankError);
+    expect([e?.status, e?.message]).toEqual([502, "Couldn't reach Plaid. Try again."]);
+    expect(banks.state()).toMatchObject({ status: "idle", linkUrl: null, signInBankId: null, banks: [{ needsSignIn: true }, {}] });
+  });
+
+  it("can be cancelled, keeps the mark, and the next sync clears it if the user had finished", async () => {
+    const banks = await marked();
+    hold = true;
+    await banks.signIn("item-1");
+    expect(banks.cancel()).toMatchObject({ status: "idle", linkUrl: null, signInBankId: null, error: null, banks: [{ needsSignIn: true }, {}] });
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(client.linkResult).not.toHaveBeenCalled();
+    healthy();
+    banks.sync({ refresh: false });
+    await idle(banks);
+    expect(banks.state().banks[0]?.needsSignIn).toBe(false);
+  });
+
+  it("ignores an answer that arrives after cancel", async () => {
+    const banks = await marked();
+    let answer!: (result: LinkResult) => void;
+    client.linkResult.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    await banks.signIn("item-1");
+    await vi.waitFor(() => expect(client.linkResult).toHaveBeenCalled());
+    banks.cancel();
+    answer(done);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(client.needsSignIn).not.toHaveBeenCalled();
+    expect(banks.state()).toMatchObject({ status: "idle", error: null });
+  });
+
+  it.each(["resolves", "fails"])("cancelled while the link is made, which then %s", async (how) => {
+    const banks = await marked();
+    let answer!: () => void;
+    client.createSignInLink.mockImplementation(() => new Promise((resolve, reject) => {
+      answer = () => (how === "resolves" ? resolve({ linkToken: "l", url: AGAIN }) : reject(new PlaidError("UNREACHABLE")));
+    }));
+    const work = banks.signIn("item-1");
+    banks.cancel();
+    answer();
+    await expect(work).resolves.toMatchObject({ status: "idle", linkUrl: null, signInBankId: null });
+    expect(waits).toEqual([]);
+  });
+
+  it("is stopped by close while waiting and while the link is made", async () => {
+    const banks = await marked();
+    hold = true;
+    await banks.signIn("item-1");
+    await banks.close();
+    expect(client.linkResult).not.toHaveBeenCalled();
+
+    const other = await marked();
+    client.createSignInLink.mockImplementation((_token, signal) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(new PlaidError("UNREACHABLE")))));
+    const work = other.signIn("item-1");
+    await other.close();
+    await expect(work).resolves.toMatchObject({ linkUrl: null, signInBankId: null });
+  });
+
+  it("returns the same link while waiting, and makes no new one", async () => {
+    const banks = await marked();
+    hold = true;
+    const first = await banks.signIn("item-1");
+    await expect(banks.signIn("item-1")).resolves.toEqual(first);
+    expect(client.createSignInLink).toHaveBeenCalledTimes(1);
+  });
+
+  const refused = async (banks: Banks, id: string, status: number, message: string) => {
+    const e = await error(() => banks.signIn(id));
+    expect(e).toBeInstanceOf(BankError);
+    expect([e?.status, e?.message]).toEqual([status, message]);
+  };
+
+  it("refuses with setup set, before anything else", async () => {
+    const banks = await open({ setup: "Add the keys." });
+    await refused(banks, "nope", 409, "Add the keys.");
+  });
+
+  it("refuses when closed", async () => {
+    const banks = await marked();
+    await banks.close();
+    await refused(banks, "item-1", 409, BUSY);
+  });
+
+  it("refuses while busy: another bank, a new connection, a link being made", async () => {
+    const banks = await marked();
+    hold = true;
+    const work = banks.signIn("item-1");
+    await refused(banks, "item-1", 409, BUSY);
+    await work;
+    await refused(banks, "item-2", 409, BUSY);
+    await refused(banks, "nope", 409, BUSY);
+    banks.cancel();
+    await banks.connect();
+    await refused(banks, "item-1", 409, BUSY);
+    banks.cancel();
+  });
+
+  it("refuses an unknown bank and one that needs nothing", async () => {
+    const banks = await marked();
+    await refused(banks, "nope", 404, "That bank isn't connected.");
+    await refused(banks, "item-2", 409, "That bank doesn't need a new sign-in.");
+    expect(banks.state().status).toBe("idle");
+    expect(client.createSignInLink).not.toHaveBeenCalled();
   });
 });

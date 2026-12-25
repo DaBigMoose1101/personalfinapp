@@ -8,6 +8,9 @@ import { DataFileError, readDataFile, writeDataFile } from "./storage.ts";
 export const BUSY_MESSAGE = "The app is already working on your banks. Wait until it finishes.";
 export const NOT_CONNECTED_MESSAGE = "The bank wasn't connected.";
 export const ALREADY_CONNECTED_MESSAGE = "That bank is already connected.";
+export const UNKNOWN_BANK_MESSAGE = "That bank isn't connected.";
+export const NO_SIGN_IN_NEEDED_MESSAGE = "That bank doesn't need a new sign-in.";
+export const SIGN_IN_UNFINISHED_MESSAGE = "The sign-in wasn't finished. Try again.";
 
 export const LINK_CHECK_MS = 2000;
 export const LINK_TIMEOUT_MS = 30 * 60 * 1000;
@@ -18,8 +21,8 @@ export const REFRESH_WAIT_MS = 3000;
 
 export class BankError extends Error {
   override name = "BankError";
-  status: 409 | 502;
-  constructor(message: string, status: 409 | 502) {
+  status: 404 | 409 | 502;
+  constructor(message: string, status: 404 | 409 | 502) {
     super(message);
     this.status = status;
   }
@@ -28,6 +31,7 @@ export class BankError extends Error {
 export type Banks = {
   state(): BankState;
   connect(): Promise<BankState>;
+  signIn(bankId: string): Promise<BankState>;
   cancel(): BankState;
   sync(options: { refresh: boolean }): BankState;
   close(): Promise<void>;
@@ -50,7 +54,7 @@ type LinkDone = Extract<LinkResult, { status: "done" }>;
  * What to tell the user about a failure. A PlaidError by code:
  * "UNREACHABLE": "Couldn't reach Plaid. Try again."
  * "INVALID_API_KEYS": "Plaid refused the keys. Check ~/.config/personalfinapp/.env, then restart the app."
- * "ITEM_LOGIN_REQUIRED": "This bank needs a new sign-in, which the app can't do yet."
+ * "ITEM_LOGIN_REQUIRED": "This bank needs a new sign-in."
  * any other code or null: "Plaid couldn't complete the request. Try again later."
  * A DataFileError: its message. Anything else: "Couldn't save the bank's data."
  */
@@ -62,7 +66,7 @@ export function bankErrorMessage(error: unknown): string {
       case "INVALID_API_KEYS":
         return "Plaid refused the keys. Check ~/.config/personalfinapp/.env, then restart the app.";
       case "ITEM_LOGIN_REQUIRED":
-        return "This bank needs a new sign-in, which the app can't do yet.";
+        return "This bank needs a new sign-in.";
       default:
         return "Plaid couldn't complete the request. Try again later.";
     }
@@ -114,6 +118,10 @@ class BankManager implements Banks {
   private error: string | null = null;
   /** itemId to that bank's last failure. */
   private errors = new Map<string, string>();
+  /** itemIds of the banks that need a new sign-in. Kept in memory only. */
+  private needSignIn = new Set<string>();
+  /** The bank whose sign-in is being renewed, only while status is "connecting". */
+  private signInBankId: string | null = null;
   /** Aborted by cancel() and close(): stops one connect attempt. */
   private linkAbort: AbortController | null = null;
   /** Aborted by close(). */
@@ -132,32 +140,19 @@ class BankManager implements Banks {
     this.syncStates = syncStates;
   }
 
+  // FACTORY:BEGIN bank-state
   /**
-   * A fresh copy of what the dashboard may see: { status, setup, linkUrl, banks, error }. banks is one
-   * per this.items, in order: { id: itemId, name: institution, syncedAt and skippedAccounts from the
+   * A fresh copy of what the dashboard may see:
+   * { status, setup, linkUrl, signInBankId: this.signInBankId, banks, error }. banks is one per
+   * this.items, in order: { id: itemId, name: institution, syncedAt and skippedAccounts from the
    * this.syncStates entry with that itemId (null and 0 if none), error: this.errors.get(itemId) ??
-   * null }. Never contains an access token, link token or public token.
+   * null, needsSignIn: this.needSignIn.has(itemId) }. Never contains an access token, link token or
+   * public token.
    */
   state(): BankState {
-    const banks = this.items.map((item) => {
-      const syncState = this.syncStates.find((s) => s.itemId === item.itemId);
-      return {
-        id: item.itemId,
-        name: item.institution,
-        syncedAt: syncState?.syncedAt ?? null,
-        skippedAccounts: syncState?.skippedAccounts ?? 0,
-        error: this.errors.get(item.itemId) ?? null,
-      };
-    });
-
-    return {
-      status: this.status,
-      setup: this.setup,
-      linkUrl: this.linkUrl,
-      banks,
-      error: this.error,
-    };
+    throw new Error("not implemented");
   }
+  // FACTORY:END bank-state
 
   /**
    * Throws BankError(this.setup, 409) while setup is set, and BankError(BUSY_MESSAGE, 409) unless
@@ -200,21 +195,41 @@ class BankManager implements Banks {
     return this.state();
   }
 
+  // FACTORY:BEGIN bank-sign-in
   /**
-   * Only when status is "connecting": aborts this.linkAbort, sets status "idle", linkUrl null and
-   * error null. In every other status does nothing. Returns this.state().
+   * Starts renewing one bank's sign-in on Plaid's page (bankId is its itemId). It is async, so every
+   * throw rejects. Checks, in this order:
+   * 1. this.setup set: BankError(this.setup, 409). this.closed: BankError(BUSY_MESSAGE, 409).
+   * 2. status "connecting", this.signInBankId === bankId and this.linkUrl !== null: resolve with
+   *    this.state() and make no new link.
+   * 3. status not "idle": BankError(BUSY_MESSAGE, 409).
+   * 4. no item with itemId === bankId: BankError(UNKNOWN_BANK_MESSAGE, 404). !this.needSignIn.has(
+   *    bankId): BankError(NO_SIGN_IN_NEEDED_MESSAGE, 409).
+   * 5. Otherwise like connect(). Before the first await: status "connecting", this.signInBankId =
+   *    bankId, error null, linkUrl null, this.linkAbort = a new AbortController. Then
+   *    this.client!.createSignInLink(item.accessToken, abort.signal), passed through this.track. If the
+   *    signal was aborted meanwhile (cancel or close), resolve with this.state() and start nothing,
+   *    whether the call failed or not (but leave this.signInBankId null if close() aborted it, with
+   *    status "idle"). If it fails: status "idle", signInBankId null, and throw
+   *    BankError(bankErrorMessage(error), 502). Else set linkUrl to url, start
+   *    this.track(this.watchSignIn(item, linkToken, abort.signal)) without awaiting it, and resolve
+   *    with this.state().
+   */
+  async signIn(bankId: string): Promise<BankState> {
+    throw new Error("not implemented");
+  }
+  // FACTORY:END bank-sign-in
+
+  // FACTORY:BEGIN bank-cancel
+  /**
+   * Only when status is "connecting": aborts this.linkAbort, sets linkAbort null, status "idle",
+   * linkUrl null, signInBankId null and error null. In every other status does nothing. A bank stays
+   * marked as needing a sign-in. Returns this.state().
    */
   cancel(): BankState {
-    if (this.status !== "connecting") {
-      return this.state();
-    }
-    this.linkAbort?.abort();
-    this.linkAbort = null;
-    this.status = "idle";
-    this.linkUrl = null;
-    this.error = null;
-    return this.state();
+    throw new Error("not implemented");
   }
+  // FACTORY:END bank-cancel
 
   /**
    * Throws (synchronously) BankError(this.setup, 409) while setup is set, and
@@ -261,14 +276,15 @@ class BankManager implements Banks {
     return work;
   }
 
+  // FACTORY:BEGIN end-connect
   /**
-   * Ends a connect attempt: status "idle", linkUrl null, error = `error`.
+   * Ends a connect or sign-in attempt: status "idle", linkUrl null, signInBankId null,
+   * error = `error`.
    */
   private endConnect(error: string | null): void {
-    this.status = "idle";
-    this.linkUrl = null;
-    this.error = error;
+    throw new Error("not implemented");
   }
+  // FACTORY:END end-connect
 
   /**
    * Waits for the user to finish on Plaid's page. start = this.now(). Loop:
@@ -385,39 +401,56 @@ class BankManager implements Banks {
     this.status = "idle";
   }
 
+  // FACTORY:BEGIN watch-sign-in
   /**
-   * Syncs one bank and returns whether its history is complete. In a try: states =
-   * readDataFile(this.dir, SYNC_STATE_FILE); cursor = that item's entry's cursor, or null;
-   * update = fetchBank(this.client!, item, cursor, this.closing.signal); if closing, return false
-   * without writing; await applyBankUpdate(this.dir, item.itemId, update, this.now()); then
-   * this.syncStates = readDataFile(this.dir, SYNC_STATE_FILE); this.errors.delete(item.itemId);
-   * return update.historyComplete. On failure: unless closing,
-   * this.errors.set(item.itemId, bankErrorMessage(error)); return false. Never rejects.
+   * Waits for the user to finish signing in again on Plaid's page. Never rejects. Follows watchLink:
+   * start = this.now(). Loop: await this.wait(LINK_CHECK_MS, signal); return if signal.aborted;
+   * result = this.client!.linkResult(linkToken, signal); return if signal.aborted (also after a
+   * failure).
+   * - it failed with a PlaidError of code "UNREACHABLE": keep looping (subject to the time limit);
+   * - it failed otherwise: this.endConnect(bankErrorMessage(error)); return;
+   * - "done" or "ended" (treated alike): await this.finishSignIn(item); return. The public token is
+   *   never exchanged, institutions are never compared and the items file is never written;
+   * - "waiting" or UNREACHABLE: if this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS,
+   *   this.endConnect(SIGN_IN_UNFINISHED_MESSAGE); return.
+   */
+  private async watchSignIn(item: PlaidItem, linkToken: string, signal: AbortSignal): Promise<void> {
+    throw new Error("not implemented");
+  }
+  // FACTORY:END watch-sign-in
+
+  // FACTORY:BEGIN finish-sign-in
+  /**
+   * Plaid's page is finished; a sync decides whether it worked. Never rejects. Before the first
+   * await: status "syncing", linkUrl null, signInBankId null, error null. Then await
+   * this.syncOne(item) once. Then this.endConnect(SIGN_IN_UNFINISHED_MESSAGE) if
+   * this.needSignIn.has(item.itemId), else this.endConnect(null).
+   */
+  private async finishSignIn(item: PlaidItem): Promise<void> {
+    throw new Error("not implemented");
+  }
+  // FACTORY:END finish-sign-in
+
+  // FACTORY:BEGIN sync-one
+  /**
+   * Syncs one bank and returns whether its history is complete. Never rejects. In a try:
+   * 1. needed = await this.client!.needsSignIn(item.accessToken, this.closing.signal); if true, throw
+   *    new PlaidError("ITEM_LOGIN_REQUIRED") (nothing is fetched).
+   * 2. states = readDataFile(this.dir, SYNC_STATE_FILE); cursor = that item's entry's cursor, or null.
+   * 3. update = await fetchBank(this.client!, item, cursor, this.closing.signal); if closing, return
+   *    false without writing.
+   * 4. await applyBankUpdate(this.dir, item.itemId, update, this.now()); this.syncStates =
+   *    readDataFile(this.dir, SYNC_STATE_FILE); this.errors.delete(item.itemId);
+   *    this.needSignIn.delete(item.itemId); return update.historyComplete.
+   * On failure, unless closing: a PlaidError of code "ITEM_LOGIN_REQUIRED" (from any step) does
+   * this.needSignIn.add(item.itemId) and this.errors.delete(item.itemId); any other failure does
+   * this.errors.set(item.itemId, bankErrorMessage(error)) and leaves this.needSignIn unchanged.
+   * Return false. While closing, change nothing and return false.
    */
   private async syncOne(item: PlaidItem): Promise<boolean> {
-    try {
-      const states: SyncState[] = await readDataFile(this.dir, SYNC_STATE_FILE);
-      const entry = states.find((s) => s.itemId === item.itemId);
-      const cursor = entry?.cursor ?? null;
-
-      const update = await fetchBank(this.client!, item, cursor, this.closing.signal);
-
-      if (this.closing.signal.aborted) {
-        return false;
-      }
-
-      await applyBankUpdate(this.dir, item.itemId, update, this.now());
-
-      this.syncStates = await readDataFile(this.dir, SYNC_STATE_FILE);
-      this.errors.delete(item.itemId);
-      return update.historyComplete;
-    } catch (error) {
-      if (!this.closing.signal.aborted) {
-        this.errors.set(item.itemId, bankErrorMessage(error));
-      }
-      return false;
-    }
+    throw new Error("not implemented");
   }
+  // FACTORY:END sync-one
 
   /**
    * The work behind sync(). With `refresh`: for each item in turn, await this.client!.refresh(

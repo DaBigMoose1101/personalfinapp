@@ -4,7 +4,14 @@ import { join } from "node:path";
 import { SERVER_HOST } from "@finapp/shared";
 import { exportInput } from "@finapp/shared/agent-inputs";
 import { parseQuery, readAgentReport } from "./agent-api.ts";
-import { applyBankRequest, BANK_ROUTES } from "./bank-api.ts";
+import {
+  AGENT_BANK_ROUTES,
+  AGENT_CONNECTIONS_PATH,
+  applyAgentSignIn,
+  applyBankRequest,
+  BANK_ROUTES,
+  bankConnectionsReport,
+} from "./bank-api.ts";
 import type { Banks } from "./banks.ts";
 import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
@@ -508,6 +515,37 @@ async function respondToBanks(req: IncomingMessage, res: ServerResponse, path: s
   }
 }
 
+// FACTORY:BEGIN respond-to-agent-banks
+/**
+ * Answers a request to one of AGENT_BANK_ROUTES that has passed the Host and Origin checks. Every
+ * reply is sent with respond() and the extra header "Cache-Control": "no-store"; errors are
+ * TEXT_PLAIN. In order:
+ * - the method: AGENT_CONNECTIONS_PATH accepts GET and HEAD, the other path only POST. Otherwise
+ *   405 "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST";
+ * - `api` is undefined: 404 "Not found";
+ * - req.headers.authorization must pass isAllowedToken with api.agentToken, or with api.token when
+ *   agentToken is undefined: else 401 "Unauthorized" (so the dashboard's token is refused);
+ * - api.agentToken is undefined: 404 "Not found";
+ * - AGENT_CONNECTIONS_PATH: `query` (the text after "?", or "") is not "": 400 "Invalid input";
+ *   else 200, JSON_TYPE, JSON.stringify(bankConnectionsReport(api.banks)). api.banks may be
+ *   undefined (sample mode) and that is not an error;
+ * - the POST: only now readBody(req, MAX_BODY_BYTES); null: 413 "Request too large"; then
+ *   applyAgentSignIn(api.banks, body): reply with its status and body, JSON_TYPE for 200,
+ *   TEXT_PLAIN otherwise;
+ * - any failure: 500 "Internal error".
+ * Never rejects. Logs nothing.
+ */
+async function respondToAgentBanks(
+  req: IncomingMessage,
+  res: ServerResponse,
+  path: string,
+  query: string,
+  api: ApiOptions | undefined,
+): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END respond-to-agent-banks
+
 /**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
@@ -556,6 +594,11 @@ export async function handleRequest(
 
     if (BANK_ROUTES.has(pathWithoutQuery)) {
       await respondToBanks(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    if (AGENT_BANK_ROUTES.has(pathWithoutQuery)) {
+      await respondToAgentBanks(req, res, pathWithoutQuery, query, options.api);
       return;
     }
 

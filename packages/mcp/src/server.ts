@@ -1,6 +1,7 @@
 // The agent's tools. No money math here: the app sends finished numbers.
 import {
   accountsInput,
+  bankConnectionsInput,
   cashFlowInput,
   categoriesInput,
   chartIdInput,
@@ -19,6 +20,7 @@ import {
   proposeGoalInput,
   proposeRuleInput,
   saveChartInput,
+  signInInput,
   transactionsInput,
 } from "@finapp/shared/agent-inputs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -171,6 +173,15 @@ const DESCRIPTIONS = {
     "savings goals. `rules`: the merchant labeling rules. There are no filters. Exporting the same data again " +
     "replaces the earlier file. The reply holds no data, so use the read tools to answer questions. Export only " +
     'when the user asks. Tell the user the file\'s name and that the dashboard shows the folder under "Export".',
+  get_bank_connections:
+    "The user's connected banks, as of the last sync: this is not a live check. `needsSignIn` true means the " +
+    "bank's data won't update until the user signs in again. `lastSyncedAt` is the last successful sync and " +
+    "`problem` the last other failure. When `available` is false there are no connections to check.",
+  request_bank_sign_in:
+    "Gets a link to sign in to a bank again. Use it only when the user wants it and `needsSignIn` from " +
+    "get_bank_connections is true. Give the user the link exactly as returned, or point to \"Continue to Plaid\" " +
+    "under \"Banks\" in the dashboard. The user signs in on Plaid's page. A link doesn't mean the bank is " +
+    "signed in, so check with get_bank_connections afterwards.",
 };
 
 /**
@@ -236,9 +247,24 @@ function registerExportTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => sendChange(dataDir, "export-data", args)));
 }
 
+// FACTORY:BEGIN register-bank-tools
 /**
- * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty
- * tools (three of them from registerPlanTools, two from registerMetricTools and one from registerExportTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
+ * Registers the two bank tools on `server`, exactly like the registrations in registerPlanTools
+ * (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema, annotations, _meta:
+ * RESULT_META } and a handler wrapped in runTool):
+ * - get_bank_connections: inputSchema z.strictObject({}) (the accountsInput pattern: use
+ *   bankConnectionsInput), { readOnlyHint: true }, fetchReport(dataDir, "bank-connections", args)
+ * - request_bank_sign_in: signInInput, CHANGES, sendChange(dataDir, "bank-sign-in", args)
+ * Reads nothing and contacts nothing while registering.
+ */
+function registerBankTools(server: McpServer, dataDir: string): void {
+  throw new Error("not implemented");
+}
+// FACTORY:END register-bank-tools
+
+/**
+ * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty-two
+ * tools (two from registerBankTools, three of them from registerPlanTools, two from registerMetricTools and one from registerExportTools), each registered with registerTool and the config { description: DESCRIPTIONS.<tool>,
  * inputSchema: <the whole zod schema, not its shape>, annotations }.
  * Read tools, annotations { readOnlyHint: true }, handler runTool(() => fetchReport(dataDir,
  * <name>, args)):
@@ -286,6 +312,7 @@ export function createMcpServer(dataDir: string): McpServer {
   server.registerTool("remove_chart", { description: DESCRIPTIONS.remove_chart, inputSchema: chartIdInput, annotations: REMOVES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "remove-chart", args)));
   registerPlanTools(server, dataDir);
+  registerBankTools(server, dataDir);
   server.registerTool("get_forecast", { description: DESCRIPTIONS.get_forecast, inputSchema: forecastInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "forecast", args)));
   server.registerTool("get_spending_limit", { description: DESCRIPTIONS.get_spending_limit, inputSchema: spendingLimitInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
