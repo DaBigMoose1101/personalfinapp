@@ -255,6 +255,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "017-statement-import",
+      "title": "Import CSV and PDF statements",
+      "branch": "factory/017-statement-import",
+      "builder": "aea0d176b58a946e9",
+      "stage": "merged",
+      "round": 3,
+      "maxRound": 4,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

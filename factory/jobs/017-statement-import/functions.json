@@ -1,0 +1,292 @@
+{
+ "functions": [
+  {
+   "id": "parse-statement-amount",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 3
+  },
+  {
+   "id": "iso-date",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "parse-statement-date",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "delimiter-of",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "parse-csv",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "clean-description",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "find-header",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "longest-text-column",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "guess-columns",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "guess-csv-mapping",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "csv-rows",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "leading-date",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "trailing-money",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "heading-direction",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "resolve-year",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "statement-direction",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "statement-rows",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "full-dates",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "guess-statement-end",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "duplicate-rows",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "is-imported-account",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "list-imports",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "page-lines",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "failure-reason",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "extract-lines",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "read-pdf-lines",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "months-of",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "save-import",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "remove-import",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "apply-import-change",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "respond-to-pdf",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "load-pdf-lines",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "account-choice",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "is-pdf-file",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "column-names",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "mapping-complete",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "preview-rows",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "use-import-file",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "summary-text",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "skipped-text",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "balance-cents",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  },
+  {
+   "id": "save-request",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "account-fields",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "csv-controls",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "preview-table",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 1
+  },
+  {
+   "id": "past-imports",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 2
+  },
+  {
+   "id": "import-section",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 4
+  },
+  {
+   "id": "data-note",
+   "owner": "qwen",
+   "status": "pass",
+   "patches": 0
+  }
+ ]
+}

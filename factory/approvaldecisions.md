@@ -41,3 +41,16 @@ Each entry says who decided, what was decided, why, and which risks were accepte
     be saved, revoke access when starting over, check the token file's permissions when
     reading it, and change the MCP notice that says the data is made up.
   - Minor: one test in `banks.test.tsx` fails in time zones with a half-hour offset.
+
+## 017-statement-import
+
+- **Rework after round 2 (2026-12-24), decided by the orchestrator under the user's
+  delegation.** Security and UX passed. UI wants space between "Show more" and the Import
+  button; code wants two React hooks moved above an early return in `PastImports`.
+  - Why: both are small, clear fixes to problems the round 1 fixes introduced.
+- **Merged after round 3 (2026-12-24).** All reviews passed and the approver approved, so
+  no delegated approval was needed.
+  - Untested at merge: real bank statements, and the Import section in a browser.
+  - Known minor issues: a CSV row dated before 1990 fails the whole save with "Invalid
+    input" unless unticked; choosing the same file again after a failed PDF read may do
+    nothing; a typed balance stays when the account is changed.
