@@ -545,3 +545,14 @@ rect.series-net,
   color: var(--muted);
   font-size: 0.875rem;
 }
+
+/* A long account or column name shrinks instead of widening the page. */
+.import-form label {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.import-form select {
+  max-width: 100%;
+}

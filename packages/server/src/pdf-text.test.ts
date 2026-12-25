@@ -1,6 +1,6 @@
 // Spec 017, AC6: PDF text, with the real worker.
 import { describe, expect, it } from "vitest";
-import { fakePdf, lockedPdf, type Text } from "./fake-pdf.ts";
+import { fakePdf, inflatingPdf, lockedPdf, type Text } from "./fake-pdf.ts";
 import { ChangeError } from "./labeling.ts";
 import { PDF_LIMITS, readPdfLines } from "./pdf-text.ts";
 import { extractLines, failureReason, pageLines, type TextPiece } from "./pdf-worker.ts";
@@ -64,7 +64,7 @@ describe("extractLines", () => {
 
 describe("readPdfLines", () => {
   it("reads every page in order within the spec's limits, without changing the bytes", { timeout: 30_000 }, async () => {
-    expect(PDF_LIMITS).toEqual({ timeoutMs: 20_000, heapMb: 512 });
+    expect(PDF_LIMITS).toEqual({ timeoutMs: 20_000, heapMb: 512, rssMb: 1024 });
     const bytes = fakePdf([statement, [[50, 700, "Page two"]]]);
     const copy = Buffer.from(bytes);
     expect(await readPdfLines(bytes)).toEqual(["01/05\tPayroll (Acme)\t2,000.00", "01/07\tCorner Grocery\t45.10", "Page two"]);
@@ -83,8 +83,14 @@ describe("readPdfLines", () => {
     expect(await readPdfLines(fakePdf(Array.from({ length: 100 }, (): Text[] => [[50, 700, "x"]])))).toHaveLength(100);
   });
 
+  it("stops a small file that inflates into too much memory", { timeout: 60_000 }, async () => {
+    const bytes = inflatingPdf(600);
+    expect(bytes.length).toBeLessThan(2 * 1024 * 1024);
+    await refused(readPdfLines(bytes, { timeoutMs: 40_000, heapMb: 512, rssMb: 200 }), TOO_SLOW);
+  });
+
   it("stops after the time limit or the memory limit", { timeout: 30_000 }, async () => {
-    await refused(readPdfLines(fakePdf([statement]), { timeoutMs: 1, heapMb: 512 }), TOO_SLOW);
-    await refused(readPdfLines(fakePdf([statement]), { timeoutMs: 20_000, heapMb: 4 }), TOO_SLOW);
+    await refused(readPdfLines(fakePdf([statement]), { timeoutMs: 1, heapMb: 512, rssMb: 1024 }), TOO_SLOW);
+    await refused(readPdfLines(fakePdf([statement]), { timeoutMs: 20_000, heapMb: 4, rssMb: 1024 }), TOO_SLOW);
   });
 });

@@ -150,6 +150,14 @@ describe("removeImport", () => {
     expect(await accounts()).toEqual([plaid]);
   });
 
+  it("leaves another empty imported account alone", async () => {
+    const orphan = { id: "import-account-orphan", name: "Old", institution: "Bank", type: "savings" as const, balanceCents: 7, creditLimitCents: null };
+    await writeDataFile(dir, ACCOUNTS_FILE, [plaid, orphan]);
+    await saveImport(dir, fresh());
+    await removeImport(dir, ID);
+    expect(await accounts()).toEqual([plaid, orphan]);
+  });
+
   it("refuses an unknown import", async () => {
     await refused(removeImport(dir, ID), 404, "That import no longer exists.");
     await saveImport(dir, fresh());

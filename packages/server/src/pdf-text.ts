@@ -1,11 +1,13 @@
 // Turns an uploaded PDF into text lines, in a worker thread with limits on time and memory. The
-// limits are not a security sandbox.
+// limits are not a security sandbox. The heap limit does not cover the buffers PDF.js inflates
+// streams into, so the main thread also watches the process's memory.
 import { Worker } from "node:worker_threads";
 import { ChangeError } from "./labeling.ts";
 import type { PdfFailure, WorkerReply } from "./pdf-worker.ts";
 
-export type PdfLimits = { timeoutMs: number; heapMb: number };
-export const PDF_LIMITS: PdfLimits = { timeoutMs: 20_000, heapMb: 512 };
+/** rssMb: how much the whole process's memory may grow while one PDF is read. */
+export type PdfLimits = { timeoutMs: number; heapMb: number; rssMb: number };
+export const PDF_LIMITS: PdfLimits = { timeoutMs: 20_000, heapMb: 512, rssMb: 1024 };
 
 const TOO_SLOW = "Reading that PDF took too long. Try CSV.";
 const MESSAGES: Record<PdfFailure, string> = {
@@ -27,8 +29,10 @@ const MESSAGES: Record<PdfFailure, string> = {
  * - its message is a WorkerReply: ok gives lines; else MESSAGES[reason];
  * - no message within limits.timeoutMs, or the worker fails with error code
  *   "ERR_WORKER_OUT_OF_MEMORY": TOO_SLOW;
+ * - also every 50 ms while the worker runs: if process.memoryUsage().rss has grown by more than
+ *   limits.rssMb * 1024 * 1024 since just before the worker started: TOO_SLOW;
  * - any other worker error, or an exit without a message: MESSAGES.unreadable.
- * Settles once; always clears the timer and terminates the worker. `bytes` is not changed.
+ * Settles once; always clears the timer and the interval and terminates the worker. `bytes` is not changed.
  */
 export function readPdfLines(bytes: Buffer, limits: PdfLimits = PDF_LIMITS): Promise<string[]> {
   // Check PDF magic bytes first, without starting a worker

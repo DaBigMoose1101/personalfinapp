@@ -7,6 +7,8 @@ import { useRef, useState } from "react";
 import { loadPdfLines } from "./load.ts";
 
 const MAX_CSV_BYTES = 10 * 1024 * 1024;
+/** The server's limit for a PDF, checked here so it isn't uploaded in vain. */
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
 /** How many skipped line numbers are written out. */
 const SHOWN_SKIPPED = 10;
 
@@ -58,7 +60,10 @@ export async function isPdfFile(file: Blob): Promise<boolean> {
 // FACTORY:BEGIN use-import-file
 /**
  * A React hook holding the chosen statement. file starts null, loading false, error "".
- * choose(f): first clears file and error; with null, nothing more. Else loading is true while:
+ * choose(f): first clears file and error and counts the call, so anything still loading is
+ * ignored; with null it then sets loading false and does nothing more. Else loading is true while:
+ * - isPdfFile(f) and f is over MAX_PDF_BYTES: error "That file is over 10 MB. Download a shorter
+ *   date range, or use CSV." and no request;
  * - isPdfFile(f): await loadPdfLines(token, f). "loaded": file = { importId, kind: "pdf", lines };
  *   "locked": onLocked(); "error": error = the message.
  * - else (CSV): over MAX_CSV_BYTES: error "That file is over 10 MB." (and no reading). Else file =
@@ -284,6 +289,7 @@ export function balanceCents(text: string, type: Account["type"]): number | null
  *    amount owed now."
  * 5. a non-blank balance for which balanceCents (with the account's type, or draft.type when new)
  *    is null: "Enter the balance as an amount, like 1234.56."
+ *    Rule 5 applies to an existing account too: it must never send null for a non-blank balance.
  * An existing account with a blank balance sends balanceCents null. New: name and institution are
  * the trimmed name and bank.
  */

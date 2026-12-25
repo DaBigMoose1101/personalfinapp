@@ -49,7 +49,8 @@ const OUT_HEADINGS = ["withdrawals", "debits", "checks", "purchases", "fees", "i
  *   with or without spaces before it; otherwise explicit is null;
  * - at most one sign: a leading "+", "-" or "\u2212" (minus sign); or a trailing "-" or "\u2212"; or
  *   parentheses around the number. All but "+" make cents negative;
- * - at most one "$", before or after a leading sign or "(" ("$-5", "-$5", "($5)", "$(5)");
+ * - at most one "$", only at the start or right after a leading sign or "(" ("$5", "$-5", "-$5",
+ *   "($5)", "$(5)"); a "$" anywhere else ("1$2", "5$") makes it null;
  * - the number: digits, either plain or with comma groups of exactly three ("1,234,567"), then
  *   optionally "." and 1 or 2 digits. ".5", "1,23", "1.234" and inner spaces are null.
  * An absolute value over MAX_AMOUNT_CENTS is null (exactly the maximum is allowed). Zero is
@@ -777,7 +778,8 @@ function leadingDate(line: string): LeadingDate | null {
  * Splits the money amounts off the end of a line. The line is split at whitespace into tokens. A
  * money token is one that parseStatementAmount accepts AND that has exactly two decimals (a "."
  * followed by two digits, then only ")", "-", "\u2212", "CR" or "DR"). A separate token "CR" or "DR"
- * (any case) belongs to the money token before it. Take money tokens from the end while they
+ * (any case) belongs to the token before it only when that
+ * token is a money token; anywhere else it is ordinary text and stays in `text`. Take money tokens from the end while they
  * last. amounts are in line order; text is the remaining tokens joined with one space.
  */
 function trailingMoney(line: string): { text: string; amounts: ParsedAmount[] } {

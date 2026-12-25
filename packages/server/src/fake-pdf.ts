@@ -1,4 +1,5 @@
 // Small PDFs built in code for tests.
+import { deflateSync } from "node:zlib";
 
 /** Text at (x, y) points from the bottom left, in 10 point Helvetica. */
 export type Text = [x: number, y: number, text: string];
@@ -17,6 +18,11 @@ export function fakePdf(pages: Text[][], trailer = ""): Buffer {
     objects.push(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</Font<</F1 3 0 R>>>>/Contents ${5 + 2 * i} 0 R>>`);
     objects.push(`<</Length ${stream.length}>>\nstream\n${stream}\nendstream`);
   }
+  return assemble(objects, trailer);
+}
+
+/** The file holding `objects` (object 1 is the catalog), with its cross-reference table. */
+function assemble(objects: string[], trailer: string): Buffer {
   let out = "%PDF-1.4\n";
   const offsets = objects.map((body, i) => {
     const at = out.length;
@@ -33,3 +39,14 @@ export function fakePdf(pages: Text[][], trailer = ""): Buffer {
 /** A PDF that needs a password: the empty one does not match these keys. */
 export const lockedPdf = () =>
   fakePdf([[[50, 700, "hidden"]]], `/Encrypt<</Filter/Standard/V 1/R 2/O<${"ab".repeat(32)}>/U<${"cd".repeat(32)}>/P -4>>/ID[<00><00>]`);
+
+/** A small PDF whose one page stream inflates to `megabytes` of spaces. */
+export function inflatingPdf(megabytes: number): Buffer {
+  const stream = deflateSync(Buffer.alloc(megabytes * 1024 * 1024, " ")).toString("latin1");
+  return assemble([
+    "<</Type/Catalog/Pages 2 0 R>>",
+    "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+    "<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Contents 4 0 R>>",
+    `<</Length ${stream.length}/Filter/FlateDecode>>\nstream\n${stream}\nendstream`,
+  ], "");
+}

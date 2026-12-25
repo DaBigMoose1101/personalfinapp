@@ -222,8 +222,11 @@ change queue and read everything before the first write. Removing deletes the la
 account if it is left empty, then the transactions.
 
 A PDF is read by `unpdf` (PDF.js without native modules) in a worker thread with an empty
-environment, a 512 MB heap limit, a 20 second time limit and at most 100 pages. The limits stop a
-bad file from hanging or exhausting the app; the worker is not a security sandbox.
+environment, a 512 MB heap limit, a 20 second time limit and at most 100 pages. PDF.js inflates
+streams into buffers outside that heap, so the worker is also stopped when the whole process has
+grown by more than 1 GB. That is checked every 50 ms, so a hostile file can overshoot it briefly.
+The limits are there to stop a bad file from hanging or exhausting the app; the worker is not a
+security sandbox.
 
 ## Banks
 

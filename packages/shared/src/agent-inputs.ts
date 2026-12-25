@@ -186,9 +186,12 @@ const importRow = z.strictObject({
   amountCents: importCents.refine((value) => value !== 0),
 });
 
+/** Lowercase only: ids are built from it, and listImports matches lowercase. */
+const importId = z.uuid().refine((value) => value === value.toLowerCase());
+
 /** POST /api/import/save. */
 export const saveImportInput = z.strictObject({
-  importId: z.uuid(),
+  importId,
   account: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("existing"), id: z.string().min(1).max(200), balanceCents: importCents.nullable() }),
     z.strictObject({
@@ -204,4 +207,4 @@ export const saveImportInput = z.strictObject({
 export type SaveImportInput = z.infer<typeof saveImportInput>;
 
 /** POST /api/import/remove. */
-export const removeImportInput = z.strictObject({ importId: z.uuid() });
+export const removeImportInput = z.strictObject({ importId });

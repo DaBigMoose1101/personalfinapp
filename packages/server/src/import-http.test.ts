@@ -83,6 +83,7 @@ describe("save and remove", () => {
     ["too many rows", save({ rows: Array.from({ length: 5001 }, () => rows[0]) })],
     ["an extra key", save({ secret: 1 })],
     ["a bad id", save({ importId: "../SECRET" })],
+    ["an uppercase id", save({ importId: "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA" })],
     ["a zero amount", save({ rows: [{ ...rows[0], amountCents: 0 }] })],
     ["a huge amount", save({ rows: [{ ...rows[0], amountCents: 1_000_000_001 }] })],
     ["a fraction", save({ rows: [{ ...rows[0], amountCents: 1.5 }] })],

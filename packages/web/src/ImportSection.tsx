@@ -47,6 +47,7 @@ const TYPE_LABELS: Record<Account["type"], string> = { checking: "Checking", sav
  *   with the TYPE_LABELS options;
  * - a text input (inputMode "decimal") labelled "Amount owed now" if the type (of the selected
  *   account, or draft.type when new) is "credit" or "loan", else "Balance now".
+ * Every label has a space, {" "}, between its text and its control.
  * Each control calls onChange with draft and its one field replaced (the account select sets
  * `choice`).
  */
@@ -116,6 +117,7 @@ function AccountFields({ imported, selected, draft, onChange }: { imported: Acco
  * - single: "Amount column" (first option -1 "Choose...") and "Positive amounts are" with options
  *   "in" "money in" and "out" "money out";
  * - split: "Money out column" and "Money in column" (first option -1 "Choose...").
+ * Every label has a space, {" "}, between its text and its control.
  * Each change calls onChange with a new mapping; `mapping` is not changed.
  */
 function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; mapping: CsvMapping; onChange: (mapping: CsvMapping) => void }): ReactElement {
@@ -199,17 +201,17 @@ function CsvControls({ records, mapping, onChange }: { records: CsvRecord[]; map
 // FACTORY:BEGIN preview-table
 /**
  * <div className="table-scroll" tabIndex={0}> with a <table aria-label="Statement preview">: header cells
- * Import, Date, Description, Amount, Direction, then the first `shown` rows. For row i (number
+ * Import, Date, Description, Amount (with className "amount"), Direction, then the first `shown` rows. For row i (number
  * n = i + 1):
  * - <input type="checkbox" aria-label="Import row <n>" checked={row.ticked}>, onTick(i, checked);
- * - formatDay(row.date);
- * - row.description as React text, followed, when row.duplicate, by
+ * - formatDay(row.date) in a cell with className "date";
+ * - in a cell with className "name-cell", row.description as React text, followed, when row.duplicate, by
  *   <span className="import-duplicate">Already imported?</span>;
  * - formatCents(Math.abs(row.amountCents)) in a cell with className "amount";
  * - <select aria-label="Direction of row <n>"> with "in" "money in" and "out" "money out", showing
  *   the sign of amountCents; a change calls onFlip(i), which reverses it.
- * When rows.length > shown, after the table: <button type="button">Show more</button> calling
- * onMore.
+ * When rows.length > shown, after that div (not inside it; return a fragment):
+ * <button type="button">Show more</button> calling onMore.
  */
 function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRow[]; shown: number; onTick: (index: number, ticked: boolean) => void; onFlip: (index: number) => void; onMore: () => void }): ReactElement {
   return (
@@ -273,11 +275,22 @@ function PreviewTable({ rows, shown, onTick, onFlip, onMore }: { rows: PreviewRo
 /**
  * null when there are no imports. Else a fragment: <h3>Past imports</h3>,
  * <p className="note">Removing an import also removes the labels of its transactions.</p> and a
- * <ul> with one <li> per import: the text "<account name> (<institution>), <formatDay from> to
- * <formatDay to>, <count> transactions" ("1 transaction" for one; "Unknown account" if the
- * account is not in `accounts`) and <button type="button" aria-label="Remove import into <account
- * name>, <formatDay from> to <formatDay to>" aria-disabled={saving ? "true" : undefined}>Remove
- * </button>, which calls onRemove(importId).
+ * <ul className="rules"> with one <li key={importId}> per import, holding:
+ * - <span>"<account name> (<institution>), <formatDay from> to <formatDay to>, <count>
+ *   transactions"</span> ("1 transaction" for one; "Unknown account" if not in `accounts`);
+ * - normally <button type="button" aria-label="Remove import into <name>, <from> to <to>"
+ *   aria-disabled={saving ? "true" : undefined}>Remove</button> (no spaces inside the button's
+ *   text). Clicking it does not remove: it asks, unless saving;
+ * - while asking (this import only), instead of that button: <span>Remove <count> transactions
+ *   and their labels?</span> ("Remove 1 transaction and its labels?" for one),
+ *   <button type="button" aria-label="Confirm removing import into <name>, <from> to <to>"
+ *   aria-disabled={saving ? "true" : undefined}>Remove</button> which, unless saving, calls
+ *   onRemove(importId) and stops asking, and <button type="button" autoFocus
+ *   aria-label="Cancel removing import into <name>, <from> to <to>">Cancel</button> which stops
+ *   asking. After Cancel the first "Remove" button gets the focus back (its autoFocus is true
+ *   for the import just cancelled).
+ * State (useState): the importId being asked about, or null, and the one just cancelled, or null.
+ * Call the hooks before returning null.
  */
 function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportSummary[]; accounts: Account[]; saving: boolean; onRemove: (importId: string) => void }): ReactElement | null {
   if (imports.length === 0) return null;
@@ -320,9 +333,10 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
  * <section aria-labelledby={id}> (useId) with <h2 id={id}>Import</h2>, then in order:
  * 1. <div className="import-form"> with AccountFields and <label>Statement file <input
  *    type="file" accept=".csv,.pdf"></label> (give the input a `key` that changes on reset, so it
- *    empties). Choosing calls choose(files?.[0] ?? null) and clears the messages.
+ *    empties; it changes ONLY after a finished import, never when a file is
+ *    chosen, so the input keeps the file's name and the focus). Choosing calls choose(files?.[0] ?? null) and clears the messages.
  * 2. CSV file: <CsvControls> with mapping = the user's mapping, or guessCsvMapping(records, type),
- *    or BLANK_MAPPING. PDF file: <label>Statement end date <input type="date"></label> with value
+ *    or BLANK_MAPPING. PDF file: <div className="import-form"><label>Statement end date <input type="date"></label></div> with value
  *    the user's date, or guessStatementEnd(lines, today) ?? today (today: the local date as
  *    YYYY-MM-DD; a cleared input goes back to that).
  * 3. While loading: <p role="status">Reading the file...</p>.
@@ -343,6 +357,8 @@ function PastImports({ imports, accounts, saving, onRemove }: { imports: ImportS
  * 8. <PastImports imports={listImports(overview.transactions)} accounts={overview.accounts}>,
  *    whose onRemove calls onChange("/api/import/remove", { importId }) unless saving.
  * State: AccountDraft (starts {choice: "", name: "", bank: "", type: "checking", balance: ""});
+ * onTick and onFlip start a row without an edit from {} and set only their own field, so a row
+ * the user never ticked keeps following previewRows (a flip must not tick it).
  * selected = accountChoice(draft.choice, imported accounts). The row edits, the number shown
  * (PAGE, plus PAGE per "Show more"), the form error and the sent import. The edits and number
  * shown are reset whenever the file, mapping, end date, selected account or type changes; the

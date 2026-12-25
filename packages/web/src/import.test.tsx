@@ -150,6 +150,9 @@ describe("import-form", () => {
     expect(error({ bank: "Bank 123456789" })).toEqual(long);
     expect(error({ balance: " " })).toEqual({ error: "Enter the amount owed now." });
     expect(error({ balance: "", type: "checking" })).toEqual({ error: "Enter the balance now." });
+    for (const balance of ["12,34", "abc", "1.234", "12x"]) {
+      expect(error({ balance }, imported)).toEqual({ error: "Enter the balance as an amount, like 1234.56." });
+    }
     expect(error({ balance: "ten" })).toEqual({ error: "Enter the balance as an amount, like 1234.56." });
     expect(error({ balance: "" }, imported)).toMatchObject({ body: { account: { kind: "existing", id: imported.id, balanceCents: null } } });
     expect(error({ balance: "3", type: "checking" }, imported)).toMatchObject({ body: { account: { balanceCents: -300 } } });
@@ -321,11 +324,85 @@ describe("existing accounts and past imports", () => {
     await open(WITH_IMPORT, async () => json(EMPTY));
     expect(q().getByText("Removing an import also removes the labels of its transactions.")).toBeTruthy();
     expect(q().getByRole("listitem").textContent).toContain("Card (Credit Union), Jan 5, 2026 to Jan 5, 2026, 1 transaction");
-    fireEvent.click(q().getByRole("button", { name: "Remove import into Card, Jan 5, 2026 to Jan 5, 2026" }));
+    expect(q().getByRole("list").className).toBe("rules");
+    const range = "import into Card, Jan 5, 2026 to Jan 5, 2026";
+    const button = (name: string) => q().getByRole("button", { name });
+    fireEvent.click(button(`Remove ${range}`));
     await settle();
+    expect(posts()).toHaveLength(0);
+    expect(q().getByText("Remove 1 transaction and its labels?")).toBeTruthy();
+    expect(document.activeElement).toBe(button(`Cancel removing ${range}`));
+    fireEvent.click(button(`Cancel removing ${range}`));
+    expect(q().queryByText("Remove 1 transaction and its labels?")).toBeNull();
+    expect(document.activeElement).toBe(button(`Remove ${range}`));
+    expect(button(`Remove ${range}`).textContent).toBe("Remove");
+    fireEvent.click(button(`Remove ${range}`));
+    fireEvent.click(button(`Confirm removing ${range}`));
+    await settle();
+    expect(posts()).toHaveLength(1);
     expect(posts()[0]![0]).toBe("/api/import/remove");
     expect(sent()).toEqual({ importId: OLD });
     expect(q().queryByRole("listitem")).toBeNull();
+  });
+});
+
+describe("review round 1", () => {
+  it("does not tick an unticked duplicate when its direction changes", async () => {
+    await open(WITH_IMPORT);
+    await pick("Date,Description,Amount\n01/05/2026,Again,-5.00\n");
+    choose("Positive amounts are", "in");
+    expect(checked()).toEqual([false]);
+    choose("Direction of row 1", "in");
+    choose("Direction of row 1", "out");
+    expect(checked()).toEqual([false]);
+  });
+
+  it("keeps the same file input when a file is chosen", async () => {
+    await open();
+    const input = box("Statement file");
+    await pick(CSV);
+    expect(box("Statement file")).toBe(input);
+  });
+
+  it("drops a PDF still being read when the input is emptied", async () => {
+    let finish: (reply: Response) => void = () => {};
+    await open(EMPTY, () => new Promise<Response>((done) => (finish = done)));
+    await pick("%PDF-1.4", "s.pdf");
+    expect(q().getByText("Reading the file...")).toBeTruthy();
+    fireEvent.change(box("Statement file"), { target: { files: [] } });
+    expect(q().queryByText("Reading the file...")).toBeNull();
+    finish(json({ lines: ["01/05 Pay 100.00"] }));
+    await settle();
+    expect(q().queryByRole("table")).toBeNull();
+    expect(q().queryByText("Reading the file...")).toBeNull();
+  });
+
+  it("refuses a PDF over 10 MB without sending it", async () => {
+    await open();
+    await pick(`%PDF-${"x".repeat(10 * 1024 * 1024)}`, "s.pdf");
+    expect(alert()).toBe("That file is over 10 MB. Download a shorter date range, or use CSV.");
+    expect(posts()).toHaveLength(0);
+  }, 30_000);
+
+  it("spaces labels and follows the table and form conventions", async () => {
+    const labels = () => [...section().querySelectorAll("label")].filter((l) => l.querySelector("select, input:not([type=checkbox])"));
+    const spaced = () => labels().forEach((l) => expect(l.firstChild!.textContent + (l.childNodes[1]!.nodeType === 3 ? l.childNodes[1]!.textContent! : "")).toMatch(/\s$/));
+    await open(EMPTY, async () => json({ lines: ["01/05 Pay 100.00"] }));
+    await pick(`Date,Description,Amount\n${"01/05/2026,a,1.00\n".repeat(101)}`);
+    expect(labels().length).toBeGreaterThanOrEqual(10);
+    spaced();
+    choose("Amounts are in", "split");
+    spaced();
+    choose("Amounts are in", "single");
+    choose("Date column", "0");
+    choose("Amount column", "2");
+    expect(within(table()).getByRole("columnheader", { name: "Amount" }).className).toBe("amount");
+    const row = table().querySelector("tbody tr")!;
+    expect([row.children[1]!.className, row.children[2]!.className]).toEqual(["date", "name-cell"]);
+    expect(q().getByRole("button", { name: "Show more" }).closest(".table-scroll")).toBeNull();
+    await pick("%PDF-1.4", "s.pdf");
+    expect(box("Statement end date").closest(".import-form")).not.toBeNull();
+    spaced();
   });
 });
 

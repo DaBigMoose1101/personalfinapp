@@ -40,7 +40,7 @@ describe("parseStatementAmount", () => {
 
   it.each([
     "1,23", "1.234", "abc", "", "   ", "10000000.01", "99999999999999999999", ".5", "5.", "1,2345", "12,34.00", "--5", "-5-",
-    "(-5)", "(5", "5)", "$$5", "5 000", "$ 5", "1e3", "0x10", "Infinity", "CR", "$", "-", "5.00 CRDR", "5USD",
+    "(-5)", "(5", "5)", "$$5", "5 000", "$ 5", "1e3", "0x10", "Infinity", "CR", "$", "-", "5.00 CRDR", "5USD", "1$2.00", "5.00$", "1,0$0", "5$.00", "5.00 $CR",
   ])("rejects %j", (text) => {
     expect(parseStatementAmount(text)).toBeNull();
   });
@@ -254,6 +254,13 @@ describe("statementRows", () => {
     ]);
     expect(statementRows(["02/05 Fee -3.00"], "savings", "2026-02-28").rows[0]!.amountCents).toBe(-300);
     expect(statementRows(["02/05 Fee 3.00-"], "loan", "2026-02-28").rows[0]!.amountCents).toBe(300);
+  });
+
+  it("keeps CR and DR that don't follow an amount as part of the description", () => {
+    const lines = ["01/05 DR SMITH DENTAL 50.00", "01/06 CR BARD 5.00", "01/07 SMITH CR 6.00", "01/08 Shop 7.00 CR 100.00 DR"];
+    expect(statementRows(lines, "checking", "2026-01-31").rows.map((r) => [r.description, r.amountCents])).toEqual([
+      ["DR SMITH DENTAL", -5000], ["CR BARD", -500], ["SMITH CR", -600], ["Shop", 700],
+    ]);
   });
 
   it("dates a December to January statement", () => {

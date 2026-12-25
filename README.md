@@ -230,7 +230,7 @@ separate purchases. Skipped lines are listed by number. The description also bec
 so your rules apply to it; descriptions that differ, such as by a store number, need a rule each.
 Transfers and card payments count as money in or out until you label them.
 
-"Past imports" lists what you imported. "Remove" deletes that import's transactions and their
+"Past imports" lists what you imported. "Remove", once you confirm, deletes that import's transactions and their
 labels, and its account if nothing else is in it.
 
 Limits:
