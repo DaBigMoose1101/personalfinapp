@@ -58,7 +58,16 @@ export type ReadEmailReport = {
  * checkedAt }] }. Never an address, provider or password, and no other key.
  */
 export function emailInboxesReport(state: EmailState): EmailInboxesReport {
-  throw new Error("not implemented");
+  return {
+    sample: state.sample,
+    setup: state.setup,
+    inboxes: state.inboxes.map((inbox) => ({
+      inboxId: inbox.id,
+      name: inbox.name,
+      status: inbox.status,
+      checkedAt: inbox.checkedAt,
+    })),
+  };
 }
 // FACTORY:END email-inboxes-report
 
@@ -71,7 +80,27 @@ export function emailInboxesReport(state: EmailState): EmailInboxesReport {
  * body) are never copied.
  */
 export function searchEmailReport(page: MailPage, offset: number): SearchEmailReport {
-  throw new Error("not implemented");
+  const messages = page.messages.map((msg) => ({
+    messageId: msg.messageId,
+    receivedAt: msg.receivedAt,
+    attachments: msg.attachments,
+    untrusted: {
+      senderName: cleanEmailLine(msg.senderName),
+      senderAddress: cleanEmailLine(msg.senderAddress),
+      subject: cleanEmailLine(msg.subject),
+    },
+  }));
+
+  const nextOffset =
+    page.messages.length > 0 && offset + page.messages.length < page.total
+      ? offset + page.messages.length
+      : null;
+
+  return {
+    total: page.total,
+    nextOffset,
+    messages,
+  };
 }
 // FACTORY:END search-email-report
 
@@ -83,7 +112,20 @@ export function searchEmailReport(page: MailPage, offset: number): SearchEmailRe
  * appear only inside `untrusted`.
  */
 export function readEmailReport(message: MailBody): ReadEmailReport {
-  throw new Error("not implemented");
+  const cleaned = cleanEmailText(message.body, MAX_BODY_CHARS);
+
+  return {
+    messageId: message.messageId,
+    receivedAt: message.receivedAt,
+    attachments: message.attachments,
+    truncated: message.cut || cleaned.truncated,
+    untrusted: {
+      senderName: cleanEmailLine(message.senderName),
+      senderAddress: cleanEmailLine(message.senderAddress),
+      subject: cleanEmailLine(message.subject),
+      body: cleaned.text,
+    },
+  };
 }
 // FACTORY:END read-email-report
 
@@ -102,7 +144,59 @@ export function readEmailReport(message: MailBody): ReadEmailReport {
  * - any other path: 404 "Not found".
  */
 export async function applyEmailRequest(email: Email, path: string, text: string): Promise<EmailReply> {
-  throw new Error("not implemented");
+  if (path === "/api/email") {
+    return { status: 200, body: JSON.stringify(email.state()) };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { status: 400, body: "Invalid input" };
+  }
+
+  const invalid = (error: { issues: { path: PropertyKey[] }[] }): EmailReply => {
+    const issuePath = error.issues[0]?.path.join(".") ?? "";
+    return {
+      status: 400,
+      body: issuePath ? `Invalid input: ${issuePath}` : "Invalid input",
+    };
+  };
+
+  if (path === "/api/email/connect") {
+    const result = connectInboxInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    try {
+      return { status: 200, body: JSON.stringify(await email.connect(result.data)) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: error.status, body: error.message };
+      throw error;
+    }
+  }
+
+  if (path === "/api/email/check") {
+    const result = chatEmptyInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    try {
+      return { status: 200, body: JSON.stringify(email.check()) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: error.status, body: error.message };
+      throw error;
+    }
+  }
+
+  if (path === "/api/email/remove") {
+    const result = inboxIdInput.safeParse(parsed);
+    if (!result.success) return invalid(result.error);
+    try {
+      return { status: 200, body: JSON.stringify(await email.remove(result.data.inboxId)) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: error.status, body: error.message };
+      throw error;
+    }
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END apply-email-request
 
@@ -119,6 +213,55 @@ export async function applyEmailRequest(email: Email, path: string, text: string
  * 500). Other errors are not caught. Any other path: 404 "Not found".
  */
 export async function readAgentEmail(email: Email, path: string, query: string): Promise<EmailReply> {
-  throw new Error("not implemented");
+  const invalid = (error: { issues: { path: PropertyKey[] }[] }): EmailReply => {
+    const issuePath = error.issues[0]?.path.join(".") ?? "";
+    return {
+      status: 400,
+      body: issuePath ? `Invalid input: ${issuePath}` : "Invalid input",
+    };
+  };
+
+  if (path === "/api/agent/email-inboxes") {
+    const queryData = parseQuery(query);
+    if (queryData === null) return { status: 400, body: "Invalid input" };
+    const result = emailInboxesInput.safeParse(queryData);
+    if (!result.success) return invalid(result.error);
+    try {
+      return { status: 200, body: JSON.stringify(emailInboxesReport(email.state())) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: 400, body: error.message };
+      throw error;
+    }
+  }
+
+  if (path === "/api/agent/search-email") {
+    const queryData = parseQuery(query);
+    if (queryData === null) return { status: 400, body: "Invalid input" };
+    const result = searchEmailInput.safeParse(queryData);
+    if (!result.success) return invalid(result.error);
+    try {
+      const page = await email.search(result.data);
+      return { status: 200, body: JSON.stringify(searchEmailReport(page, result.data.offset)) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: 400, body: error.message };
+      throw error;
+    }
+  }
+
+  if (path === "/api/agent/read-email") {
+    const queryData = parseQuery(query);
+    if (queryData === null) return { status: 400, body: "Invalid input" };
+    const result = readEmailInput.safeParse(queryData);
+    if (!result.success) return invalid(result.error);
+    try {
+      const body = await email.read(result.data);
+      return { status: 200, body: JSON.stringify(readEmailReport(body)) };
+    } catch (error) {
+      if (error instanceof EmailError) return { status: 400, body: error.message };
+      throw error;
+    }
+  }
+
+  return { status: 404, body: "Not found" };
 }
 // FACTORY:END read-agent-email

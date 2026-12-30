@@ -61,7 +61,31 @@ export const SAMPLE_MESSAGES: readonly SampleMessage[] = [
  * htmlToPlain's cut); attachments, senderName, senderAddress and subject as they are.
  */
 export function sampleBodies(today: string): MailBody[] {
-  throw new Error("not implemented");
+  const todayDate = new Date(today + "T12:00:00.000Z");
+  return SAMPLE_MESSAGES.map((msg) => {
+    const receivedDate = new Date(todayDate.getTime() - msg.daysAgo * 86_400_000);
+    const receivedAt = receivedDate.toISOString();
+    let body: string;
+    let cut: boolean;
+    if ("text" in msg) {
+      body = msg.text;
+      cut = false;
+    } else {
+      const result = htmlToPlain(msg.html);
+      body = result.text;
+      cut = result.cut;
+    }
+    return {
+      messageId: `${SAMPLE_VALIDITY}-${msg.uid}`,
+      receivedAt,
+      attachments: msg.attachments,
+      senderName: msg.senderName,
+      senderAddress: msg.senderAddress,
+      subject: msg.subject,
+      body,
+      cut,
+    };
+  });
 }
 // FACTORY:END sample-mail-list
 
@@ -78,6 +102,85 @@ export function sampleBodies(today: string): MailBody[] {
  * with new EmailError(GONE_MESSAGE, 400).
  */
 export function createSampleSource(newestDate: () => Promise<string | null>): MailSource {
-  throw new Error("not implemented");
+  return {
+    check: async () => {},
+    search: async (account, query, signal) => {
+      let dateStr: string;
+      try {
+        const result = await newestDate();
+        dateStr = result ?? new Date().toISOString().slice(0, 10);
+      } catch {
+        dateStr = new Date().toISOString().slice(0, 10);
+      }
+      const messages = sampleBodies(dateStr);
+
+      let filtered = messages;
+
+      if (query.text) {
+        const searchText = query.text.toLowerCase();
+        filtered = filtered.filter(
+          (m) =>
+            m.senderName.toLowerCase().includes(searchText) ||
+            m.senderAddress.toLowerCase().includes(searchText) ||
+            m.subject.toLowerCase().includes(searchText) ||
+            m.body.toLowerCase().includes(searchText)
+        );
+      }
+
+      if (query.sender) {
+        const senderText = query.sender.toLowerCase();
+        filtered = filtered.filter(
+          (m) =>
+            m.senderName.toLowerCase().includes(senderText) ||
+            m.senderAddress.toLowerCase().includes(senderText)
+        );
+      }
+
+      if (query.from) {
+        filtered = filtered.filter((m) => m.receivedAt.slice(0, 10) >= query.from!);
+      }
+
+      if (query.to) {
+        filtered = filtered.filter((m) => m.receivedAt.slice(0, 10) <= query.to!);
+      }
+
+      // Newest (largest uid) first
+      filtered.sort((a, b) => {
+        const uidA = Number(a.messageId.split("-")[1]);
+        const uidB = Number(b.messageId.split("-")[1]);
+        return uidB - uidA;
+      });
+
+      const total = filtered.length;
+      const sliced = filtered.slice(query.offset, query.offset + query.limit);
+
+      const summaries = sliced.map((m) => ({
+        messageId: m.messageId,
+        receivedAt: m.receivedAt,
+        attachments: m.attachments,
+        senderName: m.senderName,
+        senderAddress: m.senderAddress,
+        subject: m.subject,
+      }));
+
+      return { total, messages: summaries };
+    },
+    read: async (account, messageId, signal) => {
+      let dateStr: string;
+      try {
+        const result = await newestDate();
+        dateStr = result ?? new Date().toISOString().slice(0, 10);
+      } catch {
+        dateStr = new Date().toISOString().slice(0, 10);
+      }
+      const messages = sampleBodies(dateStr);
+
+      const msg = messages.find((m) => m.messageId === messageId);
+      if (!msg) {
+        throw new EmailError(GONE_MESSAGE, 400);
+      }
+      return msg;
+    },
+  };
 }
 // FACTORY:END create-sample-source

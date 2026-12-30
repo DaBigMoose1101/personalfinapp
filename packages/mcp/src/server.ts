@@ -282,7 +282,12 @@ function registerBankTools(server: McpServer, dataDir: string): void {
  * Reads nothing and contacts nothing while registering.
  */
 function registerEmailTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("get_email_inboxes", { description: DESCRIPTIONS.get_email_inboxes, inputSchema: emailInboxesInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "email-inboxes", args)));
+  server.registerTool("search_email", { description: DESCRIPTIONS.search_email, inputSchema: searchEmailInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "search-email", args)));
+  server.registerTool("read_email", { description: DESCRIPTIONS.read_email, inputSchema: readEmailInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
+    (args) => runTool(() => fetchReport(dataDir, "read-email", args)));
 }
 // FACTORY:END register-email-tools
 

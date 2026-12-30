@@ -68,7 +68,29 @@ export class EmailManager implements Email {
    * checkedAt come from this.statuses, else "unchecked" and null. Never the password.
    */
   state(): EmailState {
-    throw new Error("not implemented");
+    const providerCount = new Map<string, number>();
+    const inboxes = this.accounts.map((account) => {
+      const providerInfo = EMAIL_PROVIDERS.find((p) => p.id === account.provider);
+      const label = providerInfo?.label ?? account.provider;
+      const count = providerCount.get(account.provider) ?? 0;
+      providerCount.set(account.provider, count + 1);
+      const name = count === 0 ? label : `${label} ${count + 1}`;
+      const statusInfo = this.statuses.get(account.id);
+      return {
+        id: account.id,
+        name,
+        provider: account.provider,
+        address: account.address,
+        status: statusInfo?.status ?? "unchecked",
+        checkedAt: statusInfo?.checkedAt ?? null,
+      };
+    });
+    return {
+      sample: this.options.sample,
+      checking: this.checking,
+      setup: this.setup,
+      inboxes,
+    };
   }
   // FACTORY:END email-state
 
@@ -86,7 +108,61 @@ export class EmailManager implements Email {
    * other error with new EmailError(UNREACHABLE_MESSAGE, 502).
    */
   private run<T>(account: MailAccount, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
-    throw new Error("not implemented");
+    if (this.closed) {
+      return Promise.reject(new EmailError(UNREACHABLE_MESSAGE, 502));
+    }
+
+    let controller = this.aborts.get(account.id);
+    if (!controller) {
+      controller = new AbortController();
+      this.aborts.set(account.id, controller);
+    }
+
+    const signal = AbortSignal.any([this.closing.signal, controller.signal]);
+
+    const promise = work(signal).then(
+      (result) => {
+        if (!signal.aborted && this.accounts.some((a) => a.id === account.id)) {
+          this.statuses.set(account.id, {
+            status: "ok",
+            checkedAt: (this.options.now?.() ?? new Date()).toISOString(),
+          });
+        }
+        return result;
+      },
+      (error: unknown) => {
+        if (!signal.aborted && this.accounts.some((a) => a.id === account.id)) {
+          let status: InboxStatus;
+          if (error instanceof EmailError) {
+            if (error.message === REFUSED_MESSAGE) {
+              status = "refused";
+            } else if (error.status === 502) {
+              status = "unreachable";
+            } else {
+              status = "ok";
+            }
+          } else {
+            status = "unreachable";
+          }
+          this.statuses.set(account.id, {
+            status,
+            checkedAt: (this.options.now?.() ?? new Date()).toISOString(),
+          });
+        }
+        if (!(error instanceof EmailError)) {
+          throw new EmailError(UNREACHABLE_MESSAGE, 502);
+        }
+        throw error;
+      }
+    );
+
+    this.running.add(promise);
+    promise.then(
+      () => this.running.delete(promise),
+      () => this.running.delete(promise)
+    );
+
+    return promise;
   }
   // FACTORY:END email-run
 
@@ -110,7 +186,86 @@ export class EmailManager implements Email {
    * Returns this.state().
    */
   async connect(input: ConnectInboxInput): Promise<EmailState> {
-    throw new Error("not implemented");
+    if (this.options.sample) {
+      throw new EmailError(SAMPLE_MODE_MESSAGE, 409);
+    }
+    if (this.setup) {
+      throw new EmailError(this.setup, 409);
+    }
+
+    const existing = this.accounts.find(
+      (a) =>
+        a.provider === input.provider &&
+        a.address.toLowerCase() === input.address.toLowerCase(),
+    );
+
+    if (!existing && this.accounts.length >= MAX_INBOXES) {
+      throw new EmailError(TOO_MANY_INBOXES_MESSAGE, 409);
+    }
+
+    const account: MailAccount = {
+      id: existing?.id ?? randomUUID(),
+      provider: input.provider,
+      address: input.address,
+      password: input.password,
+    };
+
+    const checkPromise = this.options.source.check(account, this.closing.signal);
+    this.running.add(checkPromise);
+    checkPromise.then(
+      () => this.running.delete(checkPromise),
+      () => this.running.delete(checkPromise),
+    );
+
+    try {
+      await checkPromise;
+    } catch (error: unknown) {
+      if (error instanceof EmailError) {
+        throw error;
+      }
+      throw new EmailError(UNREACHABLE_MESSAGE, 502);
+    }
+
+    return await enqueue(async () => {
+      if (this.closed) {
+        throw new EmailError(UNREACHABLE_MESSAGE, 502);
+      }
+
+      const existing2 = this.accounts.find(
+        (a) =>
+          a.provider === input.provider &&
+          a.address.toLowerCase() === input.address.toLowerCase(),
+      );
+
+      let newAccounts: MailAccount[];
+      if (existing2) {
+        newAccounts = this.accounts.map((a) =>
+          a.id === existing2.id
+            ? { ...a, address: input.address, password: input.password }
+            : a,
+        );
+      } else if (this.accounts.length >= MAX_INBOXES) {
+        throw new EmailError(TOO_MANY_INBOXES_MESSAGE, 409);
+      } else {
+        newAccounts = [...this.accounts, account];
+      }
+
+      await writeDataFile(
+        this.options.configDir,
+        emailInboxesFile(this.options.fileName),
+        newAccounts,
+      );
+
+      this.accounts = newAccounts;
+
+      const targetId = existing2?.id ?? account.id;
+      this.statuses.set(targetId, {
+        status: "ok",
+        checkedAt: (this.options.now?.() ?? new Date()).toISOString(),
+      });
+
+      return this.state();
+    });
   }
   // FACTORY:END email-connect
 
@@ -123,7 +278,22 @@ export class EmailManager implements Email {
    * all have settled. Never throws, never leaves an unhandled rejection.
    */
   check(): EmailState {
-    throw new Error("not implemented");
+    if (this.checking || this.closed || this.accounts.length === 0) {
+      return this.state();
+    }
+
+    this.checking = true;
+    const state = this.state();
+
+    const promises = this.accounts.map((account) =>
+      this.run(account, (signal) => this.options.source.check(account, signal))
+    );
+
+    Promise.allSettled(promises).then(() => {
+      this.checking = false;
+    });
+
+    return state;
   }
   // FACTORY:END email-check
 
@@ -136,14 +306,47 @@ export class EmailManager implements Email {
    * Returns this.state().
    */
   async remove(inboxId: string): Promise<EmailState> {
-    throw new Error("not implemented");
+    if (this.options.sample) {
+      throw new EmailError(SAMPLE_MODE_MESSAGE, 409);
+    }
+    if (this.setup) {
+      throw new EmailError(this.setup, 409);
+    }
+
+    return await enqueue(async () => {
+      if (!this.accounts.some((a) => a.id === inboxId)) {
+        throw new EmailError(UNKNOWN_INBOX_MESSAGE, 404);
+      }
+
+      const newAccounts = this.accounts.filter((a) => a.id !== inboxId);
+
+      await writeDataFile(
+        this.options.configDir,
+        emailInboxesFile(this.options.fileName),
+        newAccounts,
+      );
+
+      this.accounts = newAccounts;
+
+      const controller = this.aborts.get(inboxId);
+      controller?.abort();
+      this.aborts.delete(inboxId);
+
+      this.statuses.delete(inboxId);
+
+      return this.state();
+    });
   }
   // FACTORY:END email-remove
 
   // FACTORY:BEGIN email-find
   /** The account with that id, else throws EmailError(UNKNOWN_INBOX_MESSAGE, 404). */
   private find(inboxId: string): MailAccount {
-    throw new Error("not implemented");
+    const account = this.accounts.find((a) => a.id === inboxId);
+    if (!account) {
+      throw new EmailError(UNKNOWN_INBOX_MESSAGE, 404);
+    }
+    return account;
   }
   // FACTORY:END email-find
 
@@ -153,14 +356,27 @@ export class EmailManager implements Email {
    * sender, from, to, limit, offset } taken from input (no inboxId), signal).
    */
   async search(input: SearchEmailInput): Promise<MailPage> {
-    throw new Error("not implemented");
+    const account = this.find(input.inboxId);
+    return this.run(account, (signal) =>
+      this.options.source.search(account, {
+        text: input.text,
+        sender: input.sender,
+        from: input.from,
+        to: input.to,
+        limit: input.limit,
+        offset: input.offset,
+      }, signal)
+    );
   }
   // FACTORY:END email-search
 
   // FACTORY:BEGIN email-read
   /** account = this.find(input.inboxId), then this.run with source.read(account, input.messageId, signal). */
   async read(input: ReadEmailInput): Promise<MailBody> {
-    throw new Error("not implemented");
+    const account = this.find(input.inboxId);
+    return this.run(account, (signal) =>
+      this.options.source.read(account, input.messageId, signal)
+    );
   }
   // FACTORY:END email-read
 
@@ -170,7 +386,10 @@ export class EmailManager implements Email {
    * everything in this.running has settled (Promise.allSettled). Safe to call twice.
    */
   async close(): Promise<void> {
-    throw new Error("not implemented");
+    if (this.closed) return;
+    this.closed = true;
+    this.closing.abort();
+    await Promise.allSettled(this.running);
   }
   // FACTORY:END email-close
 }
@@ -182,6 +401,10 @@ export class EmailManager implements Email {
  * new EmailManager(options, inboxes, setup). Contacts no source.
  */
 export async function createEmail(options: EmailOptions): Promise<Email> {
-  throw new Error("not implemented");
+  if (options.sample) {
+    return new EmailManager(options, [SAMPLE_ACCOUNT], null);
+  }
+  const { inboxes, setup } = await loadEmailInboxes(options.configDir, options.fileName);
+  return new EmailManager(options, inboxes, setup);
 }
 // FACTORY:END create-email

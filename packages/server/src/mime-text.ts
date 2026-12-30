@@ -61,7 +61,107 @@ export const MAX_HTML_TAGS = 20_000;
  * At most MAX_PARTS parts in the result; more are dropped and set `cut`.
  */
 export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: number; cut: boolean } {
-  throw new Error("not implemented");
+  const MAX = MAX_PARTS;
+
+  const walk = (node: MimeNode, depth: number): { parts: PlannedPart[]; attachments: number; cut: boolean } => {
+    if (depth > MAX_DEPTH) return { parts: [], attachments: 0, cut: true };
+
+    const section = node.part ?? "1";
+
+    /* ── leaf ─────────────────────────────────────────────────── */
+    if (!node.type.startsWith("multipart/")) {
+      const isAttach =
+        node.disposition === "attachment" ||
+        node.type === "message/rfc822" ||
+        (node.type !== "text/plain" &&
+         node.type !== "text/html" &&
+         (node.dispositionParameters?.filename || node.parameters?.name));
+
+      if (isAttach) return { parts: [], attachments: 1, cut: false };
+
+      if (node.type === "text/plain" || node.type === "text/html") {
+        const part: PlannedPart = {
+          section,
+          html: node.type === "text/html",
+          charset: node.parameters?.charset ?? "us-ascii",
+          encoding: node.encoding ?? "7bit",
+          size: node.size ?? 0,
+          fallback: null,
+        };
+        return { parts: [part], attachments: 0, cut: false };
+      }
+      return { parts: [], attachments: 0, cut: false };
+    }
+
+    /* ── multipart ────────────────────────────────────────────── */
+    const children = node.childNodes ?? [];
+
+    if (node.type === "multipart/alternative") {
+      const branches = children.map((c) => walk(c, depth + 1));
+
+      // last branch with an HTML part
+      let lastHtmlIdx = -1;
+      for (let i = branches.length - 1; i >= 0; i--) {
+        const branch = branches[i]!;
+        if (branch.parts.some((p) => p.html)) { lastHtmlIdx = i; break; }
+      }
+
+      // first branch with any part
+      let firstAnyIdx = -1;
+      for (let i = 0; i < branches.length; i++) {
+        const branch = branches[i]!;
+        if (branch.parts.length > 0) { firstAnyIdx = i; break; }
+      }
+
+      const chosenIdx = lastHtmlIdx >= 0 ? lastHtmlIdx : firstAnyIdx;
+
+      if (chosenIdx < 0) {
+        return {
+          parts: [],
+          attachments: branches.reduce((s, b) => s + b.attachments, 0),
+          cut: branches.some((b) => b.cut),
+        };
+      }
+
+      const chosen = branches[chosenIdx]!;
+
+      // fallback: first plain-only part of the first plain-only branch
+      let fallback: PlannedPart | null = null;
+      if (chosen.parts.some((p) => p.html)) {
+        for (const br of branches) {
+          if (
+            br.parts.length > 0 &&
+            !br.parts.some((p) => p.html)
+          ) {
+            fallback = br.parts[0] ?? null;
+            break;
+          }
+        }
+      }
+
+      if (fallback) chosen.parts[0]!.fallback = fallback;
+
+      return { parts: chosen.parts, attachments: chosen.attachments, cut: chosen.cut };
+    }
+
+    // other multipart – concatenate children
+    const parts: PlannedPart[] = [];
+    let totalAttachments = 0;
+    let cut = false;
+
+    for (const child of children) {
+      if (parts.length >= MAX) { cut = true; break; }
+      const res = walk(child, depth + 1);
+      const remaining = MAX - parts.length;
+      parts.push(...res.parts.slice(0, remaining));
+      totalAttachments += res.attachments;
+      if (res.cut) cut = true;
+    }
+
+    return { parts, attachments: totalAttachments, cut };
+  };
+
+  return walk(root, 1);
 }
 // FACTORY:END plan-body
 
@@ -77,7 +177,71 @@ export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: n
  * Input cut in the middle of an escape or a character must not throw either.
  */
 export function decodeBytes(bytes: Buffer, encoding: string, charset: string): string {
-  throw new Error("not implemented");
+  const encodingLower = encoding.toLowerCase();
+
+  let latin1: string;
+  if (encodingLower === "base64") {
+    latin1 = bytes.toString("latin1");
+    // Decode base64, ignoring line breaks (Buffer.from does this automatically)
+    const decoded = Buffer.from(latin1, "base64");
+    latin1 = decoded.toString("latin1");
+  } else if (encodingLower === "quoted-printable") {
+    // Remove soft line breaks: = followed by optional spaces/tabs then \r\n or \n
+    latin1 = bytes.toString("latin1");
+    // Process character by character to handle cut input safely
+    let result = "";
+    let i = 0;
+    while (i < latin1.length) {
+      if (latin1[i] === "=") {
+        // Check for soft line break: = followed by optional spaces/tabs then \r\n or \n
+        let j = i + 1;
+        while (j < latin1.length && (latin1[j] === " " || latin1[j] === "\t")) {
+          j++;
+        }
+        if (j < latin1.length && latin1[j] === "\r" && j + 1 < latin1.length && latin1[j + 1] === "\n") {
+          i = j + 2;
+          continue;
+        }
+        if (j < latin1.length && latin1[j] === "\n") {
+          i = j + 1;
+          continue;
+        }
+        // Check for =XX (two hex digits)
+        if (j + 2 <= latin1.length) {
+          const hex = latin1.substring(j, j + 2);
+          if (/^[0-9a-fA-F]{2}$/.test(hex)) {
+            result += String.fromCharCode(parseInt(hex, 16));
+            i = j + 2;
+            continue;
+          }
+        }
+        // Keep "=" as is
+        result += "=";
+        i++;
+      } else {
+        result += latin1[i];
+        i++;
+      }
+    }
+    latin1 = result;
+  } else {
+    // Every other encoding leaves the bytes
+    latin1 = bytes.toString("latin1");
+  }
+
+  // Decode with TextDecoder(charset), falling back to utf-8 on RangeError
+  try {
+    const decoder = new TextDecoder(charset);
+    const decoded = Buffer.from(latin1, "latin1");
+    return decoder.decode(decoded);
+  } catch (e) {
+    if (e instanceof RangeError) {
+      const decoder = new TextDecoder("utf-8");
+      const decoded = Buffer.from(latin1, "latin1");
+      return decoder.decode(decoded);
+    }
+    throw e;
+  }
 }
 // FACTORY:END decode-bytes
 
@@ -97,6 +261,45 @@ export function decodeBytes(bytes: Buffer, encoding: string, charset: string): s
  * line containing "Total $1.00". Requests nothing. Prints nothing.
  */
 export function htmlToPlain(html: string): { text: string; cut: boolean } {
-  throw new Error("not implemented");
+  // 1. Count "<" characters and truncate if needed
+  let cut = false;
+  let count = 0;
+  let idx = 0;
+  while (true) {
+    const pos = html.indexOf("<", idx);
+    if (pos === -1) break;
+    count++;
+    if (count > MAX_HTML_TAGS) {
+      html = html.slice(0, pos);
+      cut = true;
+      break;
+    }
+    idx = pos + 1;
+  }
+
+  // 2. Put a space before every closing cell tag
+  html = html.replace(/<\/t[dh]\s*>/gi, " $&");
+
+  // 3. Convert with html-to-text
+  const text = convert(html, {
+    wordwrap: false,
+    limits: { maxDepth: 200 },
+    selectors: [
+      { selector: "a", options: { ignoreHref: true } },
+      { selector: "img", format: "skip" },
+      { selector: "script", format: "skip" },
+      { selector: "style", format: "skip" },
+      { selector: "head", format: "skip" },
+      { selector: "h1", options: { uppercase: false } },
+      { selector: "h2", options: { uppercase: false } },
+      { selector: "h3", options: { uppercase: false } },
+      { selector: "h4", options: { uppercase: false } },
+      { selector: "h5", options: { uppercase: false } },
+      { selector: "h6", options: { uppercase: false } },
+      { selector: "tr", format: "block", options: { leadingLineBreaks: 1, trailingLineBreaks: 1 } },
+    ],
+  });
+
+  return { text: text.trim(), cut };
 }
 // FACTORY:END html-to-plain

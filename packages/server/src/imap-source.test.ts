@@ -302,7 +302,7 @@ describe("the IMAP source", () => {
       fake.fetchDelay = 400;
       const imap = source();
       await Promise.all([1, 2, 3, 4].map(() => imap.search(account, q(), signal())));
-      expect(fake.peak()).toBe(3);
+      expect(fake.peakSessions()).toBe(3);
       fake.fetchDelay = 60_000;
       const controller = new AbortController();
       const all = [1, 2, 3, 4].map(() => rejectsWith(imap.search(account, q(), controller.signal), UNREACHABLE_MESSAGE, 502));

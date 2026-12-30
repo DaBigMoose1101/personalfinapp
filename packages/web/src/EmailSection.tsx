@@ -28,7 +28,36 @@ const STATUS_WORDS: Record<InboxStatus, string> = {
  *   confirmation) and <button type="button">Keep it</button> (closes it). No window.confirm.
  */
 export function InboxRow({ inbox, onRemove }: { inbox: EmailInbox; onRemove?: () => void }): ReactElement {
-  throw new Error("not implemented");
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <li>
+      <p className="merchant">{inbox.name}</p>
+      <p className="note">{inbox.address}</p>
+      <p className="note">{STATUS_WORDS[inbox.status]}</p>
+      <p className="note">
+        {inbox.checkedAt == null
+          ? "Never checked"
+          : `Last checked ${formatDateTime(inbox.checkedAt)}`}
+      </p>
+      {onRemove != null &&
+        (confirming ? (
+          <div className="bank-confirm" role="group" aria-label={`Remove ${inbox.name}?`}>
+            <p>Remove this inbox from the app? Also revoke the app password at your email provider.</p>
+            <button type="button" onClick={() => { onRemove(); setConfirming(false); }}>
+              Remove inbox
+            </button>
+            <button type="button" onClick={() => setConfirming(false)}>
+              Keep it
+            </button>
+          </div>
+        ) : (
+          <button type="button" aria-label={`Remove ${inbox.name}`} onClick={() => setConfirming(true)}>
+            Remove
+          </button>
+        ))}
+    </li>
+  );
 }
 // FACTORY:END inbox-row
 
@@ -53,7 +82,48 @@ export function ConnectForm({
   busy: boolean;
   onConnect: (fields: ConnectFields) => Promise<boolean>;
 }): ReactElement {
-  throw new Error("not implemented");
+  const [provider, setProvider] = useState<EmailProviderId>("gmail");
+  const [address, setAddress] = useState("");
+  const [password, setPassword] = useState("");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || address === "" || password === "") return;
+    const ok = await onConnect({ provider, address, password });
+    if (ok) {
+      setAddress("");
+      setPassword("");
+    }
+  };
+
+  return (
+    <>
+      <form className="email-form" onSubmit={submit}>
+        <label>
+          Provider
+          <select value={provider} onChange={(e) => setProvider(e.target.value as EmailProviderId)}>
+            {EMAIL_PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Email address
+          <input type="email" autoComplete="off" required value={address} onChange={(e) => setAddress(e.target.value)} />
+        </label>
+        <label>
+          App password
+          <input type="password" autoComplete="off" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <button type="submit" aria-disabled={busy}>
+          Connect
+        </button>
+      </form>
+      <p className="note">Use an app password made at your email provider, not your normal password.</p>
+    </>
+  );
 }
 // FACTORY:END connect-form
 
@@ -86,6 +156,47 @@ export function EmailSection({
   onLocked: () => void;
   revision?: number;
 }): ReactElement {
-  throw new Error("not implemented");
+  const { email, problem, busy, connect, check, remove } = useEmail(token, onLocked, revision);
+
+  return (
+    <section className="email" aria-labelledby="email-heading">
+      <h2 id="email-heading">Email</h2>
+      <p className="note">Connect a separate address that you use only for receipts, not your personal inbox. The agent can read every message in it.</p>
+      <p className="note">What it reads is sent to Anthropic (Claude) or Google (Gemini).</p>
+      {email?.setup != null && (
+        <p className="banks-setup">{email.setup}</p>
+      )}
+      {email != null && email.sample && (
+        <p className="note">Sample mode shows a made-up inbox. Start the app with your real banks or the Plaid sandbox to connect yours.</p>
+      )}
+      {email != null && !email.sample && email.setup == null && (
+        <ConnectForm busy={busy} onConnect={connect} />
+      )}
+      {problem != null && (
+        <p role="alert" className="banks-error">{problem}</p>
+      )}
+      {email != null && email.inboxes.length > 0 && (
+        <>
+          <ul className="rules">
+            {email.inboxes.map((inbox) => (
+              <InboxRow
+                key={inbox.id}
+                inbox={inbox}
+                onRemove={email.sample || email.setup != null ? undefined : () => remove(inbox.id)}
+              />
+            ))}
+          </ul>
+          <button type="button" aria-disabled={email.checking || busy} onClick={() => {
+            if (!email.checking && !busy) check();
+          }}>
+            Check
+          </button>
+        </>
+      )}
+      {email != null && email.checking && (
+        <p role="status">Checking...</p>
+      )}
+    </section>
+  );
 }
 // FACTORY:END email-section

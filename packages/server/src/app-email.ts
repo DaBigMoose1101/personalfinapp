@@ -13,7 +13,16 @@ import { dataSetDir, type DataSet } from "./storage.ts";
  * ((await readDataSet(dir)).transactions), or null when there are none or reading fails.
  */
 export async function newestTransactionDate(dir: string): Promise<string | null> {
-  throw new Error("not implemented");
+  try {
+    const data = await readDataSet(dir);
+    if (data.transactions.length === 0) {
+      return null;
+    }
+    const dates = data.transactions.map((t) => t.date);
+    return dates.sort().at(-1) ?? null;
+  } catch {
+    return null;
+  }
 }
 // FACTORY:END newest-transaction-date
 
@@ -26,6 +35,22 @@ export async function newestTransactionDate(dir: string): Promise<string | null>
  * sample: false, configDir, fileName: emailInboxesFileName(set) }). Contacts nothing.
  */
 export async function createAppEmail(dataDir: string, home: string, set: DataSet): Promise<Email> {
-  throw new Error("not implemented");
+  const configDir = join(home, ".config", "personalfinapp");
+
+  if (set === "sample") {
+    return createEmail({
+      source: createSampleSource(() => newestTransactionDate(dataSetDir(dataDir, "sample"))),
+      sample: true,
+      configDir,
+      fileName: emailInboxesFileName("sandbox"),
+    });
+  }
+
+  return createEmail({
+    source: createImapSource(),
+    sample: false,
+    configDir,
+    fileName: emailInboxesFileName(set),
+  });
 }
 // FACTORY:END create-app-email

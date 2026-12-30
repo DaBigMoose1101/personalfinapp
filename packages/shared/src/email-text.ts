@@ -15,7 +15,25 @@
  * (/[^\S\n]+/g), then remove the single spaces around "\n" (/ ?\n ?/g).
  */
 export function normalizeEmailSpace(text: string): string {
-  throw new Error("not implemented");
+  // 1. \r\n and \r become \n
+  let result = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+
+  // 2. Other control, format, surrogate, line/paragraph separator chars become spaces (but NOT \n)
+  result = result.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, (m) => (m === "\n" ? m : " "));
+
+  // 3. Each run of whitespace other than \n becomes one space
+  result = result.replace(/[^\S\n]+/g, " ");
+
+  // 4. Trim every line (no space just before or after a \n)
+  result = result.replace(/ ?\n ?/g, "\n");
+
+  // 5. 3 or more \n in a row become 2
+  result = result.replace(/\n{3,}/g, "\n\n");
+
+  // 6. Trim the whole result
+  result = result.trim();
+
+  return result;
 }
 // FACTORY:END normalize-email-space
 
@@ -39,7 +57,66 @@ export function normalizeEmailSpace(text: string): string {
  * nested quantifiers that can backtrack: the input can be 512 KiB.
  */
 export function maskLinks(text: string): string {
-  throw new Error("not implemented");
+  // Split into tokens: maximal runs of non-whitespace, <, >, "
+  const tokens = text.split(/([^\s<>"]+)/g);
+
+  return tokens.map((token) => {
+    if (!token) return token;
+
+    // Find the earliest link start among all three kinds
+    let earliestIndex: number | null = null;
+
+    // Check for scheme://
+    const schemeMatch = token.match(
+      /(?<![A-Za-z0-9+.-])[A-Za-z0-9+.-]+:\/\//,
+    );
+    if (schemeMatch && schemeMatch.index !== undefined) {
+      if (earliestIndex === null || schemeMatch.index < earliestIndex) {
+        earliestIndex = schemeMatch.index;
+      }
+    }
+
+    // Check for www., mailto:, tel: (case insensitive)
+    const prefixMatch = token.match(
+      /(?<![\p{L}\p{N}])(?:www\.|mailto:|tel:)(?=.)/iu,
+    );
+    if (prefixMatch && prefixMatch.index !== undefined) {
+      if (earliestIndex === null || prefixMatch.index < earliestIndex) {
+        earliestIndex = prefixMatch.index;
+      }
+    }
+
+    // Check for bare domain followed by /, ?, or # (optionally with port)
+    const domainRegex =
+      /(?<![\p{L}\p{M}\p{N}_.-])[\p{L}\p{M}\p{N}_.-]+(?=(?::\d{1,5})?[\/?#])/gu;
+    for (const domainMatch of token.matchAll(domainRegex)) {
+      const match = domainMatch[0];
+      const matchIndex = domainMatch.index!;
+      const labels = match.split(".");
+
+      // Require at least 2 labels, last label 2+ letters only, and non-empty label before last
+      if (
+        labels.length >= 2 &&
+        /^\p{L}{2,}$/u.test(labels[labels.length - 1] ?? "") &&
+        (labels[labels.length - 2] ?? "").length > 0
+      ) {
+        // Find where the last unbroken chain of non-empty labels starts
+        let chainStart = labels.length - 1;
+        while (chainStart > 0 && (labels[chainStart - 1] ?? "").length > 0) chainStart--;
+        const domainStartIndex =
+          matchIndex + labels.slice(0, chainStart).reduce((sum, label) => sum + label.length + 1, 0);
+        if (earliestIndex === null || domainStartIndex < earliestIndex) {
+          earliestIndex = domainStartIndex;
+        }
+      }
+    }
+
+    if (earliestIndex !== null) {
+      return token.slice(0, earliestIndex) + "[link]";
+    }
+
+    return token;
+  }).join("");
 }
 // FACTORY:END mask-links
 
@@ -56,7 +133,17 @@ export function maskLinks(text: string): string {
  * "[number]", and "1234567" stays.
  */
 export function maskEmailNumbers(text: string): string {
-  throw new Error("not implemented");
+  return text.replace(/\p{Nd}(?:[ -]?\p{Nd})+/gu, (run) => {
+    // Split on whole dates with exactly one capturing group
+    const parts = run.split(
+      /(?<![^ ])((?:19|20)[0-9]{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[1-9]|1[0-2])-(?:0[1-9]|[12][0-9]|3[01])-(?:19|20)[0-9]{2})(?![^ ])/u,
+    );
+
+    // Even parts (0, 2, ...) are non-dates, odd parts (1, 3, ...) are dates
+    return parts
+      .map((part, i) => (i % 2 === 1 ? part : part.replace(/\p{Nd}(?:[ -]?\p{Nd}){7,}/gu, "[number]")))
+      .join("");
+  });
 }
 // FACTORY:END mask-email-numbers
 
@@ -67,13 +154,24 @@ export function maskEmailNumbers(text: string): string {
  * removed something. No try/catch: a failure throws.
  */
 export function cleanEmailText(text: string, max: number): { text: string; truncated: boolean } {
-  throw new Error("not implemented");
+  let result = normalizeEmailSpace(text);
+  result = maskLinks(result);
+  result = maskEmailNumbers(result);
+
+  // Cut to max code points, never splitting a surrogate pair
+  const codePoints = Array.from(result);
+  if (codePoints.length > max) {
+    return { text: codePoints.slice(0, max).join(""), truncated: true };
+  }
+  return { text: result, truncated: false };
 }
 // FACTORY:END clean-email-text
 
 // FACTORY:BEGIN clean-email-line
 /** One line: every "\r\n", "\r" or "\n" becomes a space, then cleanEmailText(..., 200).text. */
 export function cleanEmailLine(text: string): string {
-  throw new Error("not implemented");
+  // Every \r\n, \r, or \n becomes a space
+  const singleLine = text.replace(/\r\n/g, " ").replace(/\r/g, " ").replace(/\n/g, " ");
+  return cleanEmailText(singleLine, 200).text;
 }
 // FACTORY:END clean-email-line

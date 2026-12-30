@@ -46,6 +46,23 @@ export async function loadEmailInboxes(
   configDir: string,
   fileName: string,
 ): Promise<{ inboxes: MailAccount[]; setup: string | null }> {
-  throw new Error("not implemented");
+  try {
+    await checkPrivateFile(configDir, fileName);
+  } catch (error: unknown) {
+    if (error instanceof PlaidSetupError) {
+      return { inboxes: [], setup: error.message };
+    }
+    throw error;
+  }
+
+  try {
+    const inboxes = await readDataFile(configDir, emailInboxesFile(fileName));
+    return { inboxes, setup: null };
+  } catch {
+    return {
+      inboxes: [],
+      setup: `~/.config/personalfinapp/${fileName} is damaged or unreadable. Fix or delete it, then restart the app.`,
+    };
+  }
 }
 // FACTORY:END load-email-inboxes

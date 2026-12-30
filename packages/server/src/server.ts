@@ -584,7 +584,59 @@ async function respondToAgentBanks(
  * "Cache-Control": "no-store". Never rejects. Logs nothing.
  */
 async function respondToEmail(req: IncomingMessage, res: ServerResponse, path: string, api: ApiOptions | undefined): Promise<void> {
-  throw new Error("not implemented");
+  const method = req.method;
+  const routeMethod = EMAIL_ROUTES.get(path);
+
+  if (routeMethod === "GET") {
+    if (method !== "GET" && method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+      return;
+    }
+  } else if (routeMethod === "POST") {
+    if (method !== "POST") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST", "Cache-Control": "no-store" });
+      return;
+    }
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (!isAllowedToken(req.headers.authorization, api.token)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.email === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let body = "";
+  if (routeMethod === "POST") {
+    let read: string | null;
+    try {
+      read = await readBody(req, MAX_BODY_BYTES);
+    } catch {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+      return;
+    }
+    if (read === null) {
+      respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+      return;
+    }
+    body = read;
+  }
+
+  try {
+    const result = await applyEmailRequest(api.email, path, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
 }
 // FACTORY:END respond-to-email
 
@@ -599,7 +651,39 @@ async function respondToEmail(req: IncomingMessage, res: ServerResponse, path: s
  * "Internal error". Every reply has "Cache-Control": "no-store". Never rejects. Logs nothing.
  */
 async function respondToAgentEmail(req: IncomingMessage, res: ServerResponse, path: string, query: string, api: ApiOptions | undefined): Promise<void> {
-  throw new Error("not implemented");
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  const tokenToUse = api.agentToken !== undefined ? api.agentToken : api.token;
+  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.agentToken === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.email === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const result = await readAgentEmail(api.email, path, query);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
 }
 // FACTORY:END respond-to-agent-email
 

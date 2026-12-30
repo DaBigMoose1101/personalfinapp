@@ -37,6 +37,8 @@ export type FakeImap = {
   open(): number;
   /** The most connections that were open at once. */
   peak(): number;
+  /** The most signed-in sessions at once: from LOGIN until LOGOUT or the connection closing. */
+  peakSessions(): number;
   close(): Promise<void>;
 };
 
@@ -157,6 +159,8 @@ function matches(m: FakeMessage, criteria: Token[]): boolean {
 export async function startFakeImap(options: { messages?: FakeMessage[]; password?: string } = {}): Promise<FakeImap> {
   const sockets = new Set<Socket>();
   let peak = 0;
+  const sessions = new Set<TLSSocket>();
+  let peakSessions = 0;
   const fake: FakeImap = {
     port: 0,
     endpoints: undefined as unknown as ImapEndpoints,
@@ -170,6 +174,7 @@ export async function startFakeImap(options: { messages?: FakeMessage[]; passwor
     fetchDelay: 0,
     open: () => sockets.size,
     peak: () => peak,
+    peakSessions: () => peakSessions,
     close: async () => {
       for (const socket of sockets) socket.destroy();
       await new Promise<void>((done) => server.close(() => done()));
@@ -195,6 +200,9 @@ export async function startFakeImap(options: { messages?: FakeMessage[]; passwor
       fake.logins.push({ user, password });
       // A hostile server: it repeats what was sent in its refusal.
       if (password !== fake.password) return send(`${tag} NO [AUTHENTICATIONFAILED] bad login ${user} ${password}\r\n`);
+      sessions.add(socket);
+      peakSessions = Math.max(peakSessions, sessions.size);
+      socket.on("close", () => sessions.delete(socket));
       return ok("[CAPABILITY IMAP4rev1 WITHIN] ");
     }
     if (command === "ID") { send("* ID NIL\r\n"); return ok(); }
@@ -204,6 +212,7 @@ export async function startFakeImap(options: { messages?: FakeMessage[]; passwor
       return ok();
     }
     if (command === "LOGOUT") {
+      sessions.delete(socket);
       send("* BYE\r\n");
       ok();
       return void socket.end();
