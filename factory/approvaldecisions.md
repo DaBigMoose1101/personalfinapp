@@ -94,3 +94,23 @@ Each entry says who decided, what was decided, why, and which risks were accepte
   - Known minor issues: closing the app just after Gemini crashes may leave its saved chat
     in the temp folder (from reading the code); the "Not sent" alert clears after about
     2 s; a Gemini key without permission is reported as a missing key.
+
+## 021-email-inboxes
+
+- **Rework after round 2 (2026-12-30), decided by the orchestrator under the user's
+  delegation.** Security, UX and UI passed. Code wants attachments counted in every version of
+  an email, not only the one that is read.
+  - Why: it is a small, clear fix. Added to it: an inbox removed while it is being reconnected
+    must not be saved again with its password, which security had raised as a suggestion.
+- **Approved after round 3 (2026-12-30), decided by the orchestrator under the user's
+  delegation.** All reviews and the approver's checks passed, and no rework was recommended.
+  The approver escalated because someone must accept the risks below.
+  - Why: merging connects nothing. The default stays `sample` with made-up mail, and a real inbox
+    needs another data set and the user's own app password.
+  - Covers the merge only. **Left for the user to accept before connecting an inbox:** the app
+    password is stored in plain text in a user-only file and allows more than reading; email text
+    goes to Anthropic or Google, and hidden instructions in it could mislead the agent; and
+    `npm audit` reports 3 high findings in `domutils`, in functions the app doesn't call.
+  - Untested at merge: a real email provider, and the Email section in a browser.
+  - Known minor issues: some links without a scheme keep their query text, and card numbers split
+    by dots aren't masked.

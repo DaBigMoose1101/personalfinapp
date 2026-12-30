@@ -1,0 +1,268 @@
+{
+  "functions": [
+    {
+      "id": "normalize-email-space",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "mask-links",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 3
+    },
+    {
+      "id": "mask-email-numbers",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "clean-email-text",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "clean-email-line",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "plan-body",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 4
+    },
+    {
+      "id": "decode-bytes",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "html-to-plain",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "load-email-inboxes",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "imap-user",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "create-slots",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "search-criteria",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "to-summary",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "search-inbox",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "read-message",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "with-inbox",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "create-imap-source",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "sample-mail-list",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "create-sample-source",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "email-state",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-run",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "email-connect",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "email-check",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-remove",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "email-find",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-search",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-read",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-close",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "create-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "newest-transaction-date",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "create-app-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-inboxes-report",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "search-email-report",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "read-email-report",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "apply-email-request",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "read-agent-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "respond-to-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "respond-to-agent-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "register-email-tools",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "request-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "use-email",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "inbox-row",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "connect-form",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "email-section",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    }
+  ]
+}
