@@ -70,7 +70,6 @@ export function BankRow({
   );
 }
 
-// FACTORY:BEGIN slot-count
 /**
  * How many of Plaid's permanent slots are used. A fragment of:
  * - <p className="note"> with exactly "<used> of <limit> connection slots used." as ONE text node
@@ -90,9 +89,7 @@ export function SlotCount({ slots }: { slots: SlotUse }): ReactElement {
     </>
   );
 }
-// FACTORY:END slot-count
 
-// FACTORY:BEGIN connect-confirm
 /**
  * The warning before a slot is spent. <div className="bank-confirm" role="group"
  * aria-labelledby="bank-confirm-heading"> with, in order:
@@ -142,9 +139,7 @@ export function ConnectConfirm({
     </div>
   );
 }
-// FACTORY:END connect-confirm
 
-// FACTORY:BEGIN bank-link
 /**
  * The open Plaid page. <div className="bank-link"> with, in order:
  * - only when signInName is not null: <p>{`Sign in to ${signInName} on Plaid's page.`}</p>;
@@ -187,9 +182,7 @@ export function BankLink({
     </div>
   );
 }
-// FACTORY:END bank-link
 
-// FACTORY:BEGIN banks-section
 /**
  * <section className="banks" aria-labelledby="banks-heading"> with, in order:
  * - <h2 id="banks-heading">Banks</h2>
@@ -331,4 +324,3 @@ export function BanksSection({
     </section>
   );
 }
-// FACTORY:END banks-section

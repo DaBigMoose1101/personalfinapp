@@ -6,7 +6,6 @@ import { createPlaidClient, type PlaidClient } from "./plaid-client.ts";
 import { PlaidSetupError, readPlaidKeys } from "./plaid-files.ts";
 import { dataSetDir } from "./storage.ts";
 
-// FACTORY:BEGIN create-app-banks
 /**
  * The banks of one Plaid set. environment = plaidEnvironment(set), configDir = join(home,
  * ".config", "personalfinapp"), dir = dataSetDir(dataDir, set). Reads the keys with
@@ -37,4 +36,3 @@ export async function createAppBanks(dataDir: string, home: string, set: PlaidSe
 
   return createBanks({ client, setup, dir, configDir, itemsFile: environment.itemsFile, slotsFile: environment.slotsFile });
 }
-// FACTORY:END create-app-banks

@@ -162,7 +162,6 @@ class BankManager implements Banks {
     this.slots = slots;
   }
 
-  // FACTORY:BEGIN bank-state
   /**
    * A fresh copy of what the dashboard may see:
    * { status, setup, linkUrl, signInBankId: this.signInBankId, banks, error, slots:
@@ -194,9 +193,7 @@ class BankManager implements Banks {
       slots: this.slotUse(),
     };
   }
-  // FACTORY:END bank-state
 
-  // FACTORY:BEGIN slot-use
   /**
    * null when this.slotsFile is null. Else a new { used, limit: SLOT_LIMIT } (limit typed as 10),
    * where used is the larger of this.slots.length and this.items.length. Reads no file.
@@ -210,9 +207,7 @@ class BankManager implements Banks {
       limit: SLOT_LIMIT,
     };
   }
-  // FACTORY:END slot-use
 
-  // FACTORY:BEGIN record-slot
   /**
    * Records that one slot was used. Never rejects. Resolves true when there is nothing to record
    * (this.slotsFile null) or the write succeeded, else false.
@@ -252,9 +247,7 @@ class BankManager implements Banks {
       return false;
     }
   }
-  // FACTORY:END record-slot
 
-  // FACTORY:BEGIN remove-from-plaid
   /**
    * Asks Plaid to remove an Item that the app will not keep. Never rejects. Awaits
    * this.client!.removeItem(accessToken, signal) with the signal of a new AbortController that
@@ -270,9 +263,7 @@ class BankManager implements Banks {
       return false;
     }
   }
-  // FACTORY:END remove-from-plaid
 
-  // FACTORY:BEGIN drop-duplicate
   /**
    * The user connected a bank that is already connected: get its token only to remove it. Never
    * rejects, saves nothing and leaves this.items alone. exchange =
@@ -294,7 +285,6 @@ class BankManager implements Banks {
     }
     return STILL_HAS_ACCESS_MESSAGE;
   }
-  // FACTORY:END drop-duplicate
 
   /**
    * Throws BankError(this.setup, 409) while setup is set, and BankError(BUSY_MESSAGE, 409) unless
@@ -483,7 +473,6 @@ class BankManager implements Banks {
     this.error = error;
   }
 
-  // FACTORY:BEGIN watch-link
   /**
    * Waits for the user to finish on Plaid's page. start = this.now(). Loop:
    * await this.wait(LINK_CHECK_MS, signal); return if signal.aborted; result =
@@ -539,9 +528,7 @@ class BankManager implements Banks {
       }
     }
   }
-  // FACTORY:END watch-link
 
-  // FACTORY:BEGIN finish-link
   /**
    * The user finished on Plaid's page. Never rejects. In order:
    * 1. Before the first await: status "syncing", linkUrl null, error null (so cancel() no longer
@@ -609,7 +596,6 @@ class BankManager implements Banks {
 
     this.endConnect(slotError);
   }
-  // FACTORY:END finish-link
 
   /**
    * Waits for the user to finish signing in again on Plaid's page. Never rejects. Follows watchLink:
@@ -765,7 +751,6 @@ class BankManager implements Banks {
   }
 }
 
-// FACTORY:BEGIN create-banks
 /**
  * Reads the stored banks, slots and sync state and returns new BankManager(options, items,
  * syncStates, slots), with options.setup replaced by the setup message if a file is unusable.
@@ -827,4 +812,3 @@ export async function createBanks(options: BanksOptions): Promise<Banks> {
 
   return new BankManager({ ...options, setup }, items, syncStates, slots);
 }
-// FACTORY:END create-banks

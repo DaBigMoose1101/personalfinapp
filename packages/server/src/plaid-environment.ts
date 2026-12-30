@@ -12,7 +12,6 @@ export type PlaidEnvironment = {
   slotsFile: string | null;
 };
 
-// FACTORY:BEGIN plaid-environment
 /**
  * The settings of one Plaid set, a new object on each call:
  * - "sandbox": baseUrl "https://sandbox.plaid.com", secretName "PLAID_SECRET",
@@ -38,4 +37,3 @@ export function plaidEnvironment(set: PlaidSet): PlaidEnvironment {
       };
   }
 }
-// FACTORY:END plaid-environment

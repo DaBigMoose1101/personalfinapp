@@ -51,7 +51,6 @@ export const plaidSlotsFile = (name: string): DataFile<PlaidSlot[]> => ({
   empty: () => [],
 });
 
-// FACTORY:BEGIN read-plaid-keys
 /**
  * The keys in <configDir>/.env. Never reads process.env and never changes it.
  * Open the file with open(path, "r"), check (await handle.stat()).mode, then handle.readFile("utf8"),
@@ -119,9 +118,7 @@ export async function readPlaidKeys(
     await handle.close();
   }
 }
-// FACTORY:END read-plaid-keys
 
-// FACTORY:BEGIN check-private-file
 /**
  * Refuses a config file that others can use. Calls stat (node:fs/promises, follows links) on
  * join(configDir, name); never opens or reads the file and never changes it.
@@ -153,4 +150,3 @@ export async function checkPrivateFile(configDir: string, name: string): Promise
     );
   }
 }
-// FACTORY:END check-private-file

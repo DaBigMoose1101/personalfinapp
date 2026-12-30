@@ -24,14 +24,11 @@ import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
-// FACTORY:BEGIN uses-plaid
 /** True for the data sets whose banks are connected through Plaid: "sandbox" and "production". */
 function usesPlaid(dataSet: Overview["dataSet"]): boolean {
   return dataSet === "sandbox" || dataSet === "production";
 }
-// FACTORY:END uses-plaid
 
-// FACTORY:BEGIN empty-state-text
 /**
  * What to do when there are no accounts: for "sample", "Run npm run sample-data in the project
  * folder, then reload this page."; for "sandbox" and "production", "Connect a bank to see its
@@ -43,9 +40,7 @@ function emptyStateText(dataSet: Overview["dataSet"]): string {
   }
   return "Run npm run sample-data in the project folder, then reload this page.";
 }
-// FACTORY:END empty-state-text
 
-// FACTORY:BEGIN data-note
 /**
  * The note above the data.
  * - overview.dataSet "production": "Showing your real accounts and transactions.", with or without
@@ -79,7 +74,6 @@ function dataNote(overview: Overview): string {
   }
   return "Showing sample data. These accounts and transactions are made up.";
 }
-// FACTORY:END data-note
 
 /**
  * The loaded data, as a fragment with three children, always in these three places so that

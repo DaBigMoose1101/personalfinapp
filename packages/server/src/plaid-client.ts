@@ -343,7 +343,6 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
   }
 }
 
-// FACTORY:BEGIN remove-item
 /**
  * Removes the Item at Plaid, which ends the access token. POST "/item/remove" (schema
  * removeItemReply) with exactly { access_token: accessToken }. Resolves undefined. Errors from
@@ -352,7 +351,6 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
 export async function removeItem(post: PlaidPost, accessToken: string, signal: AbortSignal): Promise<void> {
   await post("/item/remove", { access_token: accessToken }, removeItemReply, signal);
 }
-// FACTORY:END remove-item
 
 /**
  * The PlaidClient over plaidPost(keys, baseUrl ?? PLAID_SANDBOX_URL). Returns an object with:

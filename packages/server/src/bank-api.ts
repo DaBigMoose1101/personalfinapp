@@ -99,7 +99,6 @@ export async function applyBankRequest(banks: Banks, path: string, text: string)
   return { status: 404, body: "Not found" };
 }
 
-// FACTORY:BEGIN bank-connections-report
 /**
  * What the agent may know about the banks: how fresh the stored data is. `banks` is undefined in
  * sample mode: return { available: false, status: "idle", setup: null, banks: [] }. Else from
@@ -126,4 +125,3 @@ export function bankConnectionsReport(banks: Banks | undefined): BankConnections
     })),
   };
 }
-// FACTORY:END bank-connections-report
