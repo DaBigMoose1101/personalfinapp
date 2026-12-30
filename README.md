@@ -226,6 +226,8 @@ email is only taken once. Then:
   edit it first. A matching transaction that arrives later takes its place, keeping your label, so
   the purchase isn't counted twice.
 
+"Reject" and "Remove" are permanent: that email can't be submitted again.
+
 Its limits:
 
 - The merchant is not compared, because bank names often differ, so a match can be wrong. A

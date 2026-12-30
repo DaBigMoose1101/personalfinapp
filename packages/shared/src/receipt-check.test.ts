@@ -157,7 +157,7 @@ describe("mentionsRefund", () => {
     "true for %s",
     (text) => expect(mentionsRefund(text)).toBe(true),
   );
-  it.each(["", "refundable", "non-refundable", "Refund policy", "refund policies", "Returns and refunds", "returns & refunds", "refunder", "prerefund", "credit card"])(
+  it.each(["", "refundable", "non-refundable", "Refund policy", "refund policies", "Returns and refunds", "returns & refunds", "Refund policy | Refund policy", "Returns & refunds. Returns & refunds.", "refund policies, refund policies", "returns and refunds and returns and refunds", "refunder", "prerefund", "credit card"])(
     "false for %s",
     (text) => expect(mentionsRefund(text)).toBe(false),
   );
@@ -187,6 +187,8 @@ describe("checkReceiptAmount", () => {
     ["Receipt", "Non-refundable fare $9.00", 900, "ok"],
     ["Receipt", "Total $12.00\nDiscount -$12.00", 1200, "ok"],
     ["Receipt", "Refunded items: none\nstuff\n$5.00", 500, "ok"],
+    ["Your order", "Refund policy | Refund policy\nTotal $22.50", 2250, "ok"],
+    ["Refund policy and refund policy", "Total $22.50", 2250, "ok"],
     ["Receipt", "Total $22.50", 2251, "missing"],
     ["Receipt", "Total 22,50 $", 2250, "missing"],
     ["Receipt", "Total $1.234,56", 123456, "missing"],

@@ -353,10 +353,10 @@ export function findOccurrences(text: string, cents: number, currencies: TextCur
 export function mentionsRefund(text: string): boolean {
   // First, blank out exclusion phrases (words may be separated by any whitespace)
   let cleaned = text
-    .replace(/returns\s+&\s+refunds/i, '')
-    .replace(/returns\s+and\s+refunds/i, '')
-    .replace(/refund\s+policies/i, '')
-    .replace(/refund\s+policy/i, '');
+    .replace(/returns\s+&\s+refunds/ig, ' ')
+    .replace(/returns\s+and\s+refunds/ig, ' ')
+    .replace(/refund\s+policies/ig, ' ')
+    .replace(/refund\s+policy/ig, ' ');
 
   // Search for refund words as whole words (no letter or digit touching)
   // Words: refund(s|ed|ing)?, reversal, chargeback, money back, credited

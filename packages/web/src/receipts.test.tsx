@@ -191,7 +191,46 @@ describe("transactions with receipts", () => {
     expect(button(`Not this receipt: ${HOSTILE}, Mar 10, 2026`).textContent).toBe("Not this receipt");
     click(`Not this receipt: ${HOSTILE}, Mar 10, 2026`);
     click("Remove expense: Cafe, Mar 10, 2026");
+    expect(onChange.mock.calls).toEqual([["/api/receipts/unmatch", { id: "r1" }]]);
+    click("Confirm removing expense: Cafe, Mar 10, 2026");
     expect(onChange.mock.calls).toEqual([["/api/receipts/unmatch", { id: "r1" }], ["/api/receipts/reject", { id: "r2" }]]);
+  });
+
+  it("asks before removing an expense, and Cancel puts focus back", () => {
+    showList();
+    click("Remove expense: Cafe, Mar 10, 2026");
+    expect(screen.getByText("Remove this expense? That email can't be submitted again.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove expense: Cafe, Mar 10, 2026" })).toBeNull();
+    expect(button("Confirm removing expense: Cafe, Mar 10, 2026").textContent).toBe("Remove");
+    const cancel = button("Cancel removing expense: Cafe, Mar 10, 2026");
+    expect(cancel.textContent).toBe("Cancel");
+    expect(document.activeElement).toBe(cancel);
+    fireEvent.click(cancel);
+    expect(screen.queryByText("Remove this expense? That email can't be submitted again.")).toBeNull();
+    expect(document.activeElement).toBe(button("Remove expense: Cafe, Mar 10, 2026"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps working when a shown transaction gains or loses its receipt", () => {
+    const list = (receipt: OverviewTransaction["receipt"]) =>
+      <TransactionsSection transactions={[tx("t1", { receipt })]} accounts={accounts} categories={[]} saving={false} onChange={onChange} />;
+    const view = render(list(null));
+    view.rerender(list(ref));
+    expect(button(`Not this receipt: ${HOSTILE}, Mar 10, 2026`)).toBeTruthy();
+    view.rerender(list(null));
+    expect(screen.queryByRole("button", { name: /Not this receipt/ })).toBeNull();
+  });
+
+  it("does not remove on a confirmation that arrives while saving", () => {
+    const transactions = [tx("email-expense-r2", { accountId: "email-receipts", merchant: "Cafe", receipt: { ...ref, id: "r2", merchant: "Cafe" } })];
+    const list = (saving: boolean) => <TransactionsSection transactions={transactions} accounts={accounts} categories={[]} saving={saving} onChange={onChange} />;
+    const view = render(list(false));
+    click("Remove expense: Cafe, Mar 10, 2026");
+    view.rerender(list(true));
+    const confirm = button("Confirm removing expense: Cafe, Mar 10, 2026");
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(confirm);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does nothing while saving", () => {

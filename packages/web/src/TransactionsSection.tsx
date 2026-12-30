@@ -76,11 +76,17 @@ function CategorySelect({
  *   onChange("/api/receipts/unmatch", { id: receipt.id });
  * - email expense (accountId is EMAIL_ACCOUNT_ID): <p> is `From the email "<subject>"`; the button's
  *   text is "Remove", its aria-label `Remove expense: <merchant>, <formatDay(receipt.date)>`, and
- *   a click calls onChange("/api/receipts/reject", { id: receipt.id }).
+ *   a click does not remove (removing is permanent): it asks. While asking, that button is replaced
+ *   by <p>Remove this expense? That email can't be submitted again.</p>, a "Remove" button
+ *   (aria-label `Confirm removing expense: ...`) which calls onChange("/api/receipts/reject",
+ *   { id: receipt.id }) and stops asking, and a "Cancel" button (autoFocus, aria-label `Cancel
+ *   removing expense: ...`) which stops asking and gives the focus back to "Remove".
  * While `saving` the button has aria-disabled="true" (never the disabled attribute) and clicks do
  * nothing. All email text is React text.
  */
 function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewTransaction; saving: boolean; onChange: Change }): ReactElement | null {
+  const [asking, setAsking] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
   const receipt = transaction.receipt;
   if (receipt === null) return null;
 
@@ -90,7 +96,7 @@ function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewT
   const handleClick = () => {
     if (saving) return;
     if (isEmailExpense) {
-      onChange("/api/receipts/reject", { id: receiptId });
+      setAsking(true);
     } else {
       onChange("/api/receipts/unmatch", { id: receiptId });
     }
@@ -103,16 +109,39 @@ function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewT
           ? `From the email "${subject}"`
           : `Receipt: ${merchant}, ${formatDay(receiptDate)}, "${subject}"`}
       </p>
-      <button
-        type="button"
-        onClick={handleClick}
-        aria-disabled={saving ? "true" : undefined}
-        aria-label={isEmailExpense
-          ? `Remove expense: ${merchant}, ${formatDay(receiptDate)}`
-          : `Not this receipt: ${merchant}, ${formatDay(receiptDate)}`}
-      >
-        {isEmailExpense ? "Remove" : "Not this receipt"}
-      </button>
+      {isEmailExpense && asking ? (
+        <>
+          <p>Remove this expense? That email can't be submitted again.</p>
+          <button
+            type="button"
+            onClick={() => {
+              if (!saving) {
+                onChange("/api/receipts/reject", { id: receiptId });
+                setAsking(false);
+              }
+            }}
+            aria-disabled={saving ? "true" : undefined}
+            aria-label={`Confirm removing expense: ${merchant}, ${formatDay(receiptDate)}`}
+          >
+            Remove
+          </button>
+          <button type="button" autoFocus onClick={() => { setCancelled(true); setAsking(false); }} aria-label={`Cancel removing expense: ${merchant}, ${formatDay(receiptDate)}`}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={handleClick}
+          autoFocus={cancelled}
+          aria-disabled={saving ? "true" : undefined}
+          aria-label={isEmailExpense
+            ? `Remove expense: ${merchant}, ${formatDay(receiptDate)}`
+            : `Not this receipt: ${merchant}, ${formatDay(receiptDate)}`}
+        >
+          {isEmailExpense ? "Remove" : "Not this receipt"}
+        </button>
+      )}
     </div>
   );
 }
