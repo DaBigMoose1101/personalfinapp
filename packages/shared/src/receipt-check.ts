@@ -19,7 +19,7 @@ export type FoundNumber = { cents: number; start: number; end: number; twoDecima
 /** A currency marker next to a number. "dollar" is a bare "$". */
 export type Currency = "usd" | "dollar" | "foreign";
 /** What the whole email says about currencies. */
-export type TextCurrencies = { bareDollarIsUsd: boolean; unmarkedIsUsd: boolean };
+export type TextCurrencies = { bareDollarIsUsd: boolean };
 /** One place in a text where the amount stands. */
 export type Occurrence = { start: number; usd: boolean; foreign: boolean; credit: boolean };
 
@@ -273,15 +273,12 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
 
 // FACTORY:BEGIN text-currencies
 /**
- * What the whole text says about currencies. "Whole word" means no letter (\p{L}) touches it
- * ("USD25" still holds the word USD; "XUSD" does not). Codes are matched in uppercase only.
- * - prefixDollar: some "$" has, touching it on the left, a run of letters that is exactly one of
- *   FOREIGN_DOLLAR_PREFIXES;
- * - bareDollarIsUsd: not prefixDollar, and none of DOLLAR_CODES is a whole word in the text;
- * - hasForeign: prefixDollar, or a currency symbol (\p{Sc}) other than "$", or one of
- *   FOREIGN_CODES as a whole word;
- * - hasUsd: the text holds "$" or the whole word "USD";
- * - unmarkedIsUsd: hasUsd and not hasForeign.
+ * Whether a "$" without a prefix means US dollars in this text. "Whole word" means no letter
+ * (\p{L}) touches it ("USD25" still holds the word USD; "XUSD" does not). Codes are matched in
+ * uppercase only.
+ * bareDollarIsUsd is true unless some "$" has, touching it on the left, a run of letters that is
+ * exactly one of FOREIGN_DOLLAR_PREFIXES, or one of DOLLAR_CODES is a whole word in the text.
+ * Returns { bareDollarIsUsd } and nothing else.
  * Linear time: patterns such as /(?<![A-Za-z])(?:C|CA|...)\$/ with a fixed list are fine.
  */
 export function textCurrencies(text: string): TextCurrencies {
@@ -293,28 +290,9 @@ export function textCurrencies(text: string): TextCurrencies {
   const dollarCodeRe = new RegExp(`(?<!\\p{L})(?:${DOLLAR_CODES.join("|")})(?!\\p{L})`, "u");
   const hasDollarCode = dollarCodeRe.test(text);
 
-  // Check for FOREIGN_CODES as whole words
-  const foreignCodeRe = new RegExp(`(?<!\\p{L})(?:${FOREIGN_CODES.join("|")})(?!\\p{L})`, "u");
-  const hasForeignCode = foreignCodeRe.test(text);
-
-  // Check for currency symbol other than "$"
-  // [^\$\P{Sc}] matches characters that are currency symbols but not "$"
-  const foreignSymbolRe = /[^\$\P{Sc}]/u;
-  const hasForeignSymbol = foreignSymbolRe.test(text);
-
-  // Check for "$" anywhere
-  const hasDollar = text.includes('$');
-
-  // Check for "USD" as whole word
-  const usdWordRe = /(?<!\p{L})USD(?!\p{L})/u;
-  const hasUsdWord = usdWordRe.test(text);
-
-  const hasForeign = prefixDollar || hasForeignCode || hasForeignSymbol;
-  const hasUsd = hasDollar || hasUsdWord;
   const bareDollarIsUsd = !prefixDollar && !hasDollarCode;
-  const unmarkedIsUsd = hasUsd && !hasForeign;
 
-  return { bareDollarIsUsd, unmarkedIsUsd };
+  return { bareDollarIsUsd };
 }
 // FACTORY:END text-currencies
 
@@ -325,8 +303,8 @@ export function textCurrencies(text: string): TextCurrencies {
  * end). Then:
  * - foreign: before.currency or after is "foreign" (foreign beats USD);
  * - usd (only when not foreign): true if before.currency or after is "usd"; else if
- *   before.currency is "dollar", currencies.bareDollarIsUsd; else (no marker at all) the number
- *   has two decimals and currencies.unmarkedIsUsd;
+ *   before.currency is "dollar", currencies.bareDollarIsUsd; else false. An amount with no marker
+ *   of its own is never USD, whatever else the text says;
  * - credit: before.credit.
  * A number with no marker at all AND no two decimals is not an occurrence (leave it out). Every
  * other match is one, even if it is neither usd nor foreign.
@@ -352,10 +330,8 @@ export function findOccurrences(text: string, cents: number, currencies: TextCur
       } else if (before.currency === 'dollar') {
         usd = currencies.bareDollarIsUsd;
       } else {
-        // No marker at all
-        if (num.twoDecimals && currencies.unmarkedIsUsd) {
-          usd = true;
-        }
+        // No marker at all - an amount with no marker of its own is never USD
+        usd = false;
       }
     }
 

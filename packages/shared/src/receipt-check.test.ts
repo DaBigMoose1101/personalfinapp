@@ -138,37 +138,41 @@ describe("markerAfter", () => {
 
 describe("textCurrencies", () => {
   it.each([
-    ["Total $5", true, true],
-    ["Total $5 in CAD", false, false],
-    ["C$5 and more", false, false],
-    ["amounts in AUD", false, false],
-    ["€3 and $5", true, false],
-    ["$5 or 4 EUR", true, false],
-    ["Total 5.00 USD", true, true],
-    ["USD5", true, true],
-    ["no money here", true, false],
-    ["XUSD 5", true, false],
-    ["cad $5", true, true],
-  ])("%s", (text, bareDollarIsUsd, unmarkedIsUsd) => {
-    expect(textCurrencies(text)).toEqual({ bareDollarIsUsd, unmarkedIsUsd });
+    ["Total $5", true],
+    ["Total $5 in CAD", false],
+    ["C$5 and more", false],
+    ["amounts in AUD", false],
+    ["€3 and $5", true],
+    ["$5 or 4 EUR", true],
+    ["Total 5.00 USD", true],
+    ["no money here", true],
+    ["cad $5", true],
+  ])("%s", (text, bareDollarIsUsd) => {
+    expect(textCurrencies(text)).toEqual({ bareDollarIsUsd });
   });
 });
 
 describe("findOccurrences", () => {
-  const all = { bareDollarIsUsd: true, unmarkedIsUsd: true };
-  const none = { bareDollarIsUsd: false, unmarkedIsUsd: false };
+  const all = { bareDollarIsUsd: true };
+  const none = { bareDollarIsUsd: false };
 
   it("leaves out a whole number without a marker", () => {
     const text = "a $5 b 5.00 c 5 d $6";
     expect(findOccurrences(text, 500, all)).toEqual([
       { start: 3, usd: true, foreign: false, credit: false },
-      { start: 7, usd: true, foreign: false, credit: false },
+      { start: 7, usd: false, foreign: false, credit: false },
     ]);
   });
 
   it("follows what the text says about currencies", () => {
     expect(findOccurrences("$5 and 5.00", 500, none).map((o) => [o.usd, o.foreign])).toEqual([[false, false], [false, false]]);
     expect(findOccurrences("US$5 and 5 USD", 500, none).map((o) => o.usd)).toEqual([true, true]);
+  });
+
+  it("never takes an amount without its own marker as USD", () => {
+    // The USD here belongs to the number after it, so only that one is marked.
+    const text = "5.00 USD 5.00 kr 5.00";
+    expect(findOccurrences(text, 500, all).map((o) => o.usd)).toEqual([false, true, false]);
   });
 
   it("lets foreign beat USD, and marks credits", () => {
@@ -205,7 +209,21 @@ describe("checkReceiptAmount", () => {
     ["Receipt", "Total 25.50 USD", 2550, "ok"],
     ["Receipt", "Total $45", 4500, "ok"],
     ["Receipt", "Total$5.00", 500, "ok"],
-    ["Receipt", "Tax $1.00\nTotal 45.00", 4500, "ok"],
+    ["Receipt", "Tax $1.00\nTotal 45.00", 4500, "not-usd"],
+    ["Receipt", "Total 22.50 euros\nSave $1 today", 2250, "not-usd"],
+    ["Receipt", "Total 500.00 kr\nSave $5", 50000, "not-usd"],
+    ["Receipt", "Total Rs. 500.00\nSave $5", 50000, "not-usd"],
+    ["Receipt", "Total | 22.50 | eur\nSave $5", 2250, "not-usd"],
+    ["Receipt", "Total 45.00\nSave $5", 4500, "not-usd"],
+    ["Receipt USD", "Total 45.00", 4500, "not-usd"],
+    ["Receipt", "Total $45.00", 4500, "ok"],
+    ["Receipt", "Total 45.00 USD", 4500, "ok"],
+    ["Receipt", "Total 45.00\nCharged $45.00", 4500, "ok"],
+    ["Your $45.00 payment", "Total 45.00", 4500, "ok"],
+    ["Receipt", "1 234.56 USD", 23456, "ok"],
+    ["Receipt", "1'234.56 USD", 23456, "ok"],
+    ["Receipt", "$1'234.56", 23456, "not-usd"],
+    ["Receipt", "$1'234.56", 100, "ok"],
     ["Your $15.99 payment", "Thanks", 1599, "ok"],
     ["Receipt", "Total $5.00\nRefund policy: 30 days", 500, "ok"],
     ["Receipt", "Returns and refunds\n$5.00", 500, "ok"],
