@@ -24,16 +24,41 @@ import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
 import { SpendingSection } from "./SpendingSection.tsx";
 import { TransactionsSection } from "./TransactionsSection.tsx";
 
+/** True for the data sets whose banks are connected through Plaid: "sandbox" and "production". */
+function usesPlaid(dataSet: Overview["dataSet"]): boolean {
+  return dataSet === "sandbox" || dataSet === "production";
+}
+
 /**
- * The note saying what is made up. No account passes isImportedAccount:
- * "Showing sample data. These accounts and transactions are made up." or, when overview.dataSet is
- * "sandbox", "Showing Plaid sandbox data. These banks and transactions are made up.".
- * With an imported account: "Showing sample data. The accounts and transactions are made up, except
- * those you imported. Running npm run sample-data deletes your imports." or, in sandbox,
- * "Showing Plaid sandbox data. These banks and transactions are made up, except those you
- * imported.". Each is one line, with single spaces.
+ * What to do when there are no accounts: for "sample", "Run npm run sample-data in the project
+ * folder, then reload this page."; for "sandbox" and "production", "Connect a bank to see its
+ * accounts and transactions.".
+ */
+function emptyStateText(dataSet: Overview["dataSet"]): string {
+  if (dataSet === "sandbox" || dataSet === "production") {
+    return "Connect a bank to see its accounts and transactions.";
+  }
+  return "Run npm run sample-data in the project folder, then reload this page.";
+}
+
+/**
+ * The note above the data.
+ * - overview.dataSet "production": "Showing your real accounts and transactions.", with or without
+ *   imports.
+ * - else, when no account passes isImportedAccount: "Showing sample data. These accounts and
+ *   transactions are made up." or, for "sandbox", "Showing Plaid sandbox data. These banks and
+ *   transactions are made up.".
+ * - with an imported account: "Showing sample data. The accounts and transactions are made up,
+ *   except those you imported. Running npm run sample-data deletes your imports." or, in sandbox,
+ *   "Showing Plaid sandbox data. These banks and transactions are made up, except those you
+ *   imported.".
+ * Each is one line, with single spaces.
  */
 function dataNote(overview: Overview): string {
+  if (overview.dataSet === "production") {
+    return "Showing your real accounts and transactions.";
+  }
+
   const hasImported = overview.accounts.some((a) => isImportedAccount(a.id));
   const isSandbox = overview.dataSet === "sandbox";
 
@@ -54,13 +79,11 @@ function dataNote(overview: Overview): string {
  * The loaded data, as a fragment with three children, always in these three places so that
  * BanksSection and ImportSection keep their state when the first accounts arrive (the third is
  * <ImportSection token overview saving onChange onLocked>):
- * 1. overview.dataSet === "sandbox" ? <BanksSection token onLocked revision={overview.revision} />
+ * 1. usesPlaid(overview.dataSet) ? <BanksSection token onLocked revision={overview.revision} />
  *    : null
  * 2. the rest:
  *    - no accounts and no transactions: <section className="empty-state"> with
- *      <h2>No accounts yet</h2> and, in sample, <p>Run npm run sample-data in the project folder,
- *      then reload this page.</p> or, in sandbox,
- *      <p>Connect a bank to see its accounts and transactions.</p>
+ *      <h2>No accounts yet</h2> and <p>{emptyStateText(overview.dataSet)}</p>.
  *    - otherwise a fragment of, in order:
  *      <p className="note">{dataNote(overview)}</p>,
  *      <ChatSection token onLocked>,
@@ -93,12 +116,11 @@ function Dashboard({
   token: string;
   onLocked: () => void;
 }): ReactElement {
-  const isSandbox = overview.dataSet === "sandbox";
   const hasData = overview.accounts.length > 0 || overview.transactions.length > 0;
 
   return (
     <>
-      {isSandbox ? <BanksSection token={token} onLocked={onLocked} revision={overview.revision} /> : null}
+      {usesPlaid(overview.dataSet) ? <BanksSection token={token} onLocked={onLocked} revision={overview.revision} /> : null}
       {hasData ? (
         <>
           <p className="note">{dataNote(overview)}</p>
@@ -142,11 +164,7 @@ function Dashboard({
       ) : (
         <section className="empty-state">
           <h2>No accounts yet</h2>
-          <p>
-            {isSandbox
-              ? "Connect a bank to see its accounts and transactions."
-              : "Run npm run sample-data in the project folder, then reload this page."}
-          </p>
+          <p>{emptyStateText(overview.dataSet)}</p>
         </section>
       )}
       <ImportSection token={token} overview={overview} saving={saving} onChange={onChange} onLocked={onLocked} />

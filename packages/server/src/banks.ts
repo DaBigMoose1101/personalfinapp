@@ -1,9 +1,16 @@
 // The connected banks: connecting through Plaid Hosted Link, syncing, and what the dashboard sees.
-import type { BankState } from "@finapp/shared/banks";
+import type { BankState, SlotUse } from "@finapp/shared/banks";
 import { applyBankUpdate, fetchBank, SYNC_STATE_FILE, type SyncState } from "./bank-sync.ts";
 import { PlaidError, type LinkResult, type PlaidClient } from "./plaid-client.ts";
-import { PLAID_ITEMS_FILE, type PlaidItem } from "./plaid-files.ts";
-import { DataFileError, readDataFile, writeDataFile } from "./storage.ts";
+import {
+  checkPrivateFile,
+  PlaidSetupError,
+  plaidItemsFile,
+  plaidSlotsFile,
+  type PlaidItem,
+  type PlaidSlot,
+} from "./plaid-files.ts";
+import { DataFileError, readDataFile, writeDataFile, type DataFile } from "./storage.ts";
 
 export const BUSY_MESSAGE = "The app is already working on your banks. Wait until it finishes.";
 export const NOT_CONNECTED_MESSAGE = "The bank wasn't connected.";
@@ -11,6 +18,10 @@ export const ALREADY_CONNECTED_MESSAGE = "That bank is already connected.";
 export const UNKNOWN_BANK_MESSAGE = "That bank isn't connected.";
 export const NO_SIGN_IN_NEEDED_MESSAGE = "That bank doesn't need a new sign-in.";
 export const SIGN_IN_UNFINISHED_MESSAGE = "The sign-in wasn't finished. Try again.";
+export const SLOT_NOT_RECORDED_MESSAGE = "The bank was connected, but its connection slot couldn't be recorded.";
+export const STILL_HAS_ACCESS_MESSAGE = "Plaid may still have access to this bank. Remove it at my.plaid.com.";
+/** The production Items of Plaid's Trial plan. Removing one does not free its slot. */
+export const SLOT_LIMIT = 10;
 
 export const LINK_CHECK_MS = 2000;
 export const LINK_TIMEOUT_MS = 30 * 60 * 1000;
@@ -43,6 +54,10 @@ export type BanksOptions = {
   /** The data set directory. */
   dir: string;
   configDir: string;
+  /** The name of this set's items file in configDir. */
+  itemsFile: string;
+  /** The name of the slots file in configDir, or null where slots are not counted. */
+  slotsFile: string | null;
   now?: () => Date;
   /** Resolves after `ms`, or at once when the signal aborts. Replaced in tests. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
@@ -112,6 +127,10 @@ class BankManager implements Banks {
   private now: () => Date;
   private wait: (ms: number, signal: AbortSignal) => Promise<void>;
   private items: PlaidItem[];
+  private itemsFile: DataFile<PlaidItem[]>;
+  private slotsFile: DataFile<PlaidSlot[]> | null;
+  /** The used slots, including any that could not be written. */
+  private slots: PlaidSlot[];
   private syncStates: SyncState[];
   private status: BankState["status"] = "idle";
   private linkUrl: string | null = null;
@@ -129,7 +148,7 @@ class BankManager implements Banks {
   private closed = false;
   private running = new Set<Promise<unknown>>();
 
-  constructor(options: BanksOptions, items: PlaidItem[], syncStates: SyncState[]) {
+  constructor(options: BanksOptions, items: PlaidItem[], syncStates: SyncState[], slots: PlaidSlot[]) {
     this.client = options.client;
     this.setup = options.setup;
     this.dir = options.dir;
@@ -138,15 +157,18 @@ class BankManager implements Banks {
     this.wait = options.wait ?? delay;
     this.items = items;
     this.syncStates = syncStates;
+    this.itemsFile = plaidItemsFile(options.itemsFile);
+    this.slotsFile = options.slotsFile === null ? null : plaidSlotsFile(options.slotsFile);
+    this.slots = slots;
   }
 
   /**
    * A fresh copy of what the dashboard may see:
-   * { status, setup, linkUrl, signInBankId: this.signInBankId, banks, error }. banks is one per
-   * this.items, in order: { id: itemId, name: institution, syncedAt and skippedAccounts from the
-   * this.syncStates entry with that itemId (null and 0 if none), error: this.errors.get(itemId) ??
-   * null, needsSignIn: this.needSignIn.has(itemId) }. Never contains an access token, link token or
-   * public token.
+   * { status, setup, linkUrl, signInBankId: this.signInBankId, banks, error, slots:
+   * this.slotUse() }. banks is one per this.items, in order: { id: itemId, name: institution,
+   * syncedAt and skippedAccounts from the this.syncStates entry with that itemId (null and 0 if
+   * none), error: this.errors.get(itemId) ?? null, needsSignIn: this.needSignIn.has(itemId) }.
+   * Never contains an access token, link token or public token.
    */
   state(): BankState {
     const banks = this.items.map((item) => {
@@ -168,7 +190,100 @@ class BankManager implements Banks {
       signInBankId: this.signInBankId,
       banks,
       error: this.error,
+      slots: this.slotUse(),
     };
+  }
+
+  /**
+   * null when this.slotsFile is null. Else a new { used, limit: SLOT_LIMIT } (limit typed as 10),
+   * where used is the larger of this.slots.length and this.items.length. Reads no file.
+   */
+  private slotUse(): SlotUse | null {
+    if (this.slotsFile === null) {
+      return null;
+    }
+    return {
+      used: Math.max(this.slots.length, this.items.length),
+      limit: SLOT_LIMIT,
+    };
+  }
+
+  /**
+   * Records that one slot was used. Never rejects. Resolves true when there is nothing to record
+   * (this.slotsFile null) or the write succeeded, else false.
+   * slot = { usedAt: this.now().toISOString(), institution }. In a try:
+   * stored = await readDataFile(this.configDir, this.slotsFile); base = stored when
+   * stored.length >= this.slots.length, else this.slots (so the file is only ever appended to);
+   * this.slots = [...base, slot]; await writeDataFile(this.configDir, this.slotsFile, this.slots).
+   * If the read fails, write nothing (a damaged file is never overwritten). On any failure the
+   * slot must still be in this.slots exactly once, so it is counted in memory; resolve false.
+   */
+  private async recordSlot(institution: string): Promise<boolean> {
+    if (!this.slotsFile) {
+      return true;
+    }
+    const slot = { usedAt: this.now().toISOString(), institution };
+    let base = this.slots;
+    let readFailed = false;
+    try {
+      const stored = await readDataFile(this.configDir, this.slotsFile);
+      if (stored.length >= base.length) {
+        base = stored;
+      }
+    } catch {
+      readFailed = true;
+    }
+
+    this.slots = [...base, slot];
+
+    if (readFailed) {
+      return false;
+    }
+
+    try {
+      await writeDataFile(this.configDir, this.slotsFile, this.slots);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Asks Plaid to remove an Item that the app will not keep. Never rejects. Awaits
+   * this.client!.removeItem(accessToken, signal) with the signal of a new AbortController that
+   * nothing aborts (NOT this.closing.signal: close() must not cancel it). Resolves true on
+   * success and false on any failure. Logs nothing.
+   */
+  private async removeFromPlaid(accessToken: string): Promise<boolean> {
+    const controller = new AbortController();
+    try {
+      await this.client!.removeItem(accessToken, controller.signal);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * The user connected a bank that is already connected: get its token only to remove it. Never
+   * rejects, saves nothing and leaves this.items alone. exchange =
+   * this.client!.exchange(publicToken, signal) with the signal of a new AbortController that
+   * nothing aborts, then await this.removeFromPlaid(accessToken). Resolves with the message to
+   * show: ALREADY_CONNECTED_MESSAGE when both worked, STILL_HAS_ACCESS_MESSAGE when the exchange
+   * or the removal failed.
+   */
+  private async dropDuplicate(publicToken: string): Promise<string> {
+    const controller = new AbortController();
+    try {
+      const { accessToken } = await this.client!.exchange(publicToken, controller.signal);
+      const removed = await this.removeFromPlaid(accessToken);
+      if (removed) {
+        return ALREADY_CONNECTED_MESSAGE;
+      }
+    } catch {
+      // exchange failed
+    }
+    return STILL_HAS_ACCESS_MESSAGE;
   }
 
   /**
@@ -365,8 +480,8 @@ class BankManager implements Banks {
    * - it failed with a PlaidError of code "UNREACHABLE": keep looping (subject to the time limit);
    * - it failed otherwise: this.endConnect(bankErrorMessage(error)); return;
    * - "ended": this.endConnect(NOT_CONNECTED_MESSAGE); return;
-   * - "done": if institutionId is not null and an item already has it, do not exchange:
-   *   this.endConnect(ALREADY_CONNECTED_MESSAGE); return. Else await this.finishLink(result); return.
+   * - "done": await this.finishLink(result); return. (finishLink also handles a bank that is
+   *   already connected.)
    * - "waiting" or UNREACHABLE: if this.now() - start >= LINK_TIMEOUT_MS (milliseconds, from
    *   getTime()), this.endConnect(NOT_CONNECTED_MESSAGE); return.
    * Never rejects.
@@ -383,10 +498,7 @@ class BankManager implements Banks {
         result = await this.client!.linkResult(linkToken, signal);
       } catch (error) {
         if (signal.aborted) return;
-        if (
-          error instanceof PlaidError &&
-          error.code === "UNREACHABLE"
-        ) {
+        if (error instanceof PlaidError && error.code === "UNREACHABLE") {
           if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
             this.endConnect(NOT_CONNECTED_MESSAGE);
             return;
@@ -399,49 +511,58 @@ class BankManager implements Banks {
 
       if (signal.aborted) return;
 
-      if (result.status === "waiting") {
-        if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
-          this.endConnect(NOT_CONNECTED_MESSAGE);
-          return;
-        }
-        continue;
-      }
-
       if (result.status === "ended") {
         this.endConnect(NOT_CONNECTED_MESSAGE);
         return;
       }
 
-      // result.status === "done"
-      const done = result as LinkDone;
-      if (
-        done.institutionId !== null &&
-        this.items.some((item) => item.institutionId === done.institutionId)
-      ) {
-        this.endConnect(ALREADY_CONNECTED_MESSAGE);
+      if (result.status === "done") {
+        await this.finishLink(result);
         return;
       }
 
-      await this.finishLink(done);
-      return;
+      // result.status === "waiting"
+      if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+        this.endConnect(NOT_CONNECTED_MESSAGE);
+        return;
+      }
     }
   }
 
   /**
-   * The user finished on Plaid's page. Before the first await: status "syncing", linkUrl null, error
-   * null (so cancel() no longer does anything). Then exchange result.publicToken (with
-   * this.closing.signal); make the item { itemId, accessToken, institutionId, institution } and save
-   * [...this.items, item] with writeDataFile(this.configDir, PLAID_ITEMS_FILE, ...), and only after
-   * the write set this.items. If the exchange or the write fails: this.endConnect(
-   * bankErrorMessage(error)) (null instead if closing) and return. Then sync the new bank:
-   * done = await this.syncOne(item); while !done, fewer than HISTORY_REPEATS repeats so far and not
-   * closing: await this.wait(HISTORY_WAIT_MS, this.closing.signal), stop if closing, and syncOne
-   * again (a failed sync is repeated too). Finally status "idle". Never rejects.
+   * The user finished on Plaid's page. Never rejects. In order:
+   * 1. Before the first await: status "syncing", linkUrl null, error null (so cancel() no longer
+   *    does anything).
+   * 2. recorded = await this.recordSlot(result.institution). This is before any exchange or
+   *    comparison. slotError = recorded ? null : SLOT_NOT_RECORDED_MESSAGE.
+   * 3. If result.institutionId is not null and an item already has it:
+   *    this.endConnect(await this.dropDuplicate(result.publicToken)); return.
+   * 4. Exchange result.publicToken (with this.closing.signal). If it fails: this.endConnect(
+   *    bankErrorMessage(error)) (slotError instead if closing) and return; removeItem is not called.
+   * 5. item = { itemId, accessToken, institutionId, institution }. Save [...this.items, item] with
+   *    writeDataFile(this.configDir, this.itemsFile, ...), and only after the write set this.items.
+   *    If the write fails: removed = await this.removeFromPlaid(item.accessToken);
+   *    this.endConnect(removed ? bankErrorMessage(error) : STILL_HAS_ACCESS_MESSAGE); return.
+   * 6. Sync the new bank: done = await this.syncOne(item); while !done, fewer than HISTORY_REPEATS
+   *    repeats so far and not closing: await this.wait(HISTORY_WAIT_MS, this.closing.signal), stop
+   *    if closing, and syncOne again (a failed sync is repeated too).
+   * 7. this.endConnect(slotError).
    */
   private async finishLink(result: LinkDone): Promise<void> {
     this.status = "syncing";
     this.linkUrl = null;
     this.error = null;
+
+    const recorded = await this.recordSlot(result.institution);
+    let slotError: string | null = recorded ? null : SLOT_NOT_RECORDED_MESSAGE;
+
+    if (
+      result.institutionId !== null &&
+      this.items.some((item) => item.institutionId === result.institutionId)
+    ) {
+      this.endConnect(await this.dropDuplicate(result.publicToken));
+      return;
+    }
 
     let item: PlaidItem;
     try {
@@ -452,14 +573,17 @@ class BankManager implements Banks {
         institutionId: result.institutionId,
         institution: result.institution,
       };
-      await writeDataFile(this.configDir, PLAID_ITEMS_FILE, [...this.items, item]);
+    } catch (error) {
+      this.endConnect(this.closing.signal.aborted ? slotError : bankErrorMessage(error));
+      return;
+    }
+
+    try {
+      await writeDataFile(this.configDir, this.itemsFile, [...this.items, item]);
       this.items = [...this.items, item];
     } catch (error) {
-      if (!this.closing.signal.aborted) {
-        this.endConnect(bankErrorMessage(error));
-      } else {
-        this.endConnect(null);
-      }
+      const removed = await this.removeFromPlaid(item.accessToken);
+      this.endConnect(removed ? bankErrorMessage(error) : STILL_HAS_ACCESS_MESSAGE);
       return;
     }
 
@@ -470,7 +594,7 @@ class BankManager implements Banks {
       done = await this.syncOne(item);
     }
 
-    this.status = "idle";
+    this.endConnect(slotError);
   }
 
   /**
@@ -628,38 +752,63 @@ class BankManager implements Banks {
 }
 
 /**
- * Reads PLAID_ITEMS_FILE from options.configDir and SYNC_STATE_FILE from options.dir, and returns
- * new BankManager(options, items, syncStates) (with options.setup as given). If either read rejects
- * with a DataFileError, its message becomes the setup message (new options object), that list is
- * [] and the damaged file is never written (every write is refused by setup). Other errors reject.
- * Makes no request.
+ * Reads the stored banks, slots and sync state and returns new BankManager(options, items,
+ * syncStates, slots), with options.setup replaced by the setup message if a file is unusable.
+ * setup starts as options.setup. In this order, each in its own try:
+ * - items: await checkPrivateFile(options.configDir, options.itemsFile), then
+ *   readDataFile(options.configDir, plaidItemsFile(options.itemsFile));
+ * - slots, only when options.slotsFile is not null: the same with options.slotsFile and
+ *   plaidSlotsFile;
+ * - sync state: readDataFile(options.dir, SYNC_STATE_FILE) (no permission check).
+ * A PlaidSetupError or DataFileError from a try makes its message the setup message and leaves
+ * that list [] (a damaged or exposed file is never written: every write is refused by setup).
+ * A file that failed its check is not read. Other errors reject. Makes no request.
  */
 export async function createBanks(options: BanksOptions): Promise<Banks> {
   let items: PlaidItem[] = [];
+  let slots: PlaidSlot[] = [];
   let syncStates: SyncState[] = [];
   let setup: string | null = options.setup;
 
+  // Read items
   try {
-    items = await readDataFile(options.configDir, PLAID_ITEMS_FILE);
+    await checkPrivateFile(options.configDir, options.itemsFile);
+    items = await readDataFile(options.configDir, plaidItemsFile(options.itemsFile));
   } catch (error) {
-    if (error instanceof DataFileError) {
-      setup = bankErrorMessage(error);
+    if (error instanceof PlaidSetupError || error instanceof DataFileError) {
+      setup = error.message;
       items = [];
     } else {
       throw error;
     }
   }
 
+  // Read slots (only when options.slotsFile is not null)
+  if (options.slotsFile !== null) {
+    try {
+      await checkPrivateFile(options.configDir, options.slotsFile);
+      slots = await readDataFile(options.configDir, plaidSlotsFile(options.slotsFile));
+    } catch (error) {
+      if (error instanceof PlaidSetupError || error instanceof DataFileError) {
+        setup = error.message;
+        slots = [];
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  // Read sync state
   try {
     syncStates = await readDataFile(options.dir, SYNC_STATE_FILE);
   } catch (error) {
     if (error instanceof DataFileError) {
-      setup = bankErrorMessage(error);
+      setup = error.message;
       syncStates = [];
     } else {
       throw error;
     }
   }
 
-  return new BankManager({ ...options, setup }, items, syncStates);
+  return new BankManager({ ...options, setup }, items, syncStates, slots);
 }

@@ -146,7 +146,7 @@ readable only by the user, so the MCP server can find the running app. Its token
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric |
 | Export | write CSV or Excel to an exports folder |
-| Banks | which banks need a new sign-in (`get_bank_connections`); a sign-in link for one of them (`request_bank_sign_in`) |
+| Banks | how fresh the stored data is and which banks need a new sign-in (`get_bank_connections`), from memory, with no Plaid call |
 
 **Categorizing:** the agent first reads the categories and what the user chose before for
 each merchant (their own labels and approved rules, never the agent's labels). Code decides
@@ -187,10 +187,10 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
 - The client offers no file or terminal methods. The session has no built-in tools, project
   settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the twenty-two tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the twenty-one tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`, `request_bank_sign_in`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -231,9 +231,20 @@ security sandbox.
 
 ## Banks
 
-`FINAPP_DATA_SET` is `sample` (the default) or `sandbox`. Only in sandbox mode does the app read
-Plaid files or contact Plaid; in sample mode the bank routes are 404. These routes need the
-dashboard's token, and each replies with the bank state (never a token):
+`FINAPP_DATA_SET` is `sample` (the default), `sandbox` or `production`. Only the two Plaid sets
+read Plaid files or contact Plaid; in sample mode the bank routes are 404. What differs between
+them is in `plaid-environment.ts`, and `app-banks.ts` builds the banks from it:
+
+| | `sandbox` | `production` |
+|---|---|---|
+| Plaid address | `https://sandbox.plaid.com` | `https://production.plaid.com` |
+| Secret in `.env` | `PLAID_SECRET` | `PLAID_PRODUCTION_SECRET` |
+| Items file | `plaid-items.sandbox.json` | `plaid-items.production.json` |
+| Slots file | none | `plaid-slots.production.json` |
+
+A set never falls back to the other's secret. These routes need the dashboard's token, and each
+replies with the bank state (never a token), which includes `slots: { used, limit: 10 }`, or
+`null` in the sandbox:
 
 | Route | Body |
 |---|---|
@@ -243,20 +254,31 @@ dashboard's token, and each replies with the bank state (never a token):
 | `POST /api/banks/sync` | `{}` |
 | `POST /api/banks/sign-in` | `{ "bankId" }` |
 
-The agent has two routes of its own, which need the agent's token:
+The agent has one route of its own, which needs the agent's token:
 
 | Route | Body | Reply |
 |---|---|---|
-| `GET /api/agent/bank-connections` | none | `{ available, status, setup, banks: [{ id, needsSignIn, lastSyncedAt, problem, untrusted: { name } }] }` |
-| `POST /api/agent/bank-sign-in` | `{ "bankId" }` | `{ link, untrusted: { name } }` |
+| `GET /api/agent/bank-connections` | none | `{ available, status, setup, banks: [{ needsSignIn, lastSyncedAt, problem, untrusted: { name } }] }` |
 
-The GET makes no Plaid call and never includes a link. In sample mode it replies
-`available: false`, and the POST is refused. Every refusal of the POST is a 400 with its reason.
-A successful one raises the revision, so an open dashboard notices.
+It makes no Plaid call and never includes a bank id, a link or the slots. In sample mode it
+replies `available: false`. The agent has no route that signs in, connects or syncs.
 
-Two files are in `~/.config/personalfinapp`, outside the data directory: `.env` with the keys,
-which the user creates with mode 600, and `plaid-items.sandbox.json` with each bank's access
-token, written with mode 600.
+The files with secrets are in `~/.config/personalfinapp`, outside the data directory: `.env` with
+the keys, which the user creates with mode 600, and one items file per Plaid set with each bank's
+access token. The slots file holds `{ usedAt, institution }` entries and no token. The app writes
+both with mode 600, and before reading either checks that no other user has any access
+(`checkPrivateFile`). Such a file, or a damaged one, becomes the setup message: nothing is
+requested or written.
+
+**Slots.** Plaid's Trial plan allows 10 production connections for good. When Plaid's page reports
+success, the app first appends to the slots file, before it exchanges the token or compares banks.
+The file is only appended to; if it can't be written the slot is counted in memory and the user is
+told. A renewal uses no slot. The count shown is the larger of the recorded slots and the connected
+banks, and Plaid's own dashboard has the true one.
+
+**Removing what isn't kept.** A bank that is already connected is exchanged only to be removed
+with `/item/remove`, and so is one whose token can't be saved. Closing the app doesn't cancel the
+removal. If it fails, the user is told to revoke access at `my.plaid.com`.
 
 **Connecting** uses Plaid Hosted Link: Plaid's page opens in its own tab, so no Plaid script runs
 in the dashboard and the Content-Security-Policy stays strict. The server asks
@@ -346,6 +368,13 @@ or the user can replace.
 
 Cloud AI providers will see whatever the agent reads, including merchants and amounts.
 
+**The agent has no access to the bank account**, in every data set. It reads only what the server
+has already pulled from Plaid and stored, plus what the user imported or entered in the app. It
+never gets a key, token, bank login or Plaid link, and nothing it calls contacts Plaid or changes
+a bank connection. This covers the app's tools, its server and the chat it starts, not an agent
+the user gives shell or file access to (rule 5). [security-check.md](security-check.md) records
+how this and the rules below were checked.
+
 1. **Keys:** Plaid credentials come from `~/.config/personalfinapp/.env`, readable only
    by the user. Bank access tokens are stored beside it, not in the data directory. Only
    the server reads either. Nothing secret appears in logs, errors, or tool results.
@@ -361,12 +390,12 @@ Cloud AI providers will see whatever the agent reads, including merchants and am
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
    and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
-   approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect banks, or change settings.
-   It can request a sign-in link only for a bank already marked as needing one.
+   approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect, sync or sign in to banks, or change settings.
 7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas. Uploaded
    PDFs are parsed in a limited worker (see Import).
-8. **Development:** the factory's agents use only sample or Plaid sandbox data.
+8. **Development:** the factory's agents use only sample or Plaid sandbox data, and never contact
+   Plaid's production address.
 
 ## Plaid notes
 

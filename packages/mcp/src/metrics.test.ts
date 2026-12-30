@@ -53,9 +53,9 @@ const read = (result: Result) => {
 };
 
 describe("metric tools", () => {
-  it("has twenty-two tools with the right hints and descriptions", async () => {
+  it("has twenty-one tools with the right hints and descriptions", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(22);
+    expect(tools).toHaveLength(21);
     const propose = tools.find((t) => t.name === "propose_metric")!;
     const get = tools.find((t) => t.name === "get_metrics")!;
     expect(propose.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });

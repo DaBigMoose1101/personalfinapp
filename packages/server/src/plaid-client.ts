@@ -90,6 +90,8 @@ export const liabilitiesReply = z.object({
 /** /item/get: only the Item's error is used. */
 export const itemReply = z.object({ item: z.object({ error: z.object({ error_code: text }).nullish() }) });
 export const refreshReply = z.object({});
+/** /item/remove: nothing in the reply is used. */
+export const removeItemReply = z.object({});
 export const syncReply = z.object({
   added: z.array(transactionReply),
   modified: z.array(transactionReply),
@@ -123,6 +125,7 @@ export type PlaidClient = {
   liabilities(accessToken: string, signal: AbortSignal): Promise<PlaidLiabilities>;
   refresh(accessToken: string, signal: AbortSignal): Promise<void>;
   transactionPage(accessToken: string, cursor: string | null, signal: AbortSignal): Promise<TransactionPage>;
+  removeItem(accessToken: string, signal: AbortSignal): Promise<void>;
 };
 
 /** One Plaid call: POST `body` to `path` and check the reply with `schema`. */
@@ -341,6 +344,15 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
 }
 
 /**
+ * Removes the Item at Plaid, which ends the access token. POST "/item/remove" (schema
+ * removeItemReply) with exactly { access_token: accessToken }. Resolves undefined. Errors from
+ * `post` (PlaidError) pass through.
+ */
+export async function removeItem(post: PlaidPost, accessToken: string, signal: AbortSignal): Promise<void> {
+  await post("/item/remove", { access_token: accessToken }, removeItemReply, signal);
+}
+
+/**
  * The PlaidClient over plaidPost(keys, baseUrl ?? PLAID_SANDBOX_URL). Returns an object with:
  * - createLink(signal): createLink(post, signal);
  * - linkResult(linkToken, signal): linkResult(post, linkToken, signal);
@@ -355,7 +367,8 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
  * - refresh(accessToken, signal): POST "/transactions/refresh" { access_token } (refreshReply),
  *   resolving undefined;
  * - transactionPage(accessToken, cursor, signal): POST "/transactions/sync" (syncReply) with
- *   { access_token, count: 500 } and also `cursor` only when cursor is not null; returns the reply.
+ *   { access_token, count: 500 } and also `cursor` only when cursor is not null; returns the reply;
+ * - removeItem(accessToken, signal): the module function of that name, given post.
  * Inside the object, the method names createLink and linkResult do not shadow the module functions
  * when written as arrow properties (createLink: (signal) => createLink(post, signal)).
  */
@@ -363,6 +376,7 @@ export function createPlaidClient(options: { keys: PlaidKeys; baseUrl?: string }
   const post = plaidPost(options.keys, options.baseUrl ?? PLAID_SANDBOX_URL);
 
   return {
+    removeItem: (accessToken: string, signal: AbortSignal) => removeItem(post, accessToken, signal),
     createLink: (signal: AbortSignal) => createLink(post, signal),
     createSignInLink: (accessToken: string, signal: AbortSignal) => createSignInLink(post, accessToken, signal),
     needsSignIn: (accessToken: string, signal: AbortSignal) => needsSignIn(post, accessToken, signal),

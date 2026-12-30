@@ -81,3 +81,24 @@ describe("sample-data", () => {
     expect(result.stderr).toMatch(/^ENOTDIR[^\n]*\n$/);
   });
 });
+
+describe("sample-data and the Plaid files", () => {
+  it("leaves production data and every config file byte-identical", async () => {
+    const dataDir = join(temp, ".local/share/personalfinapp");
+    const config = join(temp, ".config/personalfinapp");
+    await mkdir(join(dataDir, "production", "transactions"), { recursive: true });
+    await mkdir(config, { recursive: true });
+    const kept = [
+      join(dataDir, "production", "accounts.json"),
+      join(dataDir, "production", "transactions", "2026-01.jsonl"),
+      join(config, ".env"),
+      join(config, "plaid-items.production.json"),
+      join(config, "plaid-items.sandbox.json"),
+      join(config, "plaid-slots.production.json"),
+    ];
+    for (const path of kept) await writeFile(path, `kept  ${path}`);
+    expect(run(process.execPath, [SCRIPT], "").status).toBe(0);
+    for (const path of kept) expect(await readFile(path, "utf8")).toBe(`kept  ${path}`);
+    expect((await readdir(config)).sort()).toEqual([".env", "plaid-items.production.json", "plaid-items.sandbox.json", "plaid-slots.production.json"]);
+  });
+});

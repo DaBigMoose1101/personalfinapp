@@ -13,7 +13,7 @@ import { NOT_RUNNING } from "./load.ts";
 
 const TOKEN = "ab".repeat(32);
 const bank = { id: "1", name: "Platypus", syncedAt: "2026-03-01T12:00:00.000Z", skippedAccounts: 0, error: null, needsSignIn: false };
-const state = (fields: Partial<BankState> = {}): BankState => ({ status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: null, ...fields });
+const state = (fields: Partial<BankState> = {}): BankState => ({ status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: null, slots: null, ...fields });
 const linking = state({ status: "connecting", linkUrl: "https://secure.plaid.com/hl/x" });
 const json = (value: unknown) => new Response(JSON.stringify(value));
 const text = (body: string, status: number) => new Response(body, { status });
@@ -466,5 +466,153 @@ describe("a new revision", () => {
     await pass();
     expect(calls("/api/banks")).toHaveLength(3);
     expect(alerts()).toContain("Plaid down");
+  });
+});
+
+const HISTORY = "The app asks for up to 730 days of history. This can't be changed later, and older transactions can take a while to arrive.";
+const ONCE = "Connecting a bank uses one slot for good. Removing the bank later doesn't give it back.";
+const AGAIN_WARNING = "Don't pick a bank that is already connected: it would use a slot and be refused.";
+const STAY = "After you sign in at Plaid, don't press Cancel or stop the app until the bank appears here.";
+const LIMIT = "Plaid will refuse another bank unless you have upgraded your plan.";
+const counted = (used: number, fields: Partial<BankState> = {}) => state({ slots: { used, limit: 10 }, ...fields });
+const posts = () => fetchMock.mock.calls.filter(([, init]) => init.method === "POST").map(([url]) => url);
+
+describe("the slot count", () => {
+  it.each([0, 9])("shows %s of 10 without the limit warning", async (used) => {
+    replies["/api/banks"] = () => json(counted(used));
+    await open();
+    expect(screen.getByText(`${used} of 10 connection slots used.`)).toBeTruthy();
+    expect(screen.queryByText(LIMIT)).toBeNull();
+  });
+
+  it.each([10, 11])("warns at %s, and still offers to connect", async (used) => {
+    replies["/api/banks"] = () => json(counted(used));
+    await open();
+    expect(screen.getByText(`${used} of 10 connection slots used.`)).toBeTruthy();
+    expect(screen.getByText(LIMIT)).toBeTruthy();
+    await click("Connect a bank");
+    expect(button("Use a slot and continue")).toBeTruthy();
+  });
+
+  it("is hidden while the banks need setup", async () => {
+    replies["/api/banks"] = () => json(counted(3, { setup: "Add the keys." }));
+    const view = await open();
+    expect(screen.getByText("Add the keys.")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("connection slots");
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("the warning before a slot is used", () => {
+  beforeEach(() => {
+    replies["/api/banks"] = () => json(counted(0));
+    replies["/api/banks/connect"] = () => json(counted(0, { status: "connecting", linkUrl: "https://secure.plaid.com/hl/x" }));
+  });
+
+  it("opens with the three sentences, sends nothing, and takes focus", async () => {
+    await open();
+    await click("Connect a bank");
+    for (const sentence of [ONCE, AGAIN_WARNING, HISTORY]) expect(screen.getByText(sentence)).toBeTruthy();
+    expect(posts()).toEqual([]);
+    const block = screen.getByRole("group", { name: "Before you connect" });
+    expect(block.contains(document.activeElement)).toBe(true);
+    expect(button("Not now")).toBeTruthy();
+  });
+
+  it("sends exactly one request after Use a slot and continue, also on a double click", async () => {
+    await open();
+    await click("Connect a bank");
+    const go = button("Use a slot and continue");
+    fireEvent.click(go);
+    fireEvent.click(go);
+    await pass();
+    expect(posts()).toEqual(["/api/banks/connect"]);
+    expect(screen.queryByText(ONCE)).toBeNull();
+    expect(document.activeElement).toBe(button("Connect a bank"));
+    expect(screen.getByRole("link", { name: "Continue to Plaid" })).toBeTruthy();
+    expect(screen.getByText(STAY)).toBeTruthy();
+  });
+
+  it("closes on Not now, focusing Connect a bank, with no request", async () => {
+    await open();
+    await click("Connect a bank");
+    await click("Not now");
+    expect(screen.queryByText(ONCE)).toBeNull();
+    expect(document.activeElement).toBe(button("Connect a bank"));
+    expect(posts()).toEqual([]);
+  });
+
+  it("closes when a sync is started", async () => {
+    replies["/api/banks"] = () => json(counted(1, { banks: [bank] }));
+    replies["/api/banks/sync"] = () => json(counted(1, { banks: [bank] }));
+    await open();
+    await click("Connect a bank");
+    await click("Sync");
+    expect(screen.queryByText(ONCE)).toBeNull();
+    expect(posts()).toEqual(["/api/banks/sync"]);
+  });
+
+  it("is hidden once the app is no longer idle", async () => {
+    let now = counted(0);
+    replies["/api/banks"] = () => json(now);
+    const view = render(<BanksSection token={TOKEN} onLocked={() => {}} revision={1} />);
+    await pass();
+    await click("Connect a bank");
+    now = counted(0, { status: "syncing" });
+    view.rerender(<BanksSection token={TOKEN} onLocked={() => {}} revision={2} />);
+    await pass();
+    expect(screen.queryByText(ONCE)).toBeNull();
+  });
+
+  it("is not needed to sign in again, and a renewal has no stay warning", async () => {
+    replies["/api/banks"] = () => json(counted(1, { banks: [needy] }));
+    replies["/api/banks/sign-in"] = () =>
+      json(counted(1, { banks: [needy], status: "connecting", linkUrl: "https://secure.plaid.com/hl/again", signInBankId: "1" }));
+    await open();
+    await click("Sign in again to Platypus");
+    expect(posts()).toEqual(["/api/banks/sign-in"]);
+    expect(screen.queryByText(ONCE)).toBeNull();
+    expect(screen.getByText("Sign in to Platypus on Plaid's page.")).toBeTruthy();
+    expect(screen.queryByText(STAY)).toBeNull();
+  });
+
+  it("is not there in the sandbox, which connects at once", async () => {
+    replies["/api/banks"] = () => json(state());
+    replies["/api/banks/connect"] = () => json(linking);
+    const view = await open();
+    await click("Connect a bank");
+    expect(posts()).toEqual(["/api/banks/connect"]);
+    expect(screen.queryByText(ONCE)).toBeNull();
+    expect(screen.queryByText(STAY)).toBeNull();
+    expect(view.container.textContent).not.toContain("slot");
+  });
+});
+
+describe("the production dashboard", () => {
+  let overview: Overview;
+  beforeEach(() => {
+    overview = { ...EMPTY, dataSet: "production" };
+    replies["/api/banks"] = () => json(counted(0));
+    replies["/api/overview"] = () => json(overview);
+    replies["/api/revision"] = () => json({ revision: 1 });
+  });
+  async function app() {
+    const view = render(<App token={TOKEN} />);
+    await pass();
+    return view;
+  }
+
+  it("shows Banks and asks to connect one on an empty page", async () => {
+    await app();
+    expect(screen.getByRole("heading", { name: "Banks" })).toBeTruthy();
+    expect(screen.getByText("Connect a bank to see its accounts and transactions.")).toBeTruthy();
+    expect(screen.getByText("0 of 10 connection slots used.")).toBeTruthy();
+  });
+
+  it.each([["a", "a bank's"], ["import-account-1234", "an imported"]])("calls the data real with %s account id, never made up", async (id) => {
+    overview = { ...FULL, dataSet: "production", accounts: [{ ...FULL.accounts[0]!, id }] };
+    const view = await app();
+    expect(screen.getByText("Showing your real accounts and transactions.")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("made up");
   });
 });

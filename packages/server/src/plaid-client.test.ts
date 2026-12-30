@@ -288,3 +288,16 @@ describe("failures", () => {
     expect(spy.mock.calls[0]?.[1]).toMatchObject({ redirect: "error" });
   });
 });
+
+describe("removeItem", () => {
+  it("posts only the access token", async () => {
+    next = { body: { request_id: "r" } };
+    await expect(client.removeItem("MARK-access", signal)).resolves.toBeUndefined();
+    sent("/item/remove", { access_token: "MARK-access" });
+  });
+
+  it("passes on a refusal without the token", async () => {
+    next = { status: 400, body: { error_code: "ITEM_NOT_FOUND", error_message: "MARK" } };
+    await failure(client.removeItem("MARK-access", signal), "ITEM_NOT_FOUND");
+  });
+});

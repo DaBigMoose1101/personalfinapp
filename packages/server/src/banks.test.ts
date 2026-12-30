@@ -1,5 +1,5 @@
 // AC8 and AC10: connecting and syncing banks, with a hand-made client and clock.
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,10 +7,13 @@ import { SYNC_STATE_FILE } from "./bank-sync.ts";
 import { BankError, bankErrorMessage, createBanks, delay, type Banks } from "./banks.ts";
 import { account, fakeClient, page, snapshot, transaction } from "./fake-plaid.ts";
 import { PlaidError, type LinkResult } from "./plaid-client.ts";
-import { PLAID_ITEMS_FILE, type PlaidItem } from "./plaid-files.ts";
+import { plaidItemsFile, plaidSlotsFile, type PlaidItem } from "./plaid-files.ts";
 import { enqueue } from "./queue.ts";
 import { DataFileError, readDataFile, writeDataFile } from "./storage.ts";
 
+const PLAID_ITEMS_FILE = plaidItemsFile("plaid-items.sandbox.json");
+const SLOTS_FILE = plaidSlotsFile("plaid-slots.production.json");
+const PRODUCTION_ITEMS = plaidItemsFile("plaid-items.production.json");
 const BUSY = "The app is already working on your banks. Wait until it finishes.";
 const NOT_CONNECTED = "The bank wasn't connected.";
 const done: LinkResult = { status: "done", publicToken: "public-MARK", institutionId: "ins_1", institution: "Platypus" };
@@ -53,12 +56,14 @@ const wait = (ms: number, signal: AbortSignal) => {
 };
 const release = () => held.splice(0).forEach((resolve) => resolve());
 
-async function open(options: { setup?: string } = {}): Promise<Banks> {
+async function open(options: { setup?: string; production?: boolean } = {}): Promise<Banks> {
   const banks = await createBanks({
     client: options.setup === undefined ? client : null,
     setup: options.setup ?? null,
     dir,
     configDir,
+    itemsFile: options.production ? PRODUCTION_ITEMS.name : PLAID_ITEMS_FILE.name,
+    slotsFile: options.production ? SLOTS_FILE.name : null,
     now: () => new Date(clock),
     wait,
   });
@@ -115,7 +120,7 @@ describe("createBanks", () => {
     const banks = await open();
     const state = banks.state();
     expect(state).toStrictEqual({
-      status: "idle", setup: null, linkUrl: null, signInBankId: null, error: null,
+      status: "idle", setup: null, linkUrl: null, signInBankId: null, error: null, slots: null,
       banks: [
         { id: "item-1", name: "Bank 1", syncedAt: null, skippedAccounts: 0, error: null, needsSignIn: false },
         { id: "item-2", name: "Bank 2", syncedAt: "2026-03-01T00:00:00.000Z", skippedAccounts: 2, error: null, needsSignIn: false },
@@ -141,7 +146,7 @@ describe("createBanks", () => {
   it.each(["items", "sync state"])("reports a damaged %s file and never overwrites it", async (which) => {
     const path = which === "items" ? join(configDir, PLAID_ITEMS_FILE.name) : join(dir, "sync-state.json");
     await mkdir(join(path, ".."), { recursive: true });
-    await writeFile(path, "damaged");
+    await writeFile(path, "damaged", { mode: 0o600 });
     const banks = await open();
     expect(banks.state().setup).toBe(`${which === "items" ? PLAID_ITEMS_FILE.name : "sync-state.json"} is damaged: not valid JSON`);
     expect((await error(() => banks.connect()))?.status).toBe(409);
@@ -262,15 +267,21 @@ describe("connect", () => {
     expect(banks.state().error).toBe(NOT_CONNECTED);
   });
 
-  it("does not exchange for a bank already connected", async () => {
+  it("exchanges for a bank already connected only to remove it, saving nothing", async () => {
     await seed(item(1));
+    const before = await readFile(join(configDir, PLAID_ITEMS_FILE.name), "utf8");
     client.linkResult.mockResolvedValue(done);
+    client.exchange.mockResolvedValue({ itemId: "item-9", accessToken: "access-MARK-9" });
     const banks = await open();
     await banks.connect();
     await idle(banks);
     expect(banks.state().error).toBe("That bank is already connected.");
-    expect(client.exchange).not.toHaveBeenCalled();
+    expect(client.exchange).toHaveBeenCalledWith("public-MARK", expect.anything());
+    expect(client.removeItem.mock.calls.map((c) => c[0])).toEqual(["access-MARK-9"]);
     expect(banks.state().banks).toHaveLength(1);
+    expect(await readFile(join(configDir, PLAID_ITEMS_FILE.name), "utf8")).toBe(before);
+    expect(client.accounts).not.toHaveBeenCalled();
+    expect(await snapshot(dir)).toEqual({});
   });
 
   it("connects a second bank without an institution id", async () => {
@@ -804,5 +815,307 @@ describe("signIn", () => {
     await refused(banks, "item-2", 409, "That bank doesn't need a new sign-in.");
     expect(banks.state().status).toBe("idle");
     expect(client.createSignInLink).not.toHaveBeenCalled();
+  });
+});
+
+const SLOT_LOST = "The bank was connected, but its connection slot couldn't be recorded.";
+const STILL = "Plaid may still have access to this bank. Remove it at my.plaid.com.";
+const AT = "2026-04-01T00:00:02.000Z";
+const slotsText = () => readFile(join(configDir, SLOTS_FILE.name), "utf8");
+const storedSlots = () => readDataFile(configDir, SLOTS_FILE);
+const used = (banks: Banks) => banks.state().slots?.used;
+
+async function connectProduction(banks: Banks) {
+  await banks.connect();
+  await idle(banks);
+}
+/** Puts a directory where a config file would be written. */
+const block = (name: string) => mkdir(join(configDir, name), { recursive: true, mode: 0o700 });
+
+describe("connection slots", () => {
+  beforeEach(() => {
+    client.linkResult.mockResolvedValue(done);
+  });
+
+  it("are not counted in the sandbox", async () => {
+    const banks = await open();
+    expect(banks.state().slots).toBeNull();
+    await connectProduction(banks);
+    expect(banks.state().slots).toBeNull();
+    expect(Object.keys(await snapshot(configDir))).toEqual([PLAID_ITEMS_FILE.name]);
+  });
+
+  it("records one before the exchange, for the user only", async () => {
+    const banks = await open({ production: true });
+    expect(banks.state().slots).toStrictEqual({ used: 0, limit: 10 });
+    let atExchange: unknown;
+    client.exchange.mockImplementation(async () => {
+      atExchange = await storedSlots();
+      return { itemId: "item-1", accessToken: "access-MARK-1" };
+    });
+    await connectProduction(banks);
+    expect(atExchange).toEqual([{ usedAt: AT, institution: "Platypus" }]);
+    expect(await storedSlots()).toEqual(atExchange);
+    expect((await stat(join(configDir, SLOTS_FILE.name))).mode & 0o777).toBe(0o600);
+    expect(await slotsText()).not.toContain("MARK");
+    expect(banks.state()).toMatchObject({ error: null, slots: { used: 1, limit: 10 } });
+    expect(client.removeItem).not.toHaveBeenCalled();
+  });
+
+  it("appends to the earlier ones", async () => {
+    const old = { usedAt: "2025-01-01T00:00:00.000Z", institution: "Old" };
+    await writeDataFile(configDir, SLOTS_FILE, [old]);
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    expect(await storedSlots()).toEqual([old, { usedAt: AT, institution: "Platypus" }]);
+    expect(used(banks)).toBe(2);
+  });
+
+  it("counts at least the connected banks", async () => {
+    await writeDataFile(configDir, PRODUCTION_ITEMS, [item(1), item(2)]);
+    expect(used(await open({ production: true }))).toBe(2);
+  });
+
+  it("survives a restart and deletion of the items file", async () => {
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    await banks.close();
+    expect(used(await open({ production: true }))).toBe(1);
+    await rm(join(configDir, PRODUCTION_ITEMS.name));
+    const again = await open({ production: true });
+    expect(again.state().banks).toEqual([]);
+    expect(used(again)).toBe(1);
+  });
+
+  it("records one for a duplicate bank", async () => {
+    await writeDataFile(configDir, PRODUCTION_ITEMS, [item(1)]);
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    expect(await storedSlots()).toHaveLength(1);
+    expect(banks.state().error).toBe("That bank is already connected.");
+    expect(client.removeItem.mock.calls.map((c) => c[0])).toEqual(["access-MARK-1"]);
+  });
+
+  it("records one when the exchange fails, without removing anything", async () => {
+    client.exchange.mockRejectedValue(new PlaidError("UNREACHABLE"));
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    expect(await storedSlots()).toHaveLength(1);
+    expect(banks.state()).toMatchObject({ error: "Couldn't reach Plaid. Try again.", banks: [], slots: { used: 1 } });
+    expect(client.removeItem).not.toHaveBeenCalled();
+  });
+
+  it("records one when the save fails, and removes the Item", async () => {
+    const banks = await open({ production: true });
+    await block(PRODUCTION_ITEMS.name);
+    await connectProduction(banks);
+    expect(await storedSlots()).toHaveLength(1);
+    expect(banks.state()).toMatchObject({ error: "Couldn't save the bank's data.", banks: [], slots: { used: 1 } });
+    expect(client.removeItem.mock.calls.map((c) => c[0])).toEqual(["access-MARK-1"]);
+    expect(client.accounts).not.toHaveBeenCalled();
+  });
+
+  it.each([["ended"], ["waiting"]] as const)("records none when the link is %s until the end", async (status) => {
+    client.linkResult.mockResolvedValue({ status });
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    expect(used(banks)).toBe(0);
+    expect(await snapshot(configDir)).toEqual({});
+  });
+
+  it("records none for a cancel", async () => {
+    hold = true;
+    const banks = await open({ production: true });
+    await banks.connect();
+    banks.cancel();
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(used(banks)).toBe(0);
+    expect(await snapshot(configDir)).toEqual({});
+  });
+
+  it("records none for a renewal", async () => {
+    await writeDataFile(configDir, PRODUCTION_ITEMS, [item(1)]);
+    client.needsSignIn.mockResolvedValueOnce(true);
+    const banks = await open({ production: true });
+    banks.sync({ refresh: false });
+    await idle(banks);
+    await banks.signIn("item-1");
+    await idle(banks);
+    expect(client.linkResult).toHaveBeenCalled();
+    expect(Object.keys(await snapshot(configDir))).toEqual([PRODUCTION_ITEMS.name]);
+    expect(client.exchange).not.toHaveBeenCalled();
+    expect(client.removeItem).not.toHaveBeenCalled();
+  });
+
+  it("connects anyway when the slot can't be written, and says so", async () => {
+    const banks = await open({ production: true });
+    await block(SLOTS_FILE.name);
+    await connectProduction(banks);
+    expect(banks.state()).toMatchObject({ status: "idle", error: SLOT_LOST, banks: [{ name: "Platypus" }], slots: { used: 1 } });
+    expect(await readDataFile(configDir, PRODUCTION_ITEMS)).toHaveLength(1);
+    expect(client.accounts).toHaveBeenCalled();
+  });
+
+  // The config directory can be read but not written, so the read succeeds and the write fails.
+  it.skipIf(process.getuid?.() === 0)("counts a slot once when only its write fails, and stores it once later", async () => {
+    await mkdir(configDir, { recursive: true });
+    const banks = await open({ production: true });
+    client.exchange.mockRejectedValue(new PlaidError(null));
+    await chmod(configDir, 0o500);
+    try {
+      await connectProduction(banks);
+    } finally {
+      await chmod(configDir, 0o700);
+    }
+    expect(used(banks)).toBe(1);
+    expect(await snapshot(configDir)).toEqual({});
+    await connectProduction(banks);
+    expect(used(banks)).toBe(2);
+    expect(await storedSlots()).toHaveLength(2);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("still connects and counts one slot when the write fails after a good read", async () => {
+    await mkdir(configDir, { recursive: true });
+    const banks = await open({ production: true });
+    client.exchange.mockImplementation(async () => {
+      await chmod(configDir, 0o700);
+      return { itemId: "item-1", accessToken: "access-MARK-1" };
+    });
+    await chmod(configDir, 0o500);
+    try {
+      await connectProduction(banks);
+    } finally {
+      await chmod(configDir, 0o700);
+    }
+    expect(banks.state()).toMatchObject({ error: SLOT_LOST, banks: [{ name: "Platypus" }], slots: { used: 1 } });
+  });
+
+  it("never overwrites a slots file damaged while running, and keeps counting", async () => {
+    const banks = await open({ production: true });
+    await mkdir(configDir, { recursive: true });
+    await writeFile(join(configDir, SLOTS_FILE.name), "damaged", { mode: 0o600 });
+    client.exchange.mockRejectedValue(new PlaidError(null));
+    await connectProduction(banks);
+    expect(await slotsText()).toBe("damaged");
+    expect(used(banks)).toBe(1);
+    await connectProduction(banks);
+    expect(used(banks)).toBe(2);
+  });
+
+  it("writes the unrecorded slot with the next one", async () => {
+    client.exchange.mockRejectedValue(new PlaidError(null));
+    const banks = await open({ production: true });
+    await block(SLOTS_FILE.name);
+    await connectProduction(banks);
+    await rm(join(configDir, SLOTS_FILE.name), { recursive: true });
+    await connectProduction(banks);
+    expect(await storedSlots()).toHaveLength(2);
+    expect(used(banks)).toBe(2);
+  });
+
+  it("lets a later error replace the slot error", async () => {
+    await writeDataFile(configDir, PRODUCTION_ITEMS, [item(1)]);
+    const banks = await open({ production: true });
+    await block(SLOTS_FILE.name);
+    await connectProduction(banks);
+    expect(banks.state().error).toBe("That bank is already connected.");
+  });
+});
+
+describe("removing an Item that isn't kept", () => {
+  beforeEach(() => {
+    client.linkResult.mockResolvedValue(done);
+  });
+
+  it.each(["exchange", "removal"])("points to my.plaid.com when a duplicate's %s fails", async (which) => {
+    await seed(item(1));
+    if (which === "exchange") client.exchange.mockRejectedValue(new PlaidError("UNREACHABLE"));
+    else client.removeItem.mockRejectedValue(new Error("MARK"));
+    const banks = await open();
+    await connectProduction(banks);
+    expect(banks.state()).toMatchObject({ status: "idle", error: STILL, banks: [{ id: "item-1" }] });
+    expect(client.removeItem).toHaveBeenCalledTimes(which === "exchange" ? 0 : 1);
+  });
+
+  it("points to my.plaid.com when a failed save can't be undone", async () => {
+    client.removeItem.mockRejectedValue(new PlaidError("UNREACHABLE"));
+    const banks = await open();
+    await block(PLAID_ITEMS_FILE.name);
+    await connectProduction(banks);
+    expect(banks.state()).toMatchObject({ error: STILL, banks: [] });
+  });
+
+  it.each(["duplicate", "failed save"])("is not stopped by close() after a %s", async (how) => {
+    if (how === "duplicate") await seed(item(1));
+    let finish!: () => void;
+    let signal: AbortSignal | undefined;
+    client.removeItem.mockImplementation((_token, s) => {
+      signal = s;
+      return new Promise<void>((resolve) => (finish = resolve));
+    });
+    const banks = await open();
+    if (how === "failed save") await block(PLAID_ITEMS_FILE.name);
+    await banks.connect();
+    await vi.waitFor(() => expect(client.removeItem).toHaveBeenCalled());
+    expect(banks.cancel()).toMatchObject({ status: "syncing", linkUrl: null });
+    let closed = false;
+    const closing = banks.close().then(() => (closed = true));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(signal?.aborted).toBe(false);
+    expect(closed).toBe(false);
+    finish();
+    await closing;
+  });
+
+  it("is not asked for on an ordinary connect or sync", async () => {
+    const banks = await open({ production: true });
+    await connectProduction(banks);
+    banks.sync({ refresh: true });
+    await idle(banks);
+    expect(client.removeItem).not.toHaveBeenCalled();
+  });
+});
+
+describe("unusable secret files", () => {
+  const sets = [
+    ["sandbox items", false, PLAID_ITEMS_FILE.name],
+    ["production items", true, PRODUCTION_ITEMS.name],
+    ["production slots", true, SLOTS_FILE.name],
+  ] as const;
+
+  async function refused(banks: Banks, path: string, content: string, mode: number) {
+    for (const work of [() => banks.connect(), () => banks.sync({ refresh: true }), () => banks.signIn("item-1")]) {
+      expect((await error(work))?.status).toBe(409);
+    }
+    for (const fn of Object.values(client)) expect(fn).not.toHaveBeenCalled();
+    expect(await readFile(path, "utf8")).toBe(content);
+    expect((await stat(path)).mode & 0o777).toBe(mode);
+  }
+
+  it.each(sets)("are refused when others can read the %s file", async (_n, production, name) => {
+    await mkdir(configDir, { recursive: true });
+    const path = join(configDir, name);
+    await writeFile(path, "[]");
+    await chmod(path, 0o644);
+    const banks = await open({ production });
+    expect(banks.state().setup).toBe(`Other users can read ~/.config/personalfinapp/${name}. Run chmod 600 on it, then restart the app.`);
+    await refused(banks, path, "[]", 0o644);
+  });
+
+  it.each(sets)("are refused when the %s file is damaged", async (_n, production, name) => {
+    await mkdir(configDir, { recursive: true });
+    const path = join(configDir, name);
+    await writeFile(path, "damaged", { mode: 0o600 });
+    const banks = await open({ production });
+    expect(banks.state().setup).toBe(`${name} is damaged: not valid JSON`);
+    await refused(banks, path, "damaged", 0o600);
+  });
+
+  it("ignores the other set's files", async () => {
+    await mkdir(configDir, { recursive: true });
+    await writeFile(join(configDir, SLOTS_FILE.name), "damaged", { mode: 0o600 });
+    await writeFile(join(configDir, PRODUCTION_ITEMS.name), "damaged", { mode: 0o600 });
+    expect((await open()).state().setup).toBeNull();
   });
 });

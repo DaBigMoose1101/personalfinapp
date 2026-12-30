@@ -26,11 +26,11 @@ export function parsePort(value: string | undefined): number {
 }
 
 /**
- * Reads the FINAPP_DATA_SET setting. undefined or "" is "sample"; "sample" is "sample"; "sandbox"
- * is "sandbox". Anything else (no trimming, case matters) throws
- * RangeError("FINAPP_DATA_SET must be sample or sandbox").
+ * Reads the FINAPP_DATA_SET setting. undefined or "" is "sample"; "sample", "sandbox" and
+ * "production" are themselves. Anything else (no trimming, case matters) throws
+ * RangeError("FINAPP_DATA_SET must be sample, sandbox or production").
  */
-export function parseDataSet(value: string | undefined): "sample" | "sandbox" {
+export function parseDataSet(value: string | undefined): "sample" | "sandbox" | "production" {
   if (value === undefined || value === "") {
     return "sample";
   }
@@ -43,7 +43,11 @@ export function parseDataSet(value: string | undefined): "sample" | "sandbox" {
     return "sandbox";
   }
 
-  throw new RangeError("FINAPP_DATA_SET must be sample or sandbox");
+  if (value === "production") {
+    return "production";
+  }
+
+  throw new RangeError("FINAPP_DATA_SET must be sample, sandbox or production");
 }
 
 export { resolveDataDir } from "@finapp/shared/data-dir";

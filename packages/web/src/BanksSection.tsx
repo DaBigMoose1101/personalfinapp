@@ -1,6 +1,6 @@
-// The "Banks" section: connecting a Plaid sandbox bank and syncing.
-import type { ConnectedBank } from "@finapp/shared/banks";
-import { useRef, type ReactElement } from "react";
+// The "Banks" section: connecting a bank through Plaid and syncing.
+import type { ConnectedBank, SlotUse } from "@finapp/shared/banks";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { useBanks } from "./banks.ts";
 import { formatDateTime } from "./format.ts";
 
@@ -71,21 +71,141 @@ export function BankRow({
 }
 
 /**
+ * How many of Plaid's permanent slots are used. A fragment of:
+ * - <p className="note"> with exactly "<used> of <limit> connection slots used." as ONE text node
+ *   (a template string), for example "0 of 10 connection slots used.";
+ * - only when used >= limit: <p className="note">Plaid will refuse another bank unless you have
+ *   upgraded your plan.</p> (one line of text, single spaces).
+ */
+export function SlotCount({ slots }: { slots: SlotUse }): ReactElement {
+  return (
+    <>
+      <p className="note">
+        {`${slots.used} of ${slots.limit} connection slots used.`}
+      </p>
+      {slots.used >= slots.limit && (
+        <p className="note">Plaid will refuse another bank unless you have upgraded your plan.</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The warning before a slot is spent. <div className="bank-confirm" role="group"
+ * aria-labelledby="bank-confirm-heading"> with, in order:
+ * - <h3 id="bank-confirm-heading" tabIndex={-1}>Before you connect</h3>, focused once when the
+ *   block appears (useRef and useEffect with [] dependencies);
+ * - three <p>, each one line of text exactly:
+ *   "Connecting a bank uses one slot for good. Removing the bank later doesn't give it back."
+ *   "Don't pick a bank that is already connected: it would use a slot and be refused."
+ *   "The app asks for up to 730 days of history. This can't be changed later, and older
+ *   transactions can take a while to arrive." (single space between the sentences);
+ * - <div className="bank-actions"> with <button type="button">Use a slot and continue</button>
+ *   (onContinue) and <button type="button">Not now</button> (onCancel).
+ * Calls nothing by itself.
+ */
+export function ConnectConfirm({
+  onContinue,
+  onCancel,
+}: {
+  onContinue: () => void;
+  onCancel: () => void;
+}): ReactElement {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  return (
+    <div className="bank-confirm" role="group" aria-labelledby="bank-confirm-heading">
+      <h3 id="bank-confirm-heading" tabIndex={-1} ref={headingRef}>
+        Before you connect
+      </h3>
+      <p>Connecting a bank uses one slot for good. Removing the bank later doesn't give it back.</p>
+      <p>Don't pick a bank that is already connected: it would use a slot and be refused.</p>
+      <p>
+        The app asks for up to 730 days of history. This can't be changed later, and older
+        transactions can take a while to arrive.
+      </p>
+      <div className="bank-actions">
+        <button type="button" onClick={onContinue}>
+          Use a slot and continue
+        </button>
+        <button type="button" onClick={onCancel}>
+          Not now
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The open Plaid page. <div className="bank-link"> with, in order:
+ * - only when signInName is not null: <p>{`Sign in to ${signInName} on Plaid's page.`}</p>;
+ * - <a href={url} target="_blank" rel="noopener noreferrer">Continue to Plaid</a>;
+ * - <p>Finish in the Plaid tab, then come back here.</p>;
+ * - only when warnStay: <p>After you sign in at Plaid, don't press Cancel or stop the app until the
+ *   bank appears here.</p> (one line of text, single spaces);
+ * - <button type="button">Cancel</button> (onCancel).
+ * signInName is bank text: only ever a React child, never HTML.
+ */
+export function BankLink({
+  url,
+  signInName,
+  warnStay,
+  onCancel,
+}: {
+  url: string;
+  signInName: string | null;
+  warnStay: boolean;
+  onCancel: () => void;
+}): ReactElement {
+  return (
+    <div className="bank-link">
+      {signInName != null && (
+        <p>{`Sign in to ${signInName} on Plaid's page.`}</p>
+      )}
+      <a href={url} target="_blank" rel="noopener noreferrer">
+        Continue to Plaid
+      </a>
+      <p>Finish in the Plaid tab, then come back here.</p>
+      {warnStay && (
+        <p>
+          After you sign in at Plaid, don't press Cancel or stop the app until the
+          bank appears here.
+        </p>
+      )}
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+/**
  * <section className="banks" aria-labelledby="banks-heading"> with, in order:
  * - <h2 id="banks-heading">Banks</h2>
  * - from {banks, problem, connect, cancel, sync, signIn} = useBanks(token, onLocked, revision);
  *   while banks is null only the heading and the problem alert are shown.
  * - when banks.setup: <p className="banks-setup">{banks.setup}</p> and no buttons at all (no
- *   "Sign in again" either).
- *   Else <div className="bank-actions"> with <button type="button">Connect a bank</button> and, only
- *   when banks.banks has an item, <button type="button">Sync</button>. Both have
+ *   "Sign in again", no slot count, no confirm block).
+ *   Else, when banks.slots: <SlotCount slots={banks.slots} />; then <div className="bank-actions">
+ *   with <button type="button">Connect a bank</button> (it has the ref connectButtonRef) and,
+ *   only when banks.banks has an item, <button type="button">Sync</button>. Both have
  *   aria-disabled={banks.status !== "idle"} (never the `disabled` attribute) and their click does
  *   nothing while not idle.
- * - when banks.linkUrl: <div className="bank-link"> with, first, only when banks.signInBankId is not
- *   null, <p>{`Sign in to ${name} on Plaid's page.`}</p> (name is that bank's in banks.banks);
- *   then <a href={banks.linkUrl} target="_blank" rel="noopener noreferrer">Continue to Plaid</a>,
- *   <p>Finish in the Plaid tab, then come back here.</p> and <button type="button">Cancel</button>
- *   (calls cancel(), and focuses the "Connect a bank" button through a ref, since this button goes).
+ *   "Connect a bank": with banks.slots null, calls connect(). With slots set it sends nothing and
+ *   sets the state `confirming` (useState(false)) to true. "Sync" sets confirming false and calls
+ *   sync().
+ * - when confirming, banks.setup is null, banks.slots is set and banks.status is "idle":
+ *   <ConnectConfirm onContinue={...} onCancel={...} />. onContinue: setConfirming(false),
+ *   connect() (once), and focus connectButtonRef.current. onCancel: setConfirming(false) and focus
+ *   connectButtonRef.current; no request.
+ * - when banks.linkUrl: <BankLink url={banks.linkUrl} signInName={name or null}
+ *   warnStay={banks.slots != null && banks.signInBankId == null} onCancel={...} />, where
+ *   signInName is the name in banks.banks of the bank with id banks.signInBankId (null when
+ *   signInBankId is null) and onCancel calls cancel() and focuses connectButtonRef.current.
  * - when banks.status is "syncing": <p role="status">Syncing...</p>
  * - <p role="alert" className="banks-error"> for banks.error, and one for `problem`, each only when
  *   not null.
@@ -104,6 +224,7 @@ export function BanksSection({
 }): ReactElement {
   const { banks, problem, connect, cancel, sync, signIn } = useBanks(token, onLocked, revision);
   const connectButtonRef = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState(false);
 
   return (
     <section className="banks" aria-labelledby="banks-heading">
@@ -115,53 +236,69 @@ export function BanksSection({
         <p className="banks-setup">{banks.setup}</p>
       )}
       {banks != null && banks.setup == null && (
-        <div className="bank-actions">
-          <button
-            type="button"
-            ref={connectButtonRef}
-            aria-disabled={banks.status !== "idle"}
-            onClick={() => {
-              if (banks.status === "idle") connect();
-            }}
-          >
-            Connect a bank
-          </button>
-          {banks.banks.length > 0 && (
+        <>
+          {banks.slots != null && <SlotCount slots={banks.slots} />}
+          <div className="bank-actions">
             <button
               type="button"
+              ref={connectButtonRef}
               aria-disabled={banks.status !== "idle"}
               onClick={() => {
-                if (banks.status === "idle") sync();
+                if (banks.status === "idle") {
+                  if (banks.slots == null) {
+                    connect();
+                  } else {
+                    setConfirming(true);
+                  }
+                }
               }}
             >
-              Sync
+              Connect a bank
             </button>
-          )}
-        </div>
+            {banks.banks.length > 0 && (
+              <button
+                type="button"
+                aria-disabled={banks.status !== "idle"}
+                onClick={() => {
+                  if (banks.status === "idle") {
+                    setConfirming(false);
+                    sync();
+                  }
+                }}
+              >
+                Sync
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {banks != null && confirming && banks.setup == null && banks.slots != null && banks.status === "idle" && (
+        <ConnectConfirm
+          onContinue={() => {
+            setConfirming(false);
+            connect();
+            connectButtonRef.current?.focus();
+          }}
+          onCancel={() => {
+            setConfirming(false);
+            connectButtonRef.current?.focus();
+          }}
+        />
       )}
       {banks != null && banks.linkUrl != null && (
-        <div className="bank-link">
-          {banks.signInBankId != null && (
-            <p>
-              {`Sign in to ${
-                banks.banks.find((b) => b.id === banks.signInBankId)!.name
-              } on Plaid's page.`}
-            </p>
-          )}
-          <a href={banks.linkUrl} target="_blank" rel="noopener noreferrer">
-            Continue to Plaid
-          </a>
-          <p>Finish in the Plaid tab, then come back here.</p>
-          <button
-            type="button"
-            onClick={() => {
-              cancel();
-              connectButtonRef.current?.focus();
-            }}
-          >
-            Cancel
-          </button>
-        </div>
+        <BankLink
+          url={banks.linkUrl}
+          signInName={
+            banks.signInBankId != null
+              ? banks.banks.find((b) => b.id === banks.signInBankId)?.name ?? null
+              : null
+          }
+          warnStay={banks.slots != null && banks.signInBankId == null}
+          onCancel={() => {
+            cancel();
+            connectButtonRef.current?.focus();
+          }}
+        />
       )}
       {banks != null && banks.status === "syncing" && (
         <p role="status">Syncing...</p>

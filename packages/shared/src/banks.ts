@@ -23,4 +23,8 @@ export type BankState = {
   signInBankId: string | null;
   banks: ConnectedBank[];
   error: string | null;
+  /** Plaid's permanent connection slots, or null where they are not counted (the sandbox). */
+  slots: SlotUse | null;
 };
+
+export type SlotUse = { used: number; limit: 10 };

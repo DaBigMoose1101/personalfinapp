@@ -22,7 +22,6 @@ export const AGENT_TOOL_NAMES = [
   "get_metrics",
   "export_data",
   "get_bank_connections",
-  "request_bank_sign_in",
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

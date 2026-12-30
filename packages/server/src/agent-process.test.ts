@@ -40,7 +40,7 @@ const NEAR_MISSES = [
   undefined, "", "Bash", "Read", "get_accounts", "mcp__personalfinapp__", "mcp__personalfinapp__get_accounts2",
   "mcp__personalfinapp2__get_accounts", "MCP__personalfinapp__get_accounts", "mcp__Personalfinapp__get_accounts",
   "mcp__personalfinapp__Get_Accounts", " mcp__personalfinapp__get_accounts", "mcp__personalfinapp__get_accounts\n",
-  "mcp__other__get_accounts", "mcp__personalfinapp__constructor", "mcp__personalfinapp__toString",
+  "mcp__personalfinapp__request_bank_sign_in", "mcp__other__get_accounts", "mcp__personalfinapp__constructor", "mcp__personalfinapp__toString",
 ];
 
 const OPTIONS: PermissionOption[] = [

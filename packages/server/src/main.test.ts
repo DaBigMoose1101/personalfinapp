@@ -290,9 +290,39 @@ describe("main", () => {
   });
 
   it("reports an invalid FINAPP_DATA_SET", async () => {
-    const { out, exit } = run(built, String(await freePort()), dataDir(built), { FINAPP_DATA_SET: "production" });
+    const { out, exit } = run(built, String(await freePort()), dataDir(built), { FINAPP_DATA_SET: "Production" });
     expect(await exit).toBe(1);
-    expect(out.stderr).toBe("FINAPP_DATA_SET must be sample or sandbox\n");
+    expect(out.stderr).toBe("FINAPP_DATA_SET must be sample, sandbox or production\n");
     expect(out.stdout).toBe("");
   });
+
+  // A fetch that only complains, so that no run here can reach Plaid.
+  const NO_FETCH = "--import=data:text/javascript,globalThis.fetch=async()=>{process.stderr.write('FETCH');throw(1)}";
+
+  it.each([["without keys", null], ["with keys", "PLAID_CLIENT_ID=MARK-id\nPLAID_PRODUCTION_SECRET=MARK-secret\n"]])(
+    "starts in production %s and no banks, showing no key",
+    async (_name, keys) => {
+      await rm(dataDir(built), { recursive: true, force: true });
+      const config = join(built, "home", ".config", "personalfinapp");
+      await mkdir(config, { recursive: true });
+      if (keys !== null) await writeFile(join(config, ".env"), keys, { mode: 0o600 });
+      try {
+        const app = await start({ FINAPP_DATA_SET: "production", NODE_OPTIONS: NO_FETCH });
+        const overview = await app.get("/api/overview");
+        const banks = await app.get("/api/banks");
+        expect(JSON.parse(overview.text)).toMatchObject({ dataSet: "production", accounts: [] });
+        expect(JSON.parse(banks.text)).toMatchObject({
+          banks: [], slots: { used: 0, limit: 10 },
+          setup: keys === null ? "Add PLAID_CLIENT_ID and PLAID_PRODUCTION_SECRET to ~/.config/personalfinapp/.env, then restart the app." : null,
+        });
+        app.child.kill("SIGTERM");
+        expect(await app.exit).toBe(0);
+        expect(app.out.stderr).toBe("");
+        expect(overview.text + banks.text + app.out.stdout).not.toContain("MARK");
+      } finally {
+        await rm(join(built, "home"), { recursive: true, force: true });
+        await rm(dataDir(built), { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -41,7 +41,7 @@ export interface Overview {
   /** Goes up with every change the app makes; see GET /api/revision. */
   revision: number;
   /** Which data set this is. */
-  dataSet: "sample" | "sandbox";
+  dataSet: "sample" | "sandbox" | "production";
   accounts: Account[];
   transactions: OverviewTransaction[];
   cashFlow: MonthlyCashFlow[];

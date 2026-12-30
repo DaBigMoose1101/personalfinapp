@@ -20,7 +20,7 @@ npm test      # type check, then run the tests
 
 Run `npm run sample-data` first, then `npm start`, and open the full link it prints, including
 the part after `#`. The link changes at each launch and gives access to the data, so don't share
-it. It shows the sample set unless you choose the Plaid sandbox (below).
+it. It shows the sample set unless you choose the Plaid sandbox or your real banks (below).
 
 The server listens only on this computer, at `http://127.0.0.1:4827` by default. Set
 `FINAPP_PORT` to a number from 1024 to 65535 to use another port, for example
@@ -79,14 +79,72 @@ When a bank's login expires, the next sync (at launch or with "Sync") marks that
 stopped, with the same accounts, labels and history; new transactions may arrive at the next
 sync. To try it, Plaid's sandbox can expire a login with `/sandbox/item/reset_login`.
 
-Your agent can tell you which banks need it (`get_bank_connections`) and, when you ask, get you
-the sign-in link (`request_bank_sign_in`). It can't connect a bank, cancel or sync, and never
-asks for your bank username, password or codes. The link is a temporary Plaid page address, not
-a key or token, but it goes to your AI provider like anything else a tool returns.
+Your agent can tell you which banks need it (`get_bank_connections`), but only you can do it, in
+the dashboard.
 
-Not yet possible: disconnecting a bank, or connecting a second login at the same bank. To start
-over, stop the app, then delete both the `sandbox` folder in the data directory and
-`plaid-items.sandbox.json`.
+Not yet possible: disconnecting a bank, or connecting a second login at the same bank.
+
+#### Start over
+
+1. Revoke the app's access at [my.plaid.com](https://my.plaid.com) **before** deleting anything.
+   The items file holds the only copy of each access token, and deleting it doesn't end Plaid's
+   access.
+2. Stop the app, then delete both the data set's folder in the data directory (`sandbox` or
+   `production`) and its items file (`plaid-items.sandbox.json` or `plaid-items.production.json`).
+
+In production, the slots you used don't come back. Keep `plaid-slots.production.json`, so the app
+keeps counting them.
+
+### Connect your real banks (Plaid production)
+
+Read [docs/security-check.md](docs/security-check.md) first, including the risks it lists.
+
+1. Try the sandbox above first, including signing in again.
+2. Get a Plaid Trial plan at [dashboard.plaid.com/trial-plan](https://dashboard.plaid.com/trial-plan)
+   (Plaid offers it to new teams in the US and Canada). It allows **10 bank connections in total,
+   for good**: removing a bank doesn't give its slot back.
+3. Add your production secret to `~/.config/personalfinapp/.env`, beside the sandbox one:
+
+   ```
+   PLAID_PRODUCTION_SECRET=your-production-secret
+   ```
+
+4. Run `FINAPP_DATA_SET=production npm start` and open the link it prints.
+
+Before each new connection the dashboard says that it uses a slot, and it shows how many are used.
+That is the app's own count: it can miss a connection finished at Plaid just before you cancelled
+or stopped the app, or one made outside the app. Plaid's dashboard has the true count. After
+signing in on Plaid's page, don't press Cancel or stop the app until the bank appears. Don't pick
+a bank that is already connected.
+
+The app asks for up to 730 days of history, which can't be changed later; a bank may supply less.
+The first sync waits about a minute, and older transactions arrive over later syncs.
+
+On a paid Plaid plan, "Sync" may be billed, because it asks Plaid to check the bank again, and
+each connected bank may carry a monthly charge.
+
+Your production files:
+
+- `~/.config/personalfinapp/plaid-items.production.json`: the access tokens, in plain text.
+- `~/.config/personalfinapp/plaid-slots.production.json`: when each slot was used and for which
+  bank. No tokens.
+- `~/.local/share/personalfinapp/production/`: your accounts, transactions, debts and labels, in
+  plain text.
+
+The app refuses to use the items or slots file if other users can read it.
+
+### What the AI can see
+
+The AI has no access to your bank accounts. It reads only what the app has already saved: what the
+server pulled from Plaid and what you imported or entered. It gets no key, token, bank login or
+Plaid link, and no tool of the app contacts Plaid or changes a bank connection.
+
+Whatever it looks up is sent to your AI provider, and in production that is your real data: account
+names and balances, transactions with merchants and amounts, debts, your budgets and goals, bank
+names and when each last synced.
+
+This holds for the app's chat and its tools. An agent you start yourself in a terminal outside the
+`agent/` folder can use its own shell or file tools to read your files, including the token file.
 
 ### Label your spending
 
@@ -255,7 +313,7 @@ Limits:
 - OFX, QFX and Excel files can't be imported, and you can't import into a Plaid or sample account.
 - The file itself isn't kept.
 
-Imports go into the data set in use (sample or sandbox). `npm run sample-data` deletes your imports
+Imports go into the data set in use. `npm run sample-data` deletes your imports
 from the sample set. Claude can read imported transactions like any others, and what it looks up is
 sent to Anthropic. It can't import or remove anything.
 
@@ -268,7 +326,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 ### Chat in the dashboard
 
 Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's twenty-two tools (listed below): it has no shell, can't read or
+your first message, with only the app's twenty-one tools (listed below): it has no shell, can't read or
 write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
 ends an answer, and "New chat" starts over.
 
@@ -290,14 +348,14 @@ A message that starts with "/" is sent as ordinary text rather than run as a com
 
 ### Ask an agent about your finances
 
-The app has an MCP server with twenty-two tools. Thirteen only read: the categories and your earlier
+The app has an MCP server with twenty-one tools. Thirteen only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
 for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
 where you could cut costs (`get_cost_cuts`), your metrics with the suggestions still waiting (`get_metrics`), and which connected banks need a
 new sign-in, as of the last sync (`get_bank_connections`).
-Nine act:
+Eight act:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
@@ -310,8 +368,6 @@ Nine act:
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
 - `export_data` writes one data set to a CSV or Excel file in the `exports` folder. The agent is
   told to do so only when you ask, and the reply it gets holds none of the data.
-- `request_bank_sign_in` gets the link to sign in again to a bank that needs it. Nothing changes
-  unless you log in on Plaid's page.
 
 The agent is told to follow what you chose before for a merchant, and otherwise to label only
 what it is sure of from what it already knows. When it is unsure, or your earlier choices for

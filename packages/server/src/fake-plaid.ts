@@ -58,6 +58,7 @@ export function fakeClient() {
     accounts: vi.fn<PlaidClient["accounts"]>(async () => [account("chk")]),
     liabilities: vi.fn<PlaidClient["liabilities"]>(async () => ({})),
     refresh: vi.fn<PlaidClient["refresh"]>(async () => {}),
+    removeItem: vi.fn<PlaidClient["removeItem"]>(async () => {}),
     transactionPage: vi.fn<PlaidClient["transactionPage"]>(async () => page({ added: [transaction("t1")] })),
   };
 }
@@ -103,4 +104,31 @@ export async function startFakePlaid(answer: (request: Seen) => Answer) {
         server.closeAllConnections();
       }),
   };
+}
+
+export type FetchedCall = { url: string; secret: string | null; body: Record<string, unknown> };
+
+/**
+ * A stand-in for global fetch that plays Plaid for one new bank, with MARK tokens. `calls` records
+ * every request; nothing leaves the process.
+ */
+export function fakePlaidFetch() {
+  const calls: FetchedCall[] = [];
+  const bodies: Record<string, unknown> = {
+    "/link/token/create": { link_token: "link-MARK", hosted_link_url: "https://secure.plaid.com/hl/new" },
+    "/link/token/get": {
+      link_sessions: [{ results: { item_add_results: [{ public_token: "public-MARK", institution: { name: "Platypus", institution_id: "ins_new" } }] } }],
+    },
+    "/item/public_token/exchange": { item_id: "item-new", access_token: "access-MARK-new" },
+    "/item/get": { item: { error: null } },
+    "/accounts/get": { accounts: [account("chk")] },
+    "/transactions/sync": page({ added: [transaction("t1")] }),
+    "/liabilities/get": { liabilities: {} },
+  };
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    calls.push({ url, secret: headers["PLAID-SECRET"] ?? null, body: JSON.parse(init.body as string) });
+    return new Response(JSON.stringify(bodies[new URL(url).pathname] ?? {}));
+  });
+  return { fetch, calls };
 }
