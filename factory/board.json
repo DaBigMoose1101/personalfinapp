@@ -335,6 +335,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "022-expenses-from-email",
+      "title": "Expenses from email",
+      "branch": "factory/022-expenses-from-email",
+      "builder": "ab7ba03ba32cb5e6a",
+      "stage": "merged",
+      "round": 7,
+      "maxRound": 7,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

@@ -114,3 +114,29 @@ Each entry says who decided, what was decided, why, and which risks were accepte
   - Untested at merge: a real email provider, and the Email section in a browser.
   - Known minor issues: some links without a scheme keep their query text, and card numbers split
     by dots aren't masked.
+
+## 022-expenses-from-email
+
+- **Rework after round 2 (2026-12-30), decided by the orchestrator under the user's
+  delegation.** All four reviews passed, but the amount check still had known gaps: a EUR total
+  followed by a line starting with a digit could pass as USD, `.45 USD` was read as $45.00, and
+  `$1 234.56` as $234.56.
+  - Why: the user asked that non-USD amounts are never recorded as USD, and a wrong amount can
+    attach to a bank transaction without review. The fixes are small.
+- **Rework after round 3 (2026-12-30), decided by the orchestrator under the user's
+  delegation.** All reviews passed, but the approver escalated: an amount without its own currency
+  marker counted as USD when a `$` appeared anywhere, so `Total 22.50 euros` with "Save $1" passed.
+  - Why: it breaks the user's rule that non-USD amounts are never recorded as USD, and the approver
+    recommended the fix. Accepted cost: a real USD receipt that shows only `Total 45.00` is refused.
+- **Rework after round 5 (2026-12-30), decided by the orchestrator under the user's
+  delegation.** All reviews passed, but the approver escalated: `AU $22.50` (with a space),
+  `COP $45,000.00`, `$500.00 pesos` and `USD` alone on the line above `22.50 kr` still passed as USD.
+  - Why: it is the same user rule, and the approver recommended the fix. Accepted cost: receipts
+    that put `$` or `USD` on a separate line from the amount are refused.
+  - Accepted as limits, to be listed in the README: a bare `$` in an email that names no other
+    currency, unlisted currency words, rare line separators, and the odd formats in `rework.md`.
+- **Merged after round 7 (2026-12-30).** All reviews passed and the approver approved, so no
+  delegated approval was needed.
+  - Untested at merge: a real inbox, and the new section in the running dashboard.
+  - Known minor issues: `$22.50 Mexican pesos` still passes as USD; "Reject" is permanent and has no
+    confirmation; a refused amount is reported as "isn't in the email" even when the agent sees it.

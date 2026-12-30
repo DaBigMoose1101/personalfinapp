@@ -1,0 +1,214 @@
+{
+  "functions": [
+    {
+      "id": "find-numbers",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "marker-before",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 3
+    },
+    {
+      "id": "marker-after",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 5
+    },
+    {
+      "id": "text-currencies",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "find-occurrences",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "mentions-refund",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "refund-mask",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "check-receipt-amount",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "candidates-for",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "settle-receipts",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "settle-labels",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "receipt-transactions",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "possible-duplicate",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "within-bank-dates",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "read-label-sources",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "receipt-lists",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "receipt-refs",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "fingerprint-of",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "check-receipt-date",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "read-receipt-state",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "commit-receipts",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "settle",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "submit-receipt",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "approve-receipt",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "reject-receipt",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "attach-receipt",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "unmatch-receipt",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "apply-receipt-change",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "mark-submitted",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "register-receipt-tools",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "receipt-note",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 3
+    },
+    {
+      "id": "receipt-details",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "receipt-suggestion",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "receipt-choice",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "receipts-section",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    }
+  ]
+}
