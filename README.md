@@ -238,7 +238,8 @@ Its limits:
   line items. Attachments can't be read.
 - Refunds are recognized by their wording, and an unclear currency is refused even if it was in US
   dollars.
-- A receipt whose amount has no `$` or `USD` next to it, such as `Total 45.00`, is refused.
+- The `$` or `USD` must be written directly with the amount, as in `$45.00` or `45.00 USD`.
+  `Total 45.00`, `45.00 $` and `USD: 45.00` are refused.
 - Grouped thousands can be misread: `1 234.56 USD` and `1'234.56 USD` are read as 234.56, and
   `$1'234.56` as 1.
 - A forecast, spending limit, cost cuts and debt payoff ignore an approved expense dated outside

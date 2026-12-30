@@ -115,6 +115,11 @@ export function findNumbers(text: string): FoundNumber[] {
  * 4. If a marker was found, and the character just before the whole marker (before the "$" and
  *    before its prefix letters "US", "CA"..., or before the code) is a minus: credit = true.
  *    When the "$" has other, ignored letters before it, check the character just before "$".
+ * 5. If the marker is "usd" or "dollar", the whitespace character of step 2 was "\n" or "\r", and
+ *    the whole marker trails a number on its own line (the text just before the marker is a digit,
+ *    or a digit and one whitespace character other than "\n" or "\r"), then the marker belongs to
+ *    that number: currency is null. "1.00 USD\n45.00" and "1.00 $\n45.00" give null;
+ *    "Total USD\n45.00" gives "usd". A "foreign" marker is kept.
  * credit from step 1 stays true even when no marker is found. Cost does not depend on the
  * length of `text`.
  */
@@ -129,7 +134,11 @@ export function markerBefore(text: string, start: number): { currency: Currency 
   }
 
   // Step 2: check for one whitespace character
+  let lineBreakSkipped = false;
   if (i > 0 && /\s/.test(text.charAt(i - 1))) {
+    if (text.charAt(i - 1) === '\n' || text.charAt(i - 1) === '\r') {
+      lineBreakSkipped = true;
+    }
     i -= 1;
   }
 
@@ -178,6 +187,20 @@ export function markerBefore(text: string, start: number): { currency: Currency 
   if (currency !== null && markerStart > 0) {
     if (text.charAt(markerStart - 1) === '-' || text.charAt(markerStart - 1) === '\u2212') {
       credit = true;
+    }
+  }
+
+  // Step 5: if marker is "usd" or "dollar" and a line break was skipped,
+  // check if it trails a number on its own line
+  if (
+    (currency === 'usd' || currency === 'dollar') &&
+    lineBreakSkipped &&
+    markerStart >= 0
+  ) {
+    const checkStart = Math.max(0, markerStart - 2);
+    const slice = text.slice(checkStart, markerStart);
+    if (/\d[^\S\r\n]?$/.test(slice)) {
+      currency = null;
     }
   }
 
