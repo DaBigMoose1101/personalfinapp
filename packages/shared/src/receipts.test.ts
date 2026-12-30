@@ -124,6 +124,10 @@ describe("settleLabels", () => {
     expect(run({ [key]: agent, t1: { category: "fees", setBy: "agent" } }, attached("r", "t1"))).toEqual({ t1: { category: "fees", setBy: "agent" } });
   });
 
+  it("keeps a label under an id no receipt has", () => {
+    expect(run({ "email-expense-other": user }, receipt("r"))).toEqual({ "email-expense-other": user });
+  });
+
   it("drops a rejected one and keeps a waiting one", () => {
     expect(run({ [key]: user }, receipt("r", { status: "rejected" }))).toEqual({});
     expect(run({ [key]: user }, receipt("r", { status: "approved" }))).toEqual({ [key]: user });

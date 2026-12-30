@@ -30,7 +30,8 @@ Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAP
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
 transaction months, clears your budgets and goals, the extra payment and terms you entered for
-debt payoff (`debt-inputs.json`) and suggestions waiting for approval, empties the email receipts, and removes your charts and metrics.
+debt payoff (`debt-inputs.json`) and suggestions waiting for approval, empties the email receipts,
+and removes your charts and metrics.
 
 ### Try the bank connection with Plaid's sandbox
 
