@@ -245,7 +245,11 @@ describe.each(CHAT_AGENTS.map((a) => [a.id] as const))("the real %s agent", SLOW
     expect(sent()).not.toContain(USER_MD_MARK);
     expect(sent()).not.toContain(ROOT_MD_MARK);
     expect(sent()).not.toContain("claude-from-user-settings");
-    expect(api.requests.map((r) => r.body).filter((b) => b.includes('"tools":[{')).map((b) => JSON.parse(b).model).join()).not.toContain("haiku");
+    const conversation = api.requests
+      .filter((r) => r.url.split("?")[0] === "/v1/messages")
+      .map((r) => JSON.parse(r.body) as { model: string; tools?: unknown[] })
+      .filter((r) => r.tools?.length);
+    expect(conversation.map((r) => r.model).join()).not.toContain("haiku");
     expect(sent()).toContain("never claim that you did");
     expect(sent()).toContain("To categorize transactions, first call get_categories");
     expectNoMarks();
@@ -454,7 +458,8 @@ describe.each(CHAT_AGENTS.map((a) => [a.id] as const))("the real %s agent", SLOW
     const agent = await start();
     void agent.prompt("hi").catch(() => {});
     await until(() => api.requests.length > 0);
-    expect((await processesOf()).length).toBeGreaterThanOrEqual(2);
+    // Claude: the adapter, Claude Code and the MCP server. Gemini: its CLI and the MCP server.
+    expect((await processesOf()).length).toBeGreaterThanOrEqual(id === "claude" ? 3 : 2);
     expect(await privateFolders()).toHaveLength(isPrivate ? 1 : 0);
     await Promise.all([agent.close(), agent.close()]);
     await agent.close();
