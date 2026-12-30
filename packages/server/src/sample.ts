@@ -19,6 +19,7 @@ import {
   listProposalIds,
   listTransactionMonths,
   RULES_FILE,
+  RECEIPTS_FILE,
   writeDataFile,
   writeTransactions,
 } from "./storage.ts";
@@ -700,7 +701,7 @@ async function clearMetrics(dir: string): Promise<void> {
  * nothing) and writes it to dataSetDir(dataDir, "sample"):
  * 1. removes the transactions/<month>.jsonl files already there (the months from
  *    listTransactionMonths) and no other file,
- * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, RULES_FILE as {} and CATEGORIES_FILE as [] with
+ * 2. writes ACCOUNTS_FILE, LIABILITIES_FILE, LABELS_FILE, RULES_FILE as {}, RECEIPTS_FILE and CATEGORIES_FILE as [] with
  *    writeDataFile, BUDGETS_FILE and GOALS_FILE as {} with clearPlans, and DEBT_INPUTS_FILE with clearDebtInputs,
  * 3. writes each month's transactions with writeTransactions,
  * 4. deletes the sample set's waiting proposals: deleteProposal for each id from
@@ -725,6 +726,7 @@ export async function writeSampleData(dataDir: string, today: string): Promise<S
   await writeDataFile(dir, LIABILITIES_FILE, data.liabilities);
   await writeDataFile(dir, LABELS_FILE, data.labels);
   await writeDataFile(dir, RULES_FILE, {});
+  await writeDataFile(dir, RECEIPTS_FILE, []);
   await writeDataFile(dir, CATEGORIES_FILE, []);
   await clearPlans(dir);
   await clearDebtInputs(dir);

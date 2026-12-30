@@ -7,7 +7,7 @@ import { EMAIL_PROVIDERS, type EmailProviderId } from "./email.ts";
 import { EXPORT_DATA_SETS, EXPORT_FORMATS } from "./export.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
 import { MAX_IMPORT_ROWS } from "./statement.ts";
-import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, checkMetricFields, goalNameSchema, metricFields, metricSpecSchema } from "./schemas.ts";
+import { budgetCategorySchema, categorySchema, chartFields, checkChartFields, checkMetricFields, goalNameSchema, metricFields, metricSpecSchema, receiptMerchantSchema } from "./schemas.ts";
 
 const date = z.iso.date();
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
@@ -271,3 +271,19 @@ export const inboxIdInput = z.strictObject({ inboxId });
 export type SearchEmailInput = z.output<typeof searchEmailInput>;
 export type ReadEmailInput = z.output<typeof readEmailInput>;
 export type ConnectInboxInput = z.output<typeof connectInboxInput>;
+
+/** A receipt's merchant, amount and date, as submitted or as the user corrected them. */
+const receiptMerchant = receiptMerchantSchema.describe("Who was paid, 1 to 80 characters of plain text");
+export const submitReceiptInput = z.strictObject({
+  inboxId,
+  messageId: readEmailInput.shape.messageId,
+  merchant: receiptMerchant,
+  amount: dollars.describe('The total charged in US dollars, exactly as written in the email, such as "22.99"'),
+  date: date.describe("The day it was paid, or a bill's due date once that has come, YYYY-MM-DD"),
+});
+export const approveReceiptInput = z.strictObject({ id: z.uuid(), merchant: receiptMerchant, amount: dollars, date });
+export const receiptIdInput = z.strictObject({ id: z.uuid() });
+export const attachReceiptInput = z.strictObject({ id: z.uuid(), transactionId: z.string().min(1).max(200) });
+export type SubmitReceiptInput = z.output<typeof submitReceiptInput>;
+export type ApproveReceiptInput = z.output<typeof approveReceiptInput>;
+export type AttachReceiptInput = z.output<typeof attachReceiptInput>;

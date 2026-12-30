@@ -1,5 +1,6 @@
 import { CATEGORIES } from "@finapp/shared/categories";
 import { formatCents } from "@finapp/shared/money";
+import { EMAIL_ACCOUNT_ID } from "@finapp/shared/receipts";
 import type { OverviewTransaction } from "@finapp/shared/overview";
 import type { Account, Category } from "@finapp/shared/schemas";
 import { useState, type ReactElement } from "react";
@@ -64,6 +65,26 @@ function CategorySelect({
   );
 }
 
+// FACTORY:BEGIN receipt-note
+/**
+ * What a transaction's email receipt adds under its name. null when transaction.receipt is null.
+ * Otherwise a <div className="receipt-note"> with a <p> and a <button type="button">, where
+ * receipt = transaction.receipt:
+ * - bank transaction (accountId is not EMAIL_ACCOUNT_ID): <p> is the one string
+ *   `Receipt: <merchant>, <formatDay(date)>, "<subject>"`; the button's text is "Not this receipt",
+ *   its aria-label `Not this receipt: <merchant>, <formatDay(receipt.date)>`, and a click calls
+ *   onChange("/api/receipts/unmatch", { id: receipt.id });
+ * - email expense (accountId is EMAIL_ACCOUNT_ID): <p> is `From the email "<subject>"`; the button's
+ *   text is "Remove", its aria-label `Remove expense: <merchant>, <formatDay(receipt.date)>`, and
+ *   a click calls onChange("/api/receipts/reject", { id: receipt.id }).
+ * While `saving` the button has aria-disabled="true" (never the disabled attribute) and clicks do
+ * nothing. All email text is React text.
+ */
+function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewTransaction; saving: boolean; onChange: Change }): ReactElement | null {
+  throw new Error("not implemented");
+}
+// FACTORY:END receipt-note
+
 /**
  * The table of the given transactions, all of them, in order:
  * <div className="table-scroll" tabIndex={0}>
@@ -74,9 +95,10 @@ function CategorySelect({
  *     - formatDay(date), className "date"
  *     - merchant; if null, description; if that is "" too, "No description". For a pending
  *       transaction it is followed by <span className="pending">Pending</span> (preceded by a
- *       space text, {" "})
+ *       space text, {" "}), then <ReceiptNote transaction saving onChange>
  *     - <CategorySelect transaction categories saving onChange>
- *     - the name of the account whose id is accountId, or "Unknown account"
+ *     - the name of the account whose id is accountId ("Email receipt" for EMAIL_ACCOUNT_ID), or
+ *       "Unknown account"
  *     - formatCents(amountCents), className "amount"
  * All text is rendered as React text (never dangerouslySetInnerHTML). No inline styles.
  */
@@ -94,6 +116,7 @@ function TransactionTable({
   onChange: Change;
 }): ReactElement {
   const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+  accountMap.set(EMAIL_ACCOUNT_ID, "Email receipt");
 
   return (
     <div className="table-scroll" tabIndex={0}>
@@ -118,6 +141,7 @@ function TransactionTable({
                 <td>
                   {descriptionText}
                   {tx.pending && <span className="pending">{" "}Pending</span>}
+                  <ReceiptNote transaction={tx} saving={saving} onChange={onChange} />
                 </td>
                 <td>
                   <CategorySelect transaction={tx} categories={categories} saving={saving} onChange={onChange} />

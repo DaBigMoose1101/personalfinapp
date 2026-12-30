@@ -9,7 +9,23 @@ import type { MonthlySpending } from "./reports.ts";
 import type { SpendingLimitResult } from "./spending-limit.ts";
 import type { Account, Category, ChartSpec, MetricSpec, Transaction } from "./schemas.ts";
 
-export type OverviewTransaction = Transaction & { category: Category | null };
+/** The email receipt behind a transaction. */
+export type OverviewReceiptRef = { id: string; merchant: string; date: string; subject: string };
+export type OverviewTransaction = Transaction & { category: Category | null; receipt: OverviewReceiptRef | null };
+
+/** A receipt that matches no transaction: an expense only if the user approves it. */
+export type OverviewReceiptSuggestion = {
+  id: string;
+  merchant: string;
+  amountCents: number;
+  date: string;
+  subject: string;
+  receivedAt: string;
+  mentionsRefund: boolean;
+  possibleDuplicate: boolean;
+};
+/** A receipt that matches several transactions: the user says which. */
+export type OverviewReceiptChoice = OverviewReceiptSuggestion & { candidateIds: string[] };
 
 /** An approved rule, with how many transactions have its merchant. */
 export type OverviewRule = { merchant: string; category: Category; matching: number };
@@ -76,4 +92,8 @@ export interface Overview {
   debtPayoff: DebtPayoff;
   /** The full path of the folder the agent's exports are written to; for the dashboard only. */
   exportsDir: string;
+  /** Newest date first, then id. */
+  receiptSuggestions: OverviewReceiptSuggestion[];
+  /** Newest date first, then id. */
+  receiptChoices: OverviewReceiptChoice[];
 }

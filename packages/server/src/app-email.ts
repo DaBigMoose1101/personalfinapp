@@ -3,17 +3,17 @@ import { join } from "node:path";
 import { emailInboxesFileName } from "./email-files.ts";
 import { createEmail, type Email } from "./email.ts";
 import { createImapSource } from "./imap-source.ts";
-import { readDataSet } from "./overview.ts";
+import { readBankSources } from "./overview.ts";
 import { createSampleSource } from "./sample-mail.ts";
 import { dataSetDir, type DataSet } from "./storage.ts";
 
 /**
  * The largest `date` of the stored transactions of the data set directory `dir`
- * ((await readDataSet(dir)).transactions), or null when there are none or reading fails.
+ * ((await readBankSources(dir)).transactions), or null when there are none or reading fails.
  */
 export async function newestTransactionDate(dir: string): Promise<string | null> {
   try {
-    const data = await readDataSet(dir);
+    const data = await readBankSources(dir);
     if (data.transactions.length === 0) {
       return null;
     }

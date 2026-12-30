@@ -315,7 +315,7 @@ async function respondToPdf(req: IncomingMessage, res: ServerResponse, api: ApiO
  * - an agent path while api.agentToken is undefined: 404 "Not found";
  * - only now read the body with readBody(req, MAX_BODY_BYTES), or MAX_IMPORT_BODY_BYTES for
  *   "/api/import/save"; null: 413 "Request too large";
- * - applyChange(api.dir, path, body): reply with its status and body, JSON_TYPE for 200,
+ * - applyChange(api.dir, path, body, api.email): reply with its status and body, JSON_TYPE for 200,
  *   TEXT_PLAIN otherwise;
  * - a DataFileError: 500 with its message; any other failure (readBody included): 500
  *   "Internal error".
@@ -359,7 +359,7 @@ async function respondToChange(
   }
 
   try {
-    const result = await applyChange(api.dir, path, body);
+    const result = await applyChange(api.dir, path, body, api.email);
     const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
     respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
   } catch (err) {
@@ -675,7 +675,7 @@ async function respondToAgentEmail(req: IncomingMessage, res: ServerResponse, pa
   }
 
   try {
-    const result = await readAgentEmail(api.email, path, query);
+    const result = await readAgentEmail(api.email, path, query, api.dir);
     const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
     respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
   } catch {

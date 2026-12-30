@@ -22,7 +22,7 @@ const metric = (fields: Partial<MetricSpec> = {}, data: Partial<MetricResult> = 
 });
 const txn = (merchant: string | null, id: string): OverviewTransaction => ({
   id, accountId: "a", date: "2026-01-01", amountCents: -1, description: "x", merchant, pending: false,
-  pendingTransactionId: null, category: null,
+  pendingTransactionId: null, receipt: null, category: null,
 });
 
 type Props = Parameters<typeof MetricsSection>[0];

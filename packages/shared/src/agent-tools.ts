@@ -25,6 +25,7 @@ export const AGENT_TOOL_NAMES = [
   "get_email_inboxes",
   "search_email",
   "read_email",
+  "submit_receipt",
 ] as const;
 
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];

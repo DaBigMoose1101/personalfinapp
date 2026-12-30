@@ -6,6 +6,8 @@ import {
   accountsSchema,
   categoriesSchema,
   debtInputsSchema,
+  receiptsSchema,
+  type Receipt,
   type DebtInputs,
   labelsSchema,
   liabilitiesSchema,
@@ -90,6 +92,13 @@ export const DEBT_INPUTS_FILE: DataFile<DebtInputs> = {
   name: "debt-inputs.json",
   schema: debtInputsSchema,
   empty: () => ({ extraCents: 0, terms: [] }),
+};
+
+/** The receipts the agent submitted from email, in submission order. */
+export const RECEIPTS_FILE: DataFile<Receipt[]> = {
+  name: "email-receipts.json",
+  schema: receiptsSchema,
+  empty: () => [],
 };
 
 /** A proposal id: a UUID in lowercase. */

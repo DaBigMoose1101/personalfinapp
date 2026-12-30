@@ -19,6 +19,7 @@ import { useLiveUpdates } from "./live.ts";
 import { MetricsSection } from "./MetricsSection.tsx";
 import { loadOverview, type LoadState } from "./load.ts";
 import { PlansSection } from "./PlansSection.tsx";
+import { ReceiptsSection } from "./ReceiptsSection.tsx";
 import { RulesSection } from "./RulesSection.tsx";
 import { SaveStatus } from "./SaveStatus.tsx";
 import { SpendingLimitSection } from "./SpendingLimitSection.tsx";
@@ -89,6 +90,7 @@ function dataNote(overview: Overview): string {
  *    - otherwise a fragment of, in order:
  *      <p className="note">{dataNote(overview)}</p>,
  *      <ChatSection token onLocked>,
+ *      <ReceiptsSection> with the two receipt lists, transactions, accounts, saving and onChange,
  *      <AccountsSection accounts>, <SpendingLimitSection result={overview.spendingLimit}>,
  *      <CashFlowSection cashFlow>,
  *      <ForecastSection forecast>,
@@ -128,6 +130,14 @@ function Dashboard({
         <>
           <p className="note">{dataNote(overview)}</p>
           <ChatSection token={token} onLocked={onLocked} />
+          <ReceiptsSection
+            suggestions={overview.receiptSuggestions}
+            choices={overview.receiptChoices}
+            transactions={overview.transactions}
+            accounts={overview.accounts}
+            saving={saving}
+            onChange={onChange}
+          />
           <AccountsSection accounts={overview.accounts} />
           <SpendingLimitSection result={overview.spendingLimit} />
           <CashFlowSection cashFlow={overview.cashFlow} />

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { PlaidError, type PlaidClient } from "./plaid-client.ts";
 import type { PlaidItem } from "./plaid-files.ts";
 import { enqueue } from "./queue.ts";
+import { settle } from "./receipts.ts";
 import {
   ACCOUNTS_FILE,
   LABELS_FILE,
@@ -12,6 +13,7 @@ import {
   listTransactionMonths,
   readDataFile,
   readTransactions,
+  RECEIPTS_FILE,
   writeDataFile,
   writeTransactions,
   type DataFile,
@@ -375,7 +377,8 @@ export function replaceOwned<T>(existing: T[], next: T[], owned: Set<string>, ke
  * 4. SYNC_STATE_FILE, last: this bank's entry replaced in place (or appended) by
  *    { itemId, cursor: update.cursor, syncedAt: now.toISOString(), accountIds: [...owned],
  *      skippedAccounts: update.skippedAccounts }, keeping the stored accountIds first, in order.
- * Transactions of an account Plaid no longer returns are kept.
+ * Transactions of an account Plaid no longer returns are kept. RECEIPTS_FILE is read with the
+ * rest, and settle(dir) runs between steps 3 and 4.
  */
 export function applyBankUpdate(dir: string, itemId: string, update: BankUpdate, now: Date): Promise<void> {
   return enqueue(async () => {
@@ -399,6 +402,7 @@ export function applyBankUpdate(dir: string, itemId: string, update: BankUpdate,
       readDataFile(dir, SYNC_STATE_FILE),
       listTransactionMonths(dir),
     ]);
+    await readDataFile(dir, RECEIPTS_FILE);
 
     // Build the transaction Map: month -> Transaction[]
     const months = new Map<string, Transaction[]>();
@@ -449,6 +453,8 @@ export function applyBankUpdate(dir: string, itemId: string, update: BankUpdate,
     const filteredLiabilities = update.liabilities.filter(l => ownedAccountIds.has(l.accountId));
     const newLiabilities = replaceOwned(liabilities, filteredLiabilities, owned, l => l.accountId);
     await writeDataFile(dir, LIABILITIES_FILE, newLiabilities);
+
+    await settle(dir);
 
     // 7d. SYNC_STATE_FILE: replace or append the entry
     const newEntry: SyncState = {

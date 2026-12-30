@@ -30,6 +30,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_email_inboxes: "Listed your inboxes",
   search_email: "Searched your email",
   read_email: "Read an email",
+  submit_receipt: "Submitted a receipt",
 };
 
 /**

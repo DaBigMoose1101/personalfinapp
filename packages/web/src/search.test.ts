@@ -11,7 +11,7 @@ const ACCOUNTS: Account[] = [
 function tx(id: string, fields: Partial<OverviewTransaction>): OverviewTransaction {
   return {
     id, accountId: "chk", date: "2026-03-05", amountCents: -100, description: "", merchant: null,
-    pending: false, pendingTransactionId: null, category: null, ...fields,
+    pending: false, pendingTransactionId: null, receipt: null, category: null, ...fields,
   };
 }
 

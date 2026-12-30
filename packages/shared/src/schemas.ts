@@ -279,3 +279,44 @@ export const debtInputsSchema = z.strictObject({
     .refine((items) => new Set(items.map((item) => item.accountId)).size === items.length),
 });
 export type DebtInputs = z.infer<typeof debtInputsSchema>;
+
+/** Merchant of an email receipt: plain text that cleanBankText leaves as it is. */
+export const receiptMerchantSchema = z
+  .string()
+  .min(1)
+  .max(80)
+  .refine((value) => cleanBankText(value) === value && value !== "__proto__");
+
+/** One receipt the agent submitted from an email. The email's body is never stored. */
+export const receiptSchema = z
+  .strictObject({
+    id: z.uuid().refine((value) => value === value.toLowerCase()),
+    inboxId: id,
+    messageId: id,
+    /** sha256 of JSON.stringify([receivedAt, senderAddress, subject, body]) of the raw message. */
+    fingerprint: z.string().regex(/^[0-9a-f]{64}$/),
+    subject: z.string(),
+    receivedAt: z.string(),
+    merchant: receiptMerchantSchema,
+    amountCents: z.int().min(1).max(MAX_PLAN_CENTS),
+    date,
+    mentionsRefund: z.boolean(),
+    status: z.enum(["open", "approved", "attached", "rejected"]),
+    /** Set exactly when attached. */
+    transactionId: id.nullable(),
+    /** Transactions the user said it isn't. */
+    declinedIds: z.array(id),
+  })
+  .refine((value) => (value.status === "attached") === (value.transactionId !== null), { path: ["transactionId"] });
+export type Receipt = z.infer<typeof receiptSchema>;
+
+/** email-receipts.json: the receipts in submission order. */
+export const receiptsSchema = z.array(receiptSchema).refine((items) => {
+  const unique = (values: string[]) => new Set(values).size === values.length;
+  return (
+    unique(items.map((item) => item.id)) &&
+    unique(items.map((item) => JSON.stringify([item.inboxId, item.messageId]))) &&
+    unique(items.map((item) => item.fingerprint)) &&
+    unique(items.flatMap((item) => (item.transactionId === null ? [] : [item.transactionId])))
+  );
+});

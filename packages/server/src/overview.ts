@@ -3,14 +3,15 @@ import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
 import { costCuts } from "@finapp/shared/cost-cuts";
 import { cashForecast } from "@finapp/shared/forecast";
-import type { Overview, OverviewTransaction } from "@finapp/shared/overview";
+import type { Overview, OverviewReceiptRef, OverviewTransaction } from "@finapp/shared/overview";
+import { candidatesFor, EMAIL_ACCOUNT_ID, EMAIL_EXPENSE_PREFIX, possibleDuplicate, receiptTransactions, withinBankDates } from "@finapp/shared/receipts";
 import { basename, join } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
 import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import { spendingLimit } from "@finapp/shared/spending-limit";
 import { debtPayoff, type DebtPayoff } from "@finapp/shared/debt-payoff";
-import type { Account, ChartSpec, Transaction } from "@finapp/shared/schemas";
+import type { Account, ChartSpec, Receipt, Transaction } from "@finapp/shared/schemas";
 import {
   DEBT_INPUTS_FILE,
   LIABILITIES_FILE,
@@ -26,18 +27,20 @@ import {
   readDataFile,
   readTransactions,
   RULES_FILE,
+  RECEIPTS_FILE,
 } from "./storage.ts";
 import { readMetrics } from "./metrics.ts";
 import { currentRevision } from "./queue.ts";
 
 /**
- * The raw stored data of one data set directory (`dir`), read through storage.ts: accounts
+ * The raw stored data of one data set directory (`dir`), with bank and imported transactions only
+ * (what is in transactions/; whatever writes those files must use this, not readLabelSources), read through storage.ts: accounts
  * (ACCOUNTS_FILE, file order), labels (LABELS_FILE, as stored), rules (RULES_FILE) and
  * transactions (every month from listTransactionMonths, oldest month first, each month in file
  * order). Missing files or a missing directory give empty values. Writes and creates nothing.
  * Storage errors (DataFileError and file system errors) pass through unchanged.
  */
-export async function readLabelSources(dir: string): Promise<LabelSources & { accounts: Account[] }> {
+export async function readBankSources(dir: string): Promise<LabelSources & { accounts: Account[] }> {
   const [accounts, labels, rules] = await Promise.all([
     readDataFile(dir, ACCOUNTS_FILE),
     readDataFile(dir, LABELS_FILE),
@@ -53,6 +56,43 @@ export async function readLabelSources(dir: string): Promise<LabelSources & { ac
 
   return { accounts, labels, rules, transactions };
 }
+
+// FACTORY:BEGIN read-label-sources
+/**
+ * readBankSources(dir) with the transactions of approved email receipts added at the end of
+ * `transactions`: receiptTransactions(await readDataFile(dir, RECEIPTS_FILE)). Everything else is
+ * passed on unchanged. Writes nothing; storage errors pass through.
+ */
+export async function readLabelSources(dir: string): Promise<LabelSources & { accounts: Account[] }> {
+  throw new Error("not implemented");
+}
+// FACTORY:END read-label-sources
+
+// FACTORY:BEGIN receipt-lists
+/**
+ * The dashboard's two lists, from every stored receipt and the BANK transactions (no email
+ * expenses). Only receipts with status "open" are listed. taken = the transactionIds of the
+ * attached receipts; candidates = candidatesFor(receipt, bank, taken). Each entry has exactly
+ * { id, merchant, amountCents, date, subject, receivedAt, mentionsRefund, possibleDuplicate }
+ * (possibleDuplicate(receipt, receipts)). No candidates: it goes in receiptSuggestions. Otherwise
+ * in receiptChoices, with candidateIds: the candidates' ids in candidatesFor order. Both lists are
+ * sorted by date descending (newest first), then id ascending (plain < and >).
+ */
+export function receiptLists(receipts: Receipt[], bank: Transaction[]): Pick<Overview, "receiptSuggestions" | "receiptChoices"> {
+  throw new Error("not implemented");
+}
+// FACTORY:END receipt-lists
+
+// FACTORY:BEGIN receipt-refs
+/**
+ * Transaction id to the receipt behind it, each value exactly { id, merchant, date, subject }:
+ * an "attached" receipt is under its transactionId; an "approved" one under EMAIL_EXPENSE_PREFIX
+ * + id. Open and rejected receipts are left out.
+ */
+export function receiptRefs(receipts: Receipt[]): Map<string, OverviewReceiptRef> {
+  throw new Error("not implemented");
+}
+// FACTORY:END receipt-refs
 
 /**
  * What the reports use: readLabelSources(dir), with `labels` replaced by
@@ -168,7 +208,8 @@ export async function readPlans(
 
 /**
  * debtPayoff(data.accounts, data.transactions, <LIABILITIES_FILE>, <DEBT_INPUTS_FILE>), the two
- * files read with readDataFile (both imported from storage.ts). Writes nothing. A damaged file
+ * files read with readDataFile (both imported from storage.ts). The transactions are first limited
+ * with withinBankDates, so an email expense never moves "today". Writes nothing. A damaged file
  * rejects with DataFileError.
  */
 export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts" | "transactions">): Promise<DebtPayoff> {
@@ -176,7 +217,8 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
     readDataFile(dir, LIABILITIES_FILE),
     readDataFile(dir, DEBT_INPUTS_FILE),
   ]);
-  return debtPayoff(data.accounts, data.transactions, liabilities, inputs);
+  const { transactions } = withinBankDates({ accounts: data.accounts, transactions: data.transactions, labels: {} });
+  return debtPayoff(data.accounts, transactions, liabilities, inputs);
 }
 
 /**
@@ -208,7 +250,10 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
  * - costCuts: costCuts of that same data;
  * - metrics, metricProposals: readMetrics(dir, that same data);
  * - debtPayoff: readDebtPayoff(dir, those accounts and transactions);
- * - exportsDir: join(dir, "exports"). Reading does not create that folder.
+ * - exportsDir: join(dir, "exports"). Reading does not create that folder;
+ * - receiptSuggestions, receiptChoices: receiptLists of RECEIPTS_FILE and the bank transactions;
+ *   each transaction gets `receipt` from receiptRefs, or null;
+ * - forecast, spendingLimit, costCuts and debtPayoff see the data withinBankDates.
  */
 export async function readOverview(dir: string): Promise<Overview> {
   const revision = currentRevision();
@@ -225,10 +270,16 @@ export async function readOverview(dir: string): Promise<Overview> {
     return 0;
   });
 
+  const receipts = await readDataFile(dir, RECEIPTS_FILE);
+  const refs = receiptRefs(receipts);
+  const bank = sources.transactions.filter((tx) => tx.accountId !== EMAIL_ACCOUNT_ID);
+  const current = withinBankDates({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective });
+
   // Build overview transactions with category from effective labels
   const overviewTransactions: OverviewTransaction[] = sortedTransactions.map((tx) => ({
     ...tx,
     category: Object.hasOwn(effective, tx.id) ? effective[tx.id]!.category : null,
+    receipt: refs.get(tx.id) ?? null,
   }));
 
   // Read categories from CATEGORIES_FILE
@@ -300,9 +351,10 @@ export async function readOverview(dir: string): Promise<Overview> {
     rules,
     ruleProposals,
     charts,
-    forecast: cashForecast({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
-    spendingLimit: spendingLimit({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
-    costCuts: costCuts({ accounts: sources.accounts, transactions: sortedTransactions, labels: effective }),
+    ...receiptLists(receipts, bank),
+    forecast: cashForecast(current),
+    spendingLimit: spendingLimit(current),
+    costCuts: costCuts(current),
     debtPayoff: await readDebtPayoff(dir, { accounts: sources.accounts, transactions: sortedTransactions }),
     exportsDir: join(dir, "exports"),
   };

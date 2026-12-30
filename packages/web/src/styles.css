@@ -608,3 +608,8 @@ rect.series-net,
   margin-bottom: 2rem;
   overflow-wrap: anywhere;
 }
+
+.receipt-note p {
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
+}

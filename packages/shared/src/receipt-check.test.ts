@@ -1,0 +1,245 @@
+// Spec 022, AC2: the amount, currency and refund checks.
+import { describe, expect, it } from "vitest";
+import {
+  checkReceiptAmount,
+  findNumbers,
+  findOccurrences,
+  markerAfter,
+  markerBefore,
+  mentionsRefund,
+  refundMask,
+  textCurrencies,
+} from "./receipt-check.ts";
+import { sampleBodies } from "../../server/src/sample-mail.ts";
+
+describe("findNumbers", () => {
+  it.each([
+    ["45", [4500]],
+    ["22.50", [2250]],
+    ["1,234.56", [123456]],
+    ["12,345,678", [1234567800]],
+    ["total 22.50.", [2250]],
+    ["$0.05 and $7", [5, 700]],
+    ["2026-12-30", [202600, 1200, 3000]],
+    ["22,50", []],
+    ["1.234,56", []],
+    ["12.345", []],
+    ["1.5", []],
+    ["1,23.00", []],
+    ["1.2.3", []],
+    ["9".repeat(30), []],
+    ["none", []],
+  ])("%s", (text, cents) => {
+    expect(findNumbers(text).map((n) => n.cents)).toEqual(cents);
+  });
+
+  it("gives positions and whether there were decimals", () => {
+    expect(findNumbers("a 5 b 1,000.00")).toEqual([
+      { cents: 500, start: 2, end: 3, twoDecimals: false },
+      { cents: 100000, start: 6, end: 14, twoDecimals: true },
+    ]);
+  });
+});
+
+/** The marker before the first digit of `text`. */
+const before = (text: string) => markerBefore(text, text.search(/\d/));
+
+describe("markerBefore", () => {
+  it.each([
+    ["$45", "dollar", false],
+    ["$ 45", "dollar", false],
+    ["Total$45", "dollar", false],
+    ["XC$45", "dollar", false],
+    ["US$45", "usd", false],
+    ["US$ 45", "usd", false],
+    ["USD 45", "usd", false],
+    ["USD45", "usd", false],
+    ["C$45", "foreign", false],
+    ["CA$45", "foreign", false],
+    ["AU$ 45", "foreign", false],
+    ["HK$45", "foreign", false],
+    ["R$45", "foreign", false],
+    ["MXN$45", "foreign", false],
+    ["NT$45", "foreign", false],
+    ["€45", "foreign", false],
+    ["£ 45", "foreign", false],
+    ["¥45", "foreign", false],
+    ["EUR 45", "foreign", false],
+    ["GBP45", "foreign", false],
+    ["XEUR 45", null, false],
+    ["kr 45", null, false],
+    ["45", null, false],
+    ["$  45", null, false],
+    ["-45", null, true],
+    ["\u221245", null, true],
+    ["-$45", "dollar", true],
+    ["$-45", "dollar", true],
+    ["-$ 45", "dollar", true],
+    ["\u2212US$45", "usd", true],
+    ["-USD 45", "usd", true],
+    ["- $45", "dollar", false],
+    ["Total - 45", null, false],
+  ])("%s", (text, currency, credit) => {
+    expect(before(text)).toEqual({ currency, credit });
+  });
+});
+
+describe("markerAfter", () => {
+  const after = (text: string) => markerAfter(text, findNumbers(text)[0]!.end);
+  it.each([
+    ["22.50 USD", "usd"],
+    ["22.50USD", "usd"],
+    ["22.50 EUR", "foreign"],
+    ["22.50 CAD", "foreign"],
+    ["22.50€", "foreign"],
+    ["22.50 £", "foreign"],
+    ["5.00 C$", "foreign"],
+    ["22.50 USD.", "usd"],
+    ["10.00 USD 5.00", null],
+    ["10.00 EUR 5.00", null],
+    ["10.00 € 5.00", null],
+    ["10.00 USD -5.00", null],
+    ["5.00 C$ 6.00", null],
+    ["5.00 $", null],
+    ["22.50 EUROS", null],
+    ["22.50 USDA", null],
+    ["22.50  USD", null],
+    ["22.50 total", null],
+    ["22.50", null],
+  ])("%s", (text, marker) => {
+    expect(after(text)).toBe(marker);
+  });
+});
+
+describe("textCurrencies", () => {
+  it.each([
+    ["Total $5", true, true],
+    ["Total $5 in CAD", false, false],
+    ["C$5 and more", false, false],
+    ["amounts in AUD", false, false],
+    ["€3 and $5", true, false],
+    ["$5 or 4 EUR", true, false],
+    ["Total 5.00 USD", true, true],
+    ["USD5", true, true],
+    ["no money here", true, false],
+    ["XUSD 5", true, false],
+    ["cad $5", true, true],
+  ])("%s", (text, bareDollarIsUsd, unmarkedIsUsd) => {
+    expect(textCurrencies(text)).toEqual({ bareDollarIsUsd, unmarkedIsUsd });
+  });
+});
+
+describe("findOccurrences", () => {
+  const all = { bareDollarIsUsd: true, unmarkedIsUsd: true };
+  const none = { bareDollarIsUsd: false, unmarkedIsUsd: false };
+
+  it("leaves out a whole number without a marker", () => {
+    const text = "a $5 b 5.00 c 5 d $6";
+    expect(findOccurrences(text, 500, all)).toEqual([
+      { start: 3, usd: true, foreign: false, credit: false },
+      { start: 7, usd: true, foreign: false, credit: false },
+    ]);
+  });
+
+  it("follows what the text says about currencies", () => {
+    expect(findOccurrences("$5 and 5.00", 500, none).map((o) => [o.usd, o.foreign])).toEqual([[false, false], [false, false]]);
+    expect(findOccurrences("US$5 and 5 USD", 500, none).map((o) => o.usd)).toEqual([true, true]);
+  });
+
+  it("lets foreign beat USD, and marks credits", () => {
+    expect(findOccurrences("$5.00 CAD", 500, all)).toEqual([{ start: 1, usd: false, foreign: true, credit: false }]);
+    expect(findOccurrences("-$5.00", 500, all)).toEqual([{ start: 2, usd: true, foreign: false, credit: true }]);
+  });
+});
+
+describe("mentionsRefund", () => {
+  it.each(["refund", "Refunds", "REFUNDED", "refunding", "Reversal", "chargeback", "Money back", "money\nback", "Credited.", "a refund policy and a refund"])(
+    "true for %s",
+    (text) => expect(mentionsRefund(text)).toBe(true),
+  );
+  it.each(["", "refundable", "non-refundable", "Refund policy", "refund policies", "Returns and refunds", "returns & refunds", "refunder", "prerefund", "credit card"])(
+    "false for %s",
+    (text) => expect(mentionsRefund(text)).toBe(false),
+  );
+});
+
+describe("refundMask", () => {
+  it("marks a refund line and the next non-blank line", () => {
+    const body = "a\nrefund\n\nb\nc";
+    const mask = refundMask(body);
+    expect(mask).toHaveLength(body.length);
+    expect([mask[0], mask[2], mask[body.indexOf("b")], mask[body.indexOf("c")]]).toEqual([0, 1, 1, 0]);
+  });
+});
+
+describe("checkReceiptAmount", () => {
+  it.each([
+    ["Receipt", "Total $22.50", 2250, "ok"],
+    ["Receipt", "Total US$22.50", 2250, "ok"],
+    ["Receipt", "Total USD 25.50", 2550, "ok"],
+    ["Receipt", "Total 25.50 USD", 2550, "ok"],
+    ["Receipt", "Total $45", 4500, "ok"],
+    ["Receipt", "Total$5.00", 500, "ok"],
+    ["Receipt", "Tax $1.00\nTotal 45.00", 4500, "ok"],
+    ["Your $15.99 payment", "Thanks", 1599, "ok"],
+    ["Receipt", "Total $5.00\nRefund policy: 30 days", 500, "ok"],
+    ["Receipt", "Returns and refunds\n$5.00", 500, "ok"],
+    ["Receipt", "Non-refundable fare $9.00", 900, "ok"],
+    ["Receipt", "Total $12.00\nDiscount -$12.00", 1200, "ok"],
+    ["Receipt", "Refunded items: none\nstuff\n$5.00", 500, "ok"],
+    ["Receipt", "Total $22.50", 2251, "missing"],
+    ["Receipt", "Total 22,50 $", 2250, "missing"],
+    ["Receipt", "Total $1.234,56", 123456, "missing"],
+    ["Receipt", "Total $12.345", 1234, "missing"],
+    ["Receipt", "Total 45", 4500, "missing"],
+    ["Receipt", "Total 45.00", 4500, "not-usd"],
+    ["Receipt", "Fee €2\nTax $1.00\nTotal 45.00", 4500, "not-usd"],
+    ["Receipt", "Total EUR 22.50", 2250, "not-usd"],
+    ["Receipt", "Total €22.50", 2250, "not-usd"],
+    ["Receipt", "Total C$5.00", 500, "not-usd"],
+    ["Receipt", "Total $22.50 CAD", 2250, "not-usd"],
+    ["Receipt", "Prices are in CAD.\nTotal $22.50", 2250, "not-usd"],
+    ["Prices in CAD", "Total $22.50", 2250, "not-usd"],
+    ["Receipt", "USD 22.50 or €22.50", 2250, "not-usd"],
+    ["Refund issued", "Total $5.00", 500, "refund"],
+    ["Receipt", "Total -$5.00", 500, "refund"],
+    ["Receipt", "Refunded:\n\n$5.00", 500, "refund"],
+    ["Receipt", "We credited $5.00 to you", 500, "refund"],
+    ["Receipt", "$5.00 paid\nlater\nmoney back: $5.00", 500, "refund"],
+  ])("%s / %s / %i is %s", (subject, body, cents, expected) => {
+    expect(checkReceiptAmount(subject, body, cents)).toBe(expected);
+  });
+
+  it("refuses the sample refund and EUR emails, and accepts the trip receipt", () => {
+    const messages = sampleBodies("2026-03-31");
+    const check = (uid: number, cents: number) => {
+      const m = messages.find((x) => x.messageId === `1-${uid}`)!;
+      return checkReceiptAmount(m.subject, m.body, cents);
+    };
+    expect(check(6, 3995)).toBe("refund");
+    expect(check(7, 2250)).toBe("not-usd");
+    expect(check(10, 1540)).toBe("ok");
+    expect(check(3, 2299)).toBe("ok");
+  });
+
+  it.each([
+    "1,".repeat(262_144),
+    "1.".repeat(262_144),
+    "$".repeat(524_288),
+    "1 ".repeat(262_144),
+    "A".repeat(524_280) + "$5.00",
+    "refund $5.00 ".repeat(40_000),
+    "$5.00\n".repeat(87_000),
+    "$5.00 ".repeat(87_000),
+    "money ".repeat(87_000),
+    "returns " + " ".repeat(524_000),
+    "\n".repeat(524_000) + "$5.00",
+    " ".repeat(524_000) + "$5.00",
+    "-$".repeat(262_144) + "5",
+  ])("handles 512 KiB of hostile text %# in under 2 seconds", (text) => {
+    const start = performance.now();
+    checkReceiptAmount(text, text, 500);
+    mentionsRefund(text);
+    expect(performance.now() - start).toBeLessThan(2000);
+  }, 20_000);
+});

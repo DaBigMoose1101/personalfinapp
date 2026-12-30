@@ -13,6 +13,7 @@ import {
   transactionsReport,
 } from "@finapp/shared/reports";
 import { metricsReport } from "./metrics.ts";
+import { withinBankDates } from "@finapp/shared/receipts";
 import { readDataSet, readDebtPayoff, readLabelSources, sortCharts } from "./overview.ts";
 import { plansReport } from "./plans.ts";
 import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
@@ -202,19 +203,19 @@ export async function readAgentReport(dir: string, name: string, query: string):
   if (name === "forecast") {
     const result = forecastInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
-    return { status: 200, body: JSON.stringify(forecastReport(await readDataSet(dir))) };
+    return { status: 200, body: JSON.stringify(forecastReport(withinBankDates(await readDataSet(dir)))) };
   }
 
   if (name === "spending-limit") {
     const result = spendingLimitInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
-    return { status: 200, body: JSON.stringify(spendingLimitReport(await readDataSet(dir))) };
+    return { status: 200, body: JSON.stringify(spendingLimitReport(withinBankDates(await readDataSet(dir)))) };
   }
 
   if (name === "cost-cuts") {
     const result = costCutsInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
-    return { status: 200, body: JSON.stringify(costCutsReport(await readDataSet(dir))) };
+    return { status: 200, body: JSON.stringify(costCutsReport(withinBankDates(await readDataSet(dir)))) };
   }
 
   if (name === "debt-payoff") {
