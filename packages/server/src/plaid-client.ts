@@ -350,7 +350,7 @@ export async function needsSignIn(post: PlaidPost, accessToken: string, signal: 
  * `post` (PlaidError) pass through.
  */
 export async function removeItem(post: PlaidPost, accessToken: string, signal: AbortSignal): Promise<void> {
-  throw new Error("not implemented");
+  await post("/item/remove", { access_token: accessToken }, removeItemReply, signal);
 }
 // FACTORY:END remove-item
 

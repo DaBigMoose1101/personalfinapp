@@ -32,7 +32,23 @@ export function parsePort(value: string | undefined): number {
  * RangeError("FINAPP_DATA_SET must be sample, sandbox or production").
  */
 export function parseDataSet(value: string | undefined): "sample" | "sandbox" | "production" {
-  throw new Error("not implemented");
+  if (value === undefined || value === "") {
+    return "sample";
+  }
+
+  if (value === "sample") {
+    return "sample";
+  }
+
+  if (value === "sandbox") {
+    return "sandbox";
+  }
+
+  if (value === "production") {
+    return "production";
+  }
+
+  throw new RangeError("FINAPP_DATA_SET must be sample, sandbox or production");
 }
 // FACTORY:END parse-data-set
 

@@ -21,6 +21,21 @@ export type PlaidEnvironment = {
  *   itemsFile "plaid-items.production.json", slotsFile "plaid-slots.production.json".
  */
 export function plaidEnvironment(set: PlaidSet): PlaidEnvironment {
-  throw new Error("not implemented");
+  switch (set) {
+    case "sandbox":
+      return {
+        baseUrl: "https://sandbox.plaid.com",
+        secretName: "PLAID_SECRET",
+        itemsFile: "plaid-items.sandbox.json",
+        slotsFile: null,
+      };
+    case "production":
+      return {
+        baseUrl: "https://production.plaid.com",
+        secretName: "PLAID_PRODUCTION_SECRET",
+        itemsFile: "plaid-items.production.json",
+        slotsFile: "plaid-slots.production.json",
+      };
+  }
 }
 // FACTORY:END plaid-environment

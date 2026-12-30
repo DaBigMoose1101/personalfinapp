@@ -109,6 +109,21 @@ export async function applyBankRequest(banks: Banks, path: string, text: string)
  * signInBankId, slots or any other field.
  */
 export function bankConnectionsReport(banks: Banks | undefined): BankConnections {
-  throw new Error("not implemented");
+  if (banks === undefined) {
+    return { available: false, status: "idle", setup: null, banks: [] };
+  }
+
+  const state = banks.state();
+  return {
+    available: true,
+    status: state.status,
+    setup: state.setup,
+    banks: state.banks.map((b) => ({
+      needsSignIn: b.needsSignIn,
+      lastSyncedAt: b.syncedAt,
+      problem: b.error,
+      untrusted: { name: cleanBankText(b.name) },
+    })),
+  };
 }
 // FACTORY:END bank-connections-report

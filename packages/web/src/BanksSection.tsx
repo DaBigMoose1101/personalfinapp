@@ -79,7 +79,16 @@ export function BankRow({
  *   upgraded your plan.</p> (one line of text, single spaces).
  */
 export function SlotCount({ slots }: { slots: SlotUse }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <p className="note">
+        {`${slots.used} of ${slots.limit} connection slots used.`}
+      </p>
+      {slots.used >= slots.limit && (
+        <p className="note">Plaid will refuse another bank unless you have upgraded your plan.</p>
+      )}
+    </>
+  );
 }
 // FACTORY:END slot-count
 
@@ -105,7 +114,33 @@ export function ConnectConfirm({
   onContinue: () => void;
   onCancel: () => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    headingRef.current?.focus();
+  }, []);
+
+  return (
+    <div className="bank-confirm" role="group" aria-labelledby="bank-confirm-heading">
+      <h3 id="bank-confirm-heading" tabIndex={-1} ref={headingRef}>
+        Before you connect
+      </h3>
+      <p>Connecting a bank uses one slot for good. Removing the bank later doesn't give it back.</p>
+      <p>Don't pick a bank that is already connected: it would use a slot and be refused.</p>
+      <p>
+        The app asks for up to 730 days of history. This can't be changed later, and older
+        transactions can take a while to arrive.
+      </p>
+      <div className="bank-actions">
+        <button type="button" onClick={onContinue}>
+          Use a slot and continue
+        </button>
+        <button type="button" onClick={onCancel}>
+          Not now
+        </button>
+      </div>
+    </div>
+  );
 }
 // FACTORY:END connect-confirm
 
@@ -131,7 +166,26 @@ export function BankLink({
   warnStay: boolean;
   onCancel: () => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <div className="bank-link">
+      {signInName != null && (
+        <p>{`Sign in to ${signInName} on Plaid's page.`}</p>
+      )}
+      <a href={url} target="_blank" rel="noopener noreferrer">
+        Continue to Plaid
+      </a>
+      <p>Finish in the Plaid tab, then come back here.</p>
+      {warnStay && (
+        <p>
+          After you sign in at Plaid, don't press Cancel or stop the app until the
+          bank appears here.
+        </p>
+      )}
+      <button type="button" onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  );
 }
 // FACTORY:END bank-link
 
@@ -175,6 +229,106 @@ export function BanksSection({
   onLocked: () => void;
   revision?: number;
 }): ReactElement {
-  throw new Error("not implemented");
+  const { banks, problem, connect, cancel, sync, signIn } = useBanks(token, onLocked, revision);
+  const connectButtonRef = useRef<HTMLButtonElement>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <section className="banks" aria-labelledby="banks-heading">
+      <h2 id="banks-heading">Banks</h2>
+      {banks == null && problem != null && (
+        <p role="alert" className="banks-error">{problem}</p>
+      )}
+      {banks != null && banks.setup != null && (
+        <p className="banks-setup">{banks.setup}</p>
+      )}
+      {banks != null && banks.setup == null && (
+        <>
+          {banks.slots != null && <SlotCount slots={banks.slots} />}
+          <div className="bank-actions">
+            <button
+              type="button"
+              ref={connectButtonRef}
+              aria-disabled={banks.status !== "idle"}
+              onClick={() => {
+                if (banks.status === "idle") {
+                  if (banks.slots == null) {
+                    connect();
+                  } else {
+                    setConfirming(true);
+                  }
+                }
+              }}
+            >
+              Connect a bank
+            </button>
+            {banks.banks.length > 0 && (
+              <button
+                type="button"
+                aria-disabled={banks.status !== "idle"}
+                onClick={() => {
+                  if (banks.status === "idle") {
+                    setConfirming(false);
+                    sync();
+                  }
+                }}
+              >
+                Sync
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {banks != null && confirming && banks.setup == null && banks.slots != null && banks.status === "idle" && (
+        <ConnectConfirm
+          onContinue={() => {
+            setConfirming(false);
+            connect();
+            connectButtonRef.current?.focus();
+          }}
+          onCancel={() => {
+            setConfirming(false);
+            connectButtonRef.current?.focus();
+          }}
+        />
+      )}
+      {banks != null && banks.linkUrl != null && (
+        <BankLink
+          url={banks.linkUrl}
+          signInName={
+            banks.signInBankId != null
+              ? banks.banks.find((b) => b.id === banks.signInBankId)?.name ?? null
+              : null
+          }
+          warnStay={banks.slots != null && banks.signInBankId == null}
+          onCancel={() => {
+            cancel();
+            connectButtonRef.current?.focus();
+          }}
+        />
+      )}
+      {banks != null && banks.status === "syncing" && (
+        <p role="status">Syncing...</p>
+      )}
+      {banks != null && banks.error != null && (
+        <p role="alert" className="banks-error">{banks.error}</p>
+      )}
+      {banks != null && problem != null && (
+        <p role="alert" className="banks-error">{problem}</p>
+      )}
+      {banks != null && banks.banks.length > 0 && (
+        <ul className="rules">
+          {banks.banks.map((bank) => (
+            <BankRow
+              key={bank.id}
+              bank={bank}
+              idle={banks.status === "idle"}
+              onSignIn={banks.setup ? undefined : () => signIn(bank.id)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
 }
 // FACTORY:END banks-section

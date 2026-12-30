@@ -88,7 +88,10 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
  * match), else "sample".
  */
 function dataSetOf(dir: string): Overview["dataSet"] {
-  throw new Error("not implemented");
+  const name = basename(dir);
+  if (name === "sandbox") return "sandbox";
+  if (name === "production") return "production";
+  return "sample";
 }
 // FACTORY:END data-set-of
 

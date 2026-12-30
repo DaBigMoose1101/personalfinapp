@@ -172,7 +172,27 @@ class BankManager implements Banks {
    * Never contains an access token, link token or public token.
    */
   state(): BankState {
-    throw new Error("not implemented");
+    const banks = this.items.map((item) => {
+      const syncState = this.syncStates.find((s) => s.itemId === item.itemId);
+      return {
+        id: item.itemId,
+        name: item.institution,
+        syncedAt: syncState?.syncedAt ?? null,
+        skippedAccounts: syncState?.skippedAccounts ?? 0,
+        error: this.errors.get(item.itemId) ?? null,
+        needsSignIn: this.needSignIn.has(item.itemId),
+      };
+    });
+
+    return {
+      status: this.status,
+      setup: this.setup,
+      linkUrl: this.linkUrl,
+      signInBankId: this.signInBankId,
+      banks,
+      error: this.error,
+      slots: this.slotUse(),
+    };
   }
   // FACTORY:END bank-state
 
@@ -182,7 +202,13 @@ class BankManager implements Banks {
    * where used is the larger of this.slots.length and this.items.length. Reads no file.
    */
   private slotUse(): SlotUse | null {
-    throw new Error("not implemented");
+    if (this.slotsFile === null) {
+      return null;
+    }
+    return {
+      used: Math.max(this.slots.length, this.items.length),
+      limit: SLOT_LIMIT,
+    };
   }
   // FACTORY:END slot-use
 
@@ -198,7 +224,20 @@ class BankManager implements Banks {
    * slot must still be in this.slots exactly once, so it is counted in memory; resolve false.
    */
   private async recordSlot(institution: string): Promise<boolean> {
-    throw new Error("not implemented");
+    if (!this.slotsFile) {
+      return true;
+    }
+    const slot = { usedAt: this.now().toISOString(), institution };
+    try {
+      const stored = await readDataFile(this.configDir, this.slotsFile);
+      const base = stored.length >= this.slots.length ? stored : this.slots;
+      this.slots = [...base, slot];
+      await writeDataFile(this.configDir, this.slotsFile, this.slots);
+      return true;
+    } catch {
+      this.slots = [...this.slots, slot];
+      return false;
+    }
   }
   // FACTORY:END record-slot
 
@@ -210,7 +249,13 @@ class BankManager implements Banks {
    * success and false on any failure. Logs nothing.
    */
   private async removeFromPlaid(accessToken: string): Promise<boolean> {
-    throw new Error("not implemented");
+    const controller = new AbortController();
+    try {
+      await this.client!.removeItem(accessToken, controller.signal);
+      return true;
+    } catch {
+      return false;
+    }
   }
   // FACTORY:END remove-from-plaid
 
@@ -224,7 +269,17 @@ class BankManager implements Banks {
    * or the removal failed.
    */
   private async dropDuplicate(publicToken: string): Promise<string> {
-    throw new Error("not implemented");
+    const controller = new AbortController();
+    try {
+      const { accessToken } = await this.client!.exchange(publicToken, controller.signal);
+      const removed = await this.removeFromPlaid(accessToken);
+      if (removed) {
+        return ALREADY_CONNECTED_MESSAGE;
+      }
+    } catch {
+      // exchange failed
+    }
+    return STILL_HAS_ACCESS_MESSAGE;
   }
   // FACTORY:END drop-duplicate
 
@@ -430,7 +485,46 @@ class BankManager implements Banks {
    * Never rejects.
    */
   private async watchLink(linkToken: string, signal: AbortSignal): Promise<void> {
-    throw new Error("not implemented");
+    const start = this.now();
+
+    while (true) {
+      await this.wait(LINK_CHECK_MS, signal);
+      if (signal.aborted) return;
+
+      let result: LinkResult;
+      try {
+        result = await this.client!.linkResult(linkToken, signal);
+      } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof PlaidError && error.code === "UNREACHABLE") {
+          if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+            this.endConnect(NOT_CONNECTED_MESSAGE);
+            return;
+          }
+          continue;
+        }
+        this.endConnect(bankErrorMessage(error));
+        return;
+      }
+
+      if (signal.aborted) return;
+
+      if (result.status === "ended") {
+        this.endConnect(NOT_CONNECTED_MESSAGE);
+        return;
+      }
+
+      if (result.status === "done") {
+        await this.finishLink(result);
+        return;
+      }
+
+      // result.status === "waiting"
+      if (this.now().getTime() - start.getTime() >= LINK_TIMEOUT_MS) {
+        this.endConnect(NOT_CONNECTED_MESSAGE);
+        return;
+      }
+    }
   }
   // FACTORY:END watch-link
 
@@ -455,7 +549,52 @@ class BankManager implements Banks {
    * 7. this.endConnect(slotError).
    */
   private async finishLink(result: LinkDone): Promise<void> {
-    throw new Error("not implemented");
+    this.status = "syncing";
+    this.linkUrl = null;
+    this.error = null;
+
+    const recorded = await this.recordSlot(result.institution);
+    let slotError: string | null = recorded ? null : SLOT_NOT_RECORDED_MESSAGE;
+
+    if (
+      result.institutionId !== null &&
+      this.items.some((item) => item.institutionId === result.institutionId)
+    ) {
+      this.endConnect(await this.dropDuplicate(result.publicToken));
+      return;
+    }
+
+    let item: PlaidItem;
+    try {
+      const exchangeResult = await this.client!.exchange(result.publicToken, this.closing.signal);
+      item = {
+        itemId: exchangeResult.itemId,
+        accessToken: exchangeResult.accessToken,
+        institutionId: result.institutionId,
+        institution: result.institution,
+      };
+    } catch (error) {
+      this.endConnect(this.closing.signal.aborted ? slotError : bankErrorMessage(error));
+      return;
+    }
+
+    try {
+      await writeDataFile(this.configDir, this.itemsFile, [...this.items, item]);
+      this.items = [...this.items, item];
+    } catch (error) {
+      const removed = await this.removeFromPlaid(item.accessToken);
+      this.endConnect(removed ? bankErrorMessage(error) : STILL_HAS_ACCESS_MESSAGE);
+      return;
+    }
+
+    let done = await this.syncOne(item);
+    for (let i = 0; !done && i < HISTORY_REPEATS && !this.closing.signal.aborted; i++) {
+      await this.wait(HISTORY_WAIT_MS, this.closing.signal);
+      if (this.closing.signal.aborted) break;
+      done = await this.syncOne(item);
+    }
+
+    this.endConnect(slotError);
   }
   // FACTORY:END finish-link
 
@@ -628,6 +767,51 @@ class BankManager implements Banks {
  * A file that failed its check is not read. Other errors reject. Makes no request.
  */
 export async function createBanks(options: BanksOptions): Promise<Banks> {
-  throw new Error("not implemented");
+  let items: PlaidItem[] = [];
+  let slots: PlaidSlot[] = [];
+  let syncStates: SyncState[] = [];
+  let setup: string | null = options.setup;
+
+  // Read items
+  try {
+    await checkPrivateFile(options.configDir, options.itemsFile);
+    items = await readDataFile(options.configDir, plaidItemsFile(options.itemsFile));
+  } catch (error) {
+    if (error instanceof PlaidSetupError || error instanceof DataFileError) {
+      setup = error.message;
+      items = [];
+    } else {
+      throw error;
+    }
+  }
+
+  // Read slots (only when options.slotsFile is not null)
+  if (options.slotsFile !== null) {
+    try {
+      await checkPrivateFile(options.configDir, options.slotsFile);
+      slots = await readDataFile(options.configDir, plaidSlotsFile(options.slotsFile));
+    } catch (error) {
+      if (error instanceof PlaidSetupError || error instanceof DataFileError) {
+        setup = error.message;
+        slots = [];
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  // Read sync state
+  try {
+    syncStates = await readDataFile(options.dir, SYNC_STATE_FILE);
+  } catch (error) {
+    if (error instanceof DataFileError) {
+      setup = error.message;
+      syncStates = [];
+    } else {
+      throw error;
+    }
+  }
+
+  return new BankManager({ ...options, setup }, items, syncStates, slots);
 }
 // FACTORY:END create-banks

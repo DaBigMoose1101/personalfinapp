@@ -146,7 +146,7 @@ describe("createBanks", () => {
   it.each(["items", "sync state"])("reports a damaged %s file and never overwrites it", async (which) => {
     const path = which === "items" ? join(configDir, PLAID_ITEMS_FILE.name) : join(dir, "sync-state.json");
     await mkdir(join(path, ".."), { recursive: true });
-    await writeFile(path, "damaged");
+    await writeFile(path, "damaged", { mode: 0o600 });
     const banks = await open();
     expect(banks.state().setup).toBe(`${which === "items" ? PLAID_ITEMS_FILE.name : "sync-state.json"} is damaged: not valid JSON`);
     expect((await error(() => banks.connect()))?.status).toBe(409);

@@ -27,7 +27,7 @@ import { TransactionsSection } from "./TransactionsSection.tsx";
 // FACTORY:BEGIN uses-plaid
 /** True for the data sets whose banks are connected through Plaid: "sandbox" and "production". */
 function usesPlaid(dataSet: Overview["dataSet"]): boolean {
-  throw new Error("not implemented");
+  return dataSet === "sandbox" || dataSet === "production";
 }
 // FACTORY:END uses-plaid
 
@@ -38,7 +38,10 @@ function usesPlaid(dataSet: Overview["dataSet"]): boolean {
  * accounts and transactions.".
  */
 function emptyStateText(dataSet: Overview["dataSet"]): string {
-  throw new Error("not implemented");
+  if (dataSet === "sandbox" || dataSet === "production") {
+    return "Connect a bank to see its accounts and transactions.";
+  }
+  return "Run npm run sample-data in the project folder, then reload this page.";
 }
 // FACTORY:END empty-state-text
 
@@ -57,7 +60,24 @@ function emptyStateText(dataSet: Overview["dataSet"]): string {
  * Each is one line, with single spaces.
  */
 function dataNote(overview: Overview): string {
-  throw new Error("not implemented");
+  if (overview.dataSet === "production") {
+    return "Showing your real accounts and transactions.";
+  }
+
+  const hasImported = overview.accounts.some((a) => isImportedAccount(a.id));
+  const isSandbox = overview.dataSet === "sandbox";
+
+  if (hasImported) {
+    if (isSandbox) {
+      return "Showing Plaid sandbox data. These banks and transactions are made up, except those you imported.";
+    }
+    return "Showing sample data. The accounts and transactions are made up, except those you imported. Running npm run sample-data deletes your imports.";
+  }
+
+  if (isSandbox) {
+    return "Showing Plaid sandbox data. These banks and transactions are made up.";
+  }
+  return "Showing sample data. These accounts and transactions are made up.";
 }
 // FACTORY:END data-note
 

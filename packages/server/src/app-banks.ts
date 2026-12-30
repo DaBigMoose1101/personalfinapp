@@ -17,6 +17,24 @@ import { dataSetDir } from "./storage.ts";
  * environment.slotsFile }). Makes no request.
  */
 export async function createAppBanks(dataDir: string, home: string, set: PlaidSet): Promise<Banks> {
-  throw new Error("not implemented");
+  const environment = plaidEnvironment(set);
+  const configDir = join(home, ".config", "personalfinapp");
+  const dir = dataSetDir(dataDir, set);
+
+  let client: PlaidClient | null = null;
+  let setup: string | null = null;
+
+  try {
+    const keys = await readPlaidKeys(configDir, environment.secretName);
+    client = createPlaidClient({ keys, baseUrl: environment.baseUrl });
+  } catch (err) {
+    if (err instanceof PlaidSetupError) {
+      setup = err.message;
+    } else {
+      throw err;
+    }
+  }
+
+  return createBanks({ client, setup, dir, configDir, itemsFile: environment.itemsFile, slotsFile: environment.slotsFile });
 }
 // FACTORY:END create-app-banks
