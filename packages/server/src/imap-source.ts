@@ -31,7 +31,6 @@ export const PROVIDER_ENDPOINTS: ImapEndpoints = {
 export const DEADLINE_MS = 8000;
 export const MAX_CONNECTIONS = 3;
 
-// FACTORY:BEGIN imap-user
 /**
  * The IMAP user name: the full address, except for iCloud, where it is the part before the "@"
  * (Apple's documented form).
@@ -43,9 +42,7 @@ export function imapUser(account: MailAccount): string {
   }
   return account.address;
 }
-// FACTORY:END imap-user
 
-// FACTORY:BEGIN create-slots
 /**
  * A limit of `max` holders per key. acquire(key, signal) resolves to a release function as soon
  * as fewer than `max` holders of that key exist, waiting in arrival order otherwise. Different
@@ -117,9 +114,7 @@ export function createSlots(max: number): { acquire(key: string, signal: AbortSi
     },
   };
 }
-// FACTORY:END create-slots
 
-// FACTORY:BEGIN search-criteria
 /**
  * The imapflow search for a query; the criteria are combined with AND by IMAP:
  * text -> { text }, sender -> { from: sender }, from -> { since: new Date(`${from}T00:00:00.000Z`) },
@@ -141,9 +136,7 @@ export function searchCriteria(query: MailQuery): SearchObject {
   if (Object.keys(criteria).length === 0) return { all: true };
   return criteria;
 }
-// FACTORY:END search-criteria
 
-// FACTORY:BEGIN to-summary
 /**
  * One fetched message (uid, envelope, internalDate, bodyStructure) as a MailSummary:
  * messageId `${uidValidity}-${message.uid}`; receivedAt is internalDate (a Date or a string) as
@@ -192,9 +185,7 @@ export function toSummary(message: FetchMessageObject, uidValidity: string): Mai
 
   return { messageId, receivedAt, attachments, senderName, senderAddress, subject };
 }
-// FACTORY:END to-summary
 
-// FACTORY:BEGIN search-inbox
 /**
  * The search, on a client whose INBOX is already open read-only.
  * uids = await client.search(searchCriteria(query), { uid: true }). If that is not an array (the
@@ -233,9 +224,7 @@ export async function searchInbox(client: ImapFlow, query: MailQuery): Promise<M
 
   return { total, messages: summaries };
 }
-// FACTORY:END search-inbox
 
-// FACTORY:BEGIN read-message
 /**
  * One message, on a client whose INBOX is already open read-only.
  * messageId is "<validity>-<uid>". Throw new EmailError(GONE_MESSAGE, 400) when validity is not
@@ -352,9 +341,7 @@ export async function readMessage(client: ImapFlow, messageId: string): Promise<
     cut,
   };
 }
-// FACTORY:END read-message
 
-// FACTORY:BEGIN with-inbox
 /**
  * Runs `work` on a signed-in connection with INBOX open read-only, and always closes it.
  *
@@ -454,9 +441,7 @@ export async function withInbox<T>(
     }
   }
 }
-// FACTORY:END with-inbox
 
-// FACTORY:BEGIN create-imap-source
 /**
  * The MailSource over IMAP. `endpoints` exists for tests only. One createSlots(MAX_CONNECTIONS)
  * per source. Each method uses withInbox(slots, endpoints[account.provider], account, signal,
@@ -478,4 +463,3 @@ export function createImapSource(endpoints: ImapEndpoints = PROVIDER_ENDPOINTS):
     },
   };
 }
-// FACTORY:END create-imap-source

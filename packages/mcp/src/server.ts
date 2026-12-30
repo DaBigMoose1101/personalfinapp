@@ -271,7 +271,6 @@ function registerBankTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => fetchReport(dataDir, "bank-connections", args)));
 }
 
-// FACTORY:BEGIN register-email-tools
 /**
  * Registers the three email tools on `server`, exactly like the registrations in
  * registerPlanTools (registerTool with { description: DESCRIPTIONS.<tool>, inputSchema,
@@ -289,7 +288,6 @@ function registerEmailTools(server: McpServer, dataDir: string): void {
   server.registerTool("read_email", { description: DESCRIPTIONS.read_email, inputSchema: readEmailInput, annotations: { readOnlyHint: true }, _meta: RESULT_META },
     (args) => runTool(() => fetchReport(dataDir, "read-email", args)));
 }
-// FACTORY:END register-email-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty-four

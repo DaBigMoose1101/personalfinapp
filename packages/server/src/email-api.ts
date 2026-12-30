@@ -52,7 +52,6 @@ export type ReadEmailReport = {
   untrusted: Untrusted & { body: string };
 };
 
-// FACTORY:BEGIN email-inboxes-report
 /**
  * What the agent may know: exactly { sample, setup, inboxes: [{ inboxId: id, name, status,
  * checkedAt }] }. Never an address, provider or password, and no other key.
@@ -69,9 +68,7 @@ export function emailInboxesReport(state: EmailState): EmailInboxesReport {
     })),
   };
 }
-// FACTORY:END email-inboxes-report
 
-// FACTORY:BEGIN search-email-report
 /**
  * The cleaned page: { total, nextOffset, messages }, with exactly the keys of
  * SearchEmailReport. nextOffset is offset + page.messages.length when that is less than total
@@ -102,9 +99,7 @@ export function searchEmailReport(page: MailPage, offset: number): SearchEmailRe
     messages,
   };
 }
-// FACTORY:END search-email-report
 
-// FACTORY:BEGIN read-email-report
 /**
  * The cleaned message, with exactly the keys of ReadEmailReport. body is
  * cleanEmailText(message.body, MAX_BODY_CHARS); truncated is message.cut or the cleaning's
@@ -127,9 +122,7 @@ export function readEmailReport(message: MailBody): ReadEmailReport {
     },
   };
 }
-// FACTORY:END read-email-report
 
-// FACTORY:BEGIN apply-email-request
 /**
  * Answers one of EMAIL_ROUTES whose method and token have been checked. A 200 body is
  * JSON.stringify of the EmailState.
@@ -198,9 +191,7 @@ export async function applyEmailRequest(email: Email, path: string, text: string
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END apply-email-request
 
-// FACTORY:BEGIN read-agent-email
 /**
  * Answers one of AGENT_EMAIL_ROUTES (GET) whose token has been checked. `query` is the text after
  * "?". parseQuery(query) null: 400 "Invalid input" (it already turns "limit" and "offset" into
@@ -264,4 +255,3 @@ export async function readAgentEmail(email: Email, path: string, query: string):
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END read-agent-email

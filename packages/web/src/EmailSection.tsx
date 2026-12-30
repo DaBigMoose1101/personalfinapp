@@ -12,7 +12,6 @@ const STATUS_WORDS: Record<InboxStatus, string> = {
   unreachable: "Couldn't reach the provider",
 };
 
-// FACTORY:BEGIN inbox-row
 /**
  * One inbox, as <li> holding:
  * - <p className="merchant">{inbox.name}</p>
@@ -105,9 +104,7 @@ export function InboxRow({
     </li>
   );
 }
-// FACTORY:END inbox-row
 
-// FACTORY:BEGIN connect-form
 /**
  * <form className="email-form"> (submit is prevented) with:
  * - <label>Provider <select> with one <option value={id}>{label}</option> per EMAIL_PROVIDERS
@@ -171,9 +168,7 @@ export function ConnectForm({
     </>
   );
 }
-// FACTORY:END connect-form
 
-// FACTORY:BEGIN email-section
 /**
  * const { email, problem, busy, connect, check, remove } = useEmail(token, onLocked, revision).
  * <section className="email" aria-labelledby="email-heading">, in order:
@@ -251,4 +246,3 @@ export function EmailSection({
     </section>
   );
 }
-// FACTORY:END email-section

@@ -573,7 +573,6 @@ async function respondToAgentBanks(
   }
 }
 
-// FACTORY:BEGIN respond-to-email
 /**
  * Answers a request to one of EMAIL_ROUTES that has passed the Host and Origin checks, exactly like
  * respondToBanks: the method (405 "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST");
@@ -638,9 +637,7 @@ async function respondToEmail(req: IncomingMessage, res: ServerResponse, path: s
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
   }
 }
-// FACTORY:END respond-to-email
 
-// FACTORY:BEGIN respond-to-agent-email
 /**
  * Answers a request to one of AGENT_EMAIL_ROUTES that has passed the Host and Origin checks,
  * exactly like respondToAgentBanks: a method other than GET or HEAD: 405 with "Allow: GET, HEAD";
@@ -685,7 +682,6 @@ async function respondToAgentEmail(req: IncomingMessage, res: ServerResponse, pa
     respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
   }
 }
-// FACTORY:END respond-to-agent-email
 
 /**
  * Serves one request. Checks, in order:

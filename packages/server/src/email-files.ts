@@ -31,7 +31,6 @@ export function emailInboxesFileName(set: "sandbox" | "production"): string {
   return `email-inboxes.${set}.json`;
 }
 
-// FACTORY:BEGIN load-email-inboxes
 /**
  * Reads the inboxes of <configDir>/<fileName>. A missing file: { inboxes: [], setup: null }.
  * In order: await checkPrivateFile(configDir, fileName), then readDataFile(configDir,
@@ -65,4 +64,3 @@ export async function loadEmailInboxes(
     };
   }
 }
-// FACTORY:END load-email-inboxes

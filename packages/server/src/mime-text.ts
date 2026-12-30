@@ -34,7 +34,6 @@ export const MAX_BODY_BYTES = 512 * 1024;
 /** HTML past this many "<" is left out: the HTML parser slows down quadratically with nesting. */
 export const MAX_HTML_TAGS = 20_000;
 
-// FACTORY:BEGIN plan-body
 /**
  * Which parts of a message to fetch, in reading order. Never an attachment or anything inside an
  * attached message.
@@ -169,9 +168,7 @@ export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: n
 
   return walk(root, 1);
 }
-// FACTORY:END plan-body
 
-// FACTORY:BEGIN decode-bytes
 /**
  * The bytes of a fetched part as text. `encoding` (any case): "base64" is decoded with
  * Buffer.from(bytes.toString("latin1"), "base64") (which ignores line breaks);
@@ -249,9 +246,7 @@ export function decodeBytes(bytes: Buffer, encoding: string, charset: string): s
     throw e;
   }
 }
-// FACTORY:END decode-bytes
 
-// FACTORY:BEGIN html-to-plain
 /**
  * HTML as plain text, with no image, style, script, link address or anything from the head.
  * 1. If the input has more than MAX_HTML_TAGS "<" characters, keep only what is before the
@@ -321,4 +316,3 @@ export function htmlToPlain(html: string): { text: string; cut: boolean } {
 
   return { text: text.trim(), cut: finalCut };
 }
-// FACTORY:END html-to-plain

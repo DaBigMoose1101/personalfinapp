@@ -24,7 +24,6 @@ export type EmailControls = {
   remove(inboxId: string): void;
 };
 
-// FACTORY:BEGIN request-email
 /**
  * One email request. Without `body`: fetch(path, { signal, headers: { Authorization:
  * "Bearer <token>" } }). With `body` (a string): also method "POST" and "Content-Type":
@@ -54,9 +53,7 @@ export async function requestEmail(token: string, path: string, signal: AbortSig
     return { status: "error", message: NOT_RUNNING };
   }
 }
-// FACTORY:END request-email
 
-// FACTORY:BEGIN use-email
 /**
  * A React hook modeled on useBanks in banks.ts.
  * - On [token], and once more each time `revision` changes after the first render (not while an
@@ -216,4 +213,3 @@ export function useEmail(token: string, onLocked: () => void, revision?: number)
 
   return { email, problem: actionProblem ?? loadProblem, busy, connect, check, remove };
 }
-// FACTORY:END use-email

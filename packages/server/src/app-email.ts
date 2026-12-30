@@ -7,7 +7,6 @@ import { readDataSet } from "./overview.ts";
 import { createSampleSource } from "./sample-mail.ts";
 import { dataSetDir, type DataSet } from "./storage.ts";
 
-// FACTORY:BEGIN newest-transaction-date
 /**
  * The largest `date` of the stored transactions of the data set directory `dir`
  * ((await readDataSet(dir)).transactions), or null when there are none or reading fails.
@@ -24,9 +23,7 @@ export async function newestTransactionDate(dir: string): Promise<string | null>
     return null;
   }
 }
-// FACTORY:END newest-transaction-date
 
-// FACTORY:BEGIN create-app-email
 /**
  * configDir = join(home, ".config", "personalfinapp"). "sample": createEmail({ source:
  * createSampleSource(() => newestTransactionDate(dataSetDir(dataDir, "sample"))), sample: true,
@@ -53,4 +50,3 @@ export async function createAppEmail(dataDir: string, home: string, set: DataSet
     fileName: emailInboxesFileName(set),
   });
 }
-// FACTORY:END create-app-email

@@ -53,7 +53,6 @@ export const SAMPLE_MESSAGES: readonly SampleMessage[] = [
     text: "Trip fare  $13.40\nTip  $2.00\nTotal  $15.40" },
 ];
 
-// FACTORY:BEGIN sample-mail-list
 /**
  * SAMPLE_MESSAGES as MailBody, in the same order. `today` is "YYYY-MM-DD". Each: messageId
  * `${SAMPLE_VALIDITY}-${uid}`; receivedAt is 12:00:00.000Z on the date daysAgo days before
@@ -87,9 +86,7 @@ export function sampleBodies(today: string): MailBody[] {
     };
   });
 }
-// FACTORY:END sample-mail-list
 
-// FACTORY:BEGIN create-sample-source
 /**
  * The sample MailSource. `newestDate()` gives the date of the newest stored sample transaction
  * ("YYYY-MM-DD") or null; it is asked on every search and read; null or a rejection means
@@ -183,4 +180,3 @@ export function createSampleSource(newestDate: () => Promise<string | null>): Ma
     },
   };
 }
-// FACTORY:END create-sample-source

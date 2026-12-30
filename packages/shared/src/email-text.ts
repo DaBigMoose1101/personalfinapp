@@ -1,7 +1,6 @@
 // Makes email text safe to hand to an agent. No zod.
 // Every function here runs in linear time, and none ever catches an error to return its input.
 
-// FACTORY:BEGIN normalize-email-space
 /**
  * Step 1 of cleanEmailText. In order:
  * - "\r\n" and "\r" become "\n";
@@ -35,9 +34,7 @@ export function normalizeEmailSpace(text: string): string {
 
   return result;
 }
-// FACTORY:END normalize-email-space
 
-// FACTORY:BEGIN mask-links
 /**
  * Step 2: link addresses become "[link]". Work token by token, where a token is a maximal run
  * of characters that are not whitespace, "<", ">" or '"' (text.replace(/[^\s<>"]+/g, ...)).
@@ -118,9 +115,7 @@ export function maskLinks(text: string): string {
     return token;
   }).join("");
 }
-// FACTORY:END mask-links
 
-// FACTORY:BEGIN mask-email-numbers
 /**
  * Step 3: eight or more decimal digits (\p{Nd}), perhaps split by single spaces or hyphens,
  * become "[number]", except whole dates. For each match of /\p{Nd}(?:[ -]?\p{Nd})+/gu (a "run"):
@@ -145,9 +140,7 @@ export function maskEmailNumbers(text: string): string {
       .join("");
   });
 }
-// FACTORY:END mask-email-numbers
 
-// FACTORY:BEGIN clean-email-text
 /**
  * The cleaned text: normalizeEmailSpace, then maskLinks, then maskEmailNumbers, then cut to
  * `max` code points (never splitting a surrogate pair). `truncated` is true only if the cut
@@ -165,13 +158,10 @@ export function cleanEmailText(text: string, max: number): { text: string; trunc
   }
   return { text: result, truncated: false };
 }
-// FACTORY:END clean-email-text
 
-// FACTORY:BEGIN clean-email-line
 /** One line: every "\r\n", "\r" or "\n" becomes a space, then cleanEmailText(..., 200).text. */
 export function cleanEmailLine(text: string): string {
   // Every \r\n, \r, or \n becomes a space
   const singleLine = text.replace(/\r\n/g, " ").replace(/\r/g, " ").replace(/\n/g, " ");
   return cleanEmailText(singleLine, 200).text;
 }
-// FACTORY:END clean-email-line

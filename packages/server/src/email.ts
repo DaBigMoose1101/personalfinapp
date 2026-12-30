@@ -63,7 +63,6 @@ export class EmailManager implements Email {
     this.setup = setup;
   }
 
-  // FACTORY:BEGIN email-state
   /**
    * A fresh copy: { sample, checking, setup, inboxes }, one inbox per this.accounts in order:
    * { id, name, provider, address, status, checkedAt }. name is the provider's label from
@@ -95,9 +94,7 @@ export class EmailManager implements Email {
       inboxes,
     };
   }
-  // FACTORY:END email-state
 
-  // FACTORY:BEGIN email-run
   /**
    * Runs one source operation for an inbox and records how it went. The signal given to `work`
    * is AbortSignal.any([this.closing.signal, the controller of account.id in this.aborts
@@ -167,9 +164,7 @@ export class EmailManager implements Email {
 
     return promise;
   }
-  // FACTORY:END email-run
 
-  // FACTORY:BEGIN email-connect
   /**
    * In order:
    * - sample mode: EmailError(SAMPLE_MODE_MESSAGE, 409); setup not null: EmailError(setup, 409).
@@ -281,9 +276,7 @@ export class EmailManager implements Email {
       return this.state();
     });
   }
-  // FACTORY:END email-connect
 
-  // FACTORY:BEGIN email-check
   /**
    * Starts checking every inbox and returns this.state() at once, with checking true. If a check
    * is already running, or there are no inboxes, or closed, only return this.state() (checking
@@ -309,9 +302,7 @@ export class EmailManager implements Email {
 
     return state;
   }
-  // FACTORY:END email-check
 
-  // FACTORY:BEGIN email-remove
   /**
    * Sample mode: EmailError(SAMPLE_MODE_MESSAGE, 409); setup not null: EmailError(setup, 409).
    * Then inside await enqueue(async () => ...): unknown id: EmailError(UNKNOWN_INBOX_MESSAGE,
@@ -355,9 +346,7 @@ export class EmailManager implements Email {
       return this.state();
     });
   }
-  // FACTORY:END email-remove
 
-  // FACTORY:BEGIN email-find
   /** The account with that id, else throws EmailError(UNKNOWN_INBOX_MESSAGE, 404). */
   private find(inboxId: string): MailAccount {
     const account = this.accounts.find((a) => a.id === inboxId);
@@ -366,9 +355,7 @@ export class EmailManager implements Email {
     }
     return account;
   }
-  // FACTORY:END email-find
 
-  // FACTORY:BEGIN email-search
   /**
    * account = this.find(input.inboxId), then this.run with source.search(account, { text,
    * sender, from, to, limit, offset } taken from input (no inboxId), signal).
@@ -386,9 +373,7 @@ export class EmailManager implements Email {
       }, signal)
     );
   }
-  // FACTORY:END email-search
 
-  // FACTORY:BEGIN email-read
   /** account = this.find(input.inboxId), then this.run with source.read(account, input.messageId, signal). */
   async read(input: ReadEmailInput): Promise<MailBody> {
     const account = this.find(input.inboxId);
@@ -396,9 +381,7 @@ export class EmailManager implements Email {
       this.options.source.read(account, input.messageId, signal)
     );
   }
-  // FACTORY:END email-read
 
-  // FACTORY:BEGIN email-close
   /**
    * Marks closed, aborts this.closing (which stops every operation), and resolves once
    * everything in this.running has settled (Promise.allSettled). Safe to call twice.
@@ -409,10 +392,8 @@ export class EmailManager implements Email {
     this.closing.abort();
     await Promise.allSettled(this.running);
   }
-  // FACTORY:END email-close
 }
 
-// FACTORY:BEGIN create-email
 /**
  * Sample mode: new EmailManager(options, [SAMPLE_ACCOUNT], null): no file is read. Otherwise
  * const { inboxes, setup } = await loadEmailInboxes(options.configDir, options.fileName) and
@@ -425,4 +406,3 @@ export async function createEmail(options: EmailOptions): Promise<Email> {
   const { inboxes, setup } = await loadEmailInboxes(options.configDir, options.fileName);
   return new EmailManager(options, inboxes, setup);
 }
-// FACTORY:END create-email
