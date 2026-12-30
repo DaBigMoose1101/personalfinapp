@@ -11,6 +11,7 @@ Plaid ◄──► local server ◄──► data directory (JSON files)
               │   └────── chat bridge (ACP) ──► CLI agent started by the app ─┐
               └────────── MCP server (stdio) ◄────────────────────────────────┤
                                              ◄── same agent in your terminal ─┘
+Email provider ◄── local server (IMAP over TLS, read-only)
 ```
 
 ## Decisions
@@ -26,13 +27,15 @@ Plaid ◄──► local server ◄──► data directory (JSON files)
 | Charts | Tools save chart specs as JSON; React draws them. Agents never write UI code |
 | Agent changes | Labels and charts apply directly. Budgets, goals and metrics are proposals the user approves |
 | Sync | At launch, plus a Sync button |
+| Email | Read-only IMAP with app passwords, for receipt inboxes; nothing of the mail is stored |
 | Scope | One user, USD, US banks: checking, savings, credit cards, loans. No investments yet |
 
 ## Parts
 
 - **`packages/shared`**: data schemas and all money math, as pure tested functions.
-- **`packages/server`**: the only process that holds Plaid keys or writes the data
-  directory. Serves the dashboard, syncs Plaid, runs the chat bridge.
+- **`packages/server`**: the only process that holds Plaid keys or email app passwords, or
+  writes the data directory. Serves the dashboard, syncs Plaid, reads the inboxes, runs the chat
+  bridge.
 - **`packages/mcp`**: a thin stdio MCP server that calls the local server. It holds no
   bank credentials. If the app isn't running, tools say so clearly.
 - **`packages/web`**: the React dashboard.
@@ -147,6 +150,7 @@ readable only by the user, so the MCP server can find the running app. Its token
 | Propose | budget, goal, labeling rule, metric |
 | Export | write CSV or Excel to an exports folder |
 | Banks | how fresh the stored data is and which banks need a new sign-in (`get_bank_connections`), from memory, with no Plaid call |
+| Email | list the connected inboxes, search one, read one message (`get_email_inboxes`, `search_email`, `read_email`), all read-only |
 
 **Categorizing:** the agent first reads the categories and what the user chose before for
 each merchant (their own labels and approved rules, never the agent's labels). Code decides
@@ -195,10 +199,10 @@ Claude:
 - The process is `node` running the installed adapter, in `agent/`.
 - The session has no built-in tools, project settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the twenty-one tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the twenty-four tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`, `get_email_inboxes`, `search_email`, `read_email`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -326,6 +330,41 @@ repairs it. Plaid's categories are used only for moves between the user's accoun
 payments, loan payments and transfers). They are stored as agent labels, which the agent, a rule
 or the user can replace.
 
+## Email
+
+Every data set has the email part (`email.ts`). Sample mode uses `sample-mail.ts`, made-up mail
+for one inbox, and reads no file and opens no connection. The other two use `imap-source.ts`.
+Both implement the interface in `mail-source.ts`, whose results are raw and are cleaned in
+`email-api.ts` before they leave the server.
+
+| File | Holds |
+|---|---|
+| `shared/src/email.ts`, `email-text.ts` | the providers and state; cleaning of email text |
+| `server/src/email-files.ts` | `~/.config/personalfinapp/email-inboxes.<sandbox\|production>.json`, mode 0600: `[{ id, provider, address, password }]`, at most 5 |
+| `server/src/imap-source.ts`, `mime-text.ts` | IMAP; choosing, decoding and converting a message's text parts |
+| `server/src/email.ts`, `app-email.ts`, `email-api.ts` | the inboxes, their statuses, and the routes |
+| `web/src/email.ts`, `EmailSection.tsx` | the "Email" section |
+
+| Route | Token | Body or query | Reply |
+|---|---|---|---|
+| `GET /api/email` | dashboard | none | `{ sample, checking, setup, inboxes }` |
+| `POST /api/email/connect` | dashboard | `{ provider, address, password }` | the same |
+| `POST /api/email/check` | dashboard | `{}` | the same |
+| `POST /api/email/remove` | dashboard | `{ inboxId }` | the same |
+| `GET /api/agent/email-inboxes` | agent | none | `{ sample, setup, inboxes: [{ inboxId, name, status, checkedAt }] }` |
+| `GET /api/agent/search-email` | agent | `inboxId, text?, sender?, from?, to?, limit?, offset?` | `{ total, nextOffset, messages }` |
+| `GET /api/agent/read-email` | agent | `inboxId, messageId` | one message |
+
+The hosts are fixed (`imap.gmail.com`, `imap.mail.me.com`, `imap.mail.yahoo.com`,
+`imap.fastmail.com`, port 993, TLS from the first byte, certificate checked); no request or
+environment variable can name one. Each operation opens its own connection, opens `INBOX` with
+`EXAMINE`, fetches with `BODY.PEEK` and closes, within 8 seconds, at most 3 at once per inbox.
+Only text parts are fetched (at most 10, 20 levels, 512 KiB), never an attachment or attached
+message. HTML becomes text without images, styles, scripts or link addresses, and nothing is ever
+requested from an address in a message. The text given to the agent has links and long numbers
+masked and is at most 20,000 characters; sender, subject and body are inside `untrusted`. The
+inbox is checked at each launch and on "Check"; statuses are kept in memory.
+
 ## Planning rules
 
 - **Transfers:** moves between the user's own accounts, including credit card payments,
@@ -406,26 +445,31 @@ how this and the rules below were checked.
 
 1. **Keys:** Plaid credentials come from `~/.config/personalfinapp/.env`, readable only
    by the user. Bank access tokens are stored beside it, not in the data directory. Only
-   the server reads either. Nothing secret appears in logs, errors, or tool results.
-2. **Masking:** tools never return account numbers, tokens, or the account holder's identity.
+   the server reads either. Email app passwords are in files beside them, mode 0600, in plain text,
+   read only by the server. An app password allows more than reading; only the app's code is
+   read-only. Nothing secret appears in logs, errors, or tool results.
+2. **Masking:** tools never return account numbers, tokens, or the account holder's identity. The
+   exception is email text, which can contain the user's name and addresses; long numbers and
+   link addresses in it are masked.
 3. **No money movement:** never request Plaid's Transfer or Auth products.
 4. **Agent process:** started with a minimal environment without Plaid keys, with no shell, file
    or web tools, in `agent/` (Claude) or a new private folder (Gemini, which reads parent folders
    and gets `agent/AGENTS.md`) (see Chat). The bridge also
    rejects permission requests for anything but our MCP tools. ACP does not require agents to
-   ask, so each supported agent needs a test proving it can't read the keys or data
-   directory; if one can't be restricted, sandbox it.
+   ask, so each supported agent needs a test proving it can't read the keys, the email inbox files
+   or the data directory; if one can't be restricted, sandbox it.
 5. **Terminal use:** an agent the user starts has whatever access the user gives it. Our
    docs must say so and recommend starting it in `agent/`.
 6. **Separate rights:** the server listens on 127.0.0.1 only, checks Host and Origin, and
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
    and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
-   approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect, sync or sign in to banks, or change settings.
-7. **Untrusted text:** bank descriptions may contain instructions. Tools return them as
+   approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect, sync or sign in to banks, connect, check or remove email inboxes, or change settings. With email it can
+   only list, search and read.
+7. **Untrusted text:** bank descriptions and emails may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas. Uploaded
    PDFs are parsed in a limited worker (see Import).
 8. **Development:** the factory's agents use only sample or Plaid sandbox data, and never contact
-   Plaid's production address.
+   Plaid's production address or a real email inbox.
 
 ## Plaid notes
 

@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
 import { startAgent } from "./agent-process.ts";
 import { createAppBanks } from "./app-banks.ts";
+import { createAppEmail } from "./app-email.ts";
+import type { Email } from "./email.ts";
 import type { Banks } from "./banks.ts";
 import { createChat, type Chat } from "./chat.ts";
 import { parseDataSet, parsePort, resolveDataDir } from "./config.ts";
@@ -50,11 +52,13 @@ function createAppChat(dataDir: string): Chat {
 
 /**
  * Shuts the app down, in order: await removeAgentSession(dataDir, agentToken); await
- * chat.close() (ends Claude's processes); await banks?.close(); await server.close().
+ * chat.close() (ends Claude's processes); await banks?.close(); await email.close(); await
+ * server.close().
  */
 async function stopApp(
   chat: Chat,
   banks: Banks | undefined,
+  email: Email,
   server: RunningServer,
   dataDir: string,
   agentToken: string,
@@ -62,6 +66,7 @@ async function stopApp(
   await removeAgentSession(dataDir, agentToken);
   await chat.close();
   await banks?.close();
+  await email.close();
   await server.close();
 }
 
@@ -83,6 +88,8 @@ async function stopApp(
  * that run stopApp (agent file, then chat, then server) and exit with code 0, and
  * only after that prints "Personal Finance is running at <server.url>/#token=<token>" to stdout.
  * The agent token is never printed.
+ * The email part is createAppEmail(dataDir, homedir(), dataSet) in every data set; its check() is
+ * started after the address is printed, without waiting.
  * Never rejects: on any other failure it prints only the error's message (no stack trace) to
  * stderr and sets process.exitCode to 1.
  */
@@ -98,10 +105,12 @@ async function main(): Promise<void> {
     const chat = createAppChat(dataDir);
     const banks = dataSet === "sample" ? undefined : await createAppBanks(dataDir, homedir(), dataSet);
 
+    const email = await createAppEmail(dataDir, homedir(), dataSet);
+
     const server = await startServer({
       port,
       webRoot,
-      api: { token, agentToken, dir: dataSetDir(dataDir, dataSet), chat, banks },
+      api: { token, agentToken, dir: dataSetDir(dataDir, dataSet), chat, banks, email },
     });
 
     try {
@@ -114,7 +123,7 @@ async function main(): Promise<void> {
     }
 
     const handleSignal = async () => {
-      await stopApp(chat, banks, server, dataDir, agentToken);
+      await stopApp(chat, banks, email, server, dataDir, agentToken);
       process.exit(0);
     };
 
@@ -124,6 +133,7 @@ async function main(): Promise<void> {
     console.log(`Personal Finance is running at ${server.url}/#token=${token}`);
 
     if (banks && banks.state().setup === null) banks.sync({ refresh: false });
+    email.check();
   } catch (error) {
     if (error instanceof Error) {
       process.stderr.write(error.message + "\n");

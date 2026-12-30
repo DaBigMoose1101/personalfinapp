@@ -16,7 +16,33 @@ production or sandbox, and no real bank was connected.
 | 6. Separate rights: 127.0.0.1 only, Host and Origin checks, per-launch tokens, a limited agent token | `packages/server/src/guard.test.ts`, `guard-token.test.ts`, `server.test.ts`, `agent-http.test.ts`, `changes-http.test.ts`, `banks-agent-http.test.ts` ("the removed sign-in route") | Pass |
 | 7. Untrusted text: marked, escaped, neutralized in exports, PDFs parsed in a limited worker | `packages/mcp/src/server.test.ts` (hostile text only inside `untrusted`), `packages/shared/src/export.test.ts`, `packages/server/src/exports-http.test.ts`, `xlsx.test.ts`, `pdf-text.test.ts`, `packages/web/src/chat.test.tsx` (no HTML from text) | Pass |
 | 8. Development uses only sample or sandbox data | By process, not enforced by a test. For job 019 the tests stub `fetch` or use a fake client (`app-banks.test.ts`, `main.test.ts`), with temporary `HOME` directories; production mode was never started with the real `HOME` | Pass for this job |
-| Agent: no access to the bank account | `packages/mcp/src/bank-tools.test.ts` (twenty-one tools, no sign-in tool, calling every tool makes no Plaid call and changes no connection), `packages/server/src/banks-agent-http.test.ts` (no id, link or slots in replies; 401 on `/api/banks`), `agent-process.test.ts` (permission refused for the removed tool) | Pass, for the app's tools, server and chat |
+| Agent: no access to the bank account | `packages/mcp/src/bank-tools.test.ts` (the tools, no sign-in tool, calling every tool makes no Plaid call and changes no connection), `packages/server/src/banks-agent-http.test.ts` (no id, link or slots in replies; 401 on `/api/banks`), `agent-process.test.ts` (permission refused for the removed tool) | Pass, for the app's tools, server and chat |
+
+## Read-only email (job 021)
+
+All tests named here use a fake IMAP server on 127.0.0.1. **No real email provider was contacted.**
+
+| Rule | Evidence | Result |
+|---|---|---|
+| 1. App passwords: private file, never in replies, results, errors or logs | `packages/server/src/email-files.test.ts`, `email.test.ts`, `imap-source.test.ts` (a server that echoes the password), `email-http.test.ts` | Pass |
+| 2. Masking, with email text as the exception | `packages/shared/src/email-text.test.ts`, `packages/server/src/email-http.test.ts` (no address in the inbox list) | Pass. Email text can contain the user's name and addresses |
+| 4. The agent can't read the inbox file | `packages/server/src/agent-restrictions.test.ts` (each agent, a marked production inbox file) | Pass |
+| 6. The agent can't connect, check or remove an inbox | `packages/mcp/src/email-tools.test.ts`, `email-http.test.ts` (401 for the agent's token), `agent-restrictions.test.ts` (scripted calls fail) | Pass |
+| 7. Email is untrusted: marked, shown as text, parsed within limits | `packages/mcp/src/email-tools.test.ts`, `agent-restrictions.test.ts` (instructions in a message arrive as marked data), `mime-text.test.ts`, `packages/web/src/email.test.tsx` | Pass. Marking is not a guarantee (below) |
+| 8. Never a real inbox in development | By process; the hosts are fixed, and tests pass their own server to `createImapSource` | Pass for this job |
+| Read-only mail: `EXAMINE` and `BODY.PEEK` only, nothing sent or changed, TLS before anything | `packages/server/src/imap-source.test.ts` | Pass, for the app's code. The password itself is not read-only |
+
+Accepted risks:
+
+- **An app password gives full mail access** to anyone who gets it, and it is stored in plain text,
+  protected only by file permissions and the computer's disk encryption. Use a receipt-only address.
+- **Email text goes to the AI provider**, with whatever it says about you.
+- **Instructions hidden in mail** could still mislead the agent into wrong labels, charts or
+  suggestions. It has no tool that sends mail, moves money or reaches the web.
+- **`npm audit --omit=dev`** reports `domutils` advisories, reached through `html-to-text`: slow or
+  stack-exhausting handling of very large or deeply nested documents in functions the app's
+  conversion doesn't call. Input is limited to 512 KiB and 20,000 tags, and hostile cases are
+  timed in `mime-text.test.ts`. There is no fixed version that `html-to-text` accepts yet.
 
 ## Dependencies
 

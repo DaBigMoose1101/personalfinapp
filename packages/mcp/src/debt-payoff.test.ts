@@ -40,7 +40,7 @@ afterEach(async () => {
 describe("get_debt_payoff", () => {
   it("is a read tool that says how to use its figures, and gets the comparison with names only inside untrusted", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(21);
+    expect(tools).toHaveLength(24);
     const tool = tools.find((t) => t.name === "get_debt_payoff")!;
     expect(tool.annotations?.readOnlyHint).toBe(true);
     for (const part of ["highest rate first", "smallest balance first", "estimate", "assumptions", "`included: false`", '"Debt payoff"', "you can't", "50 years"]) {

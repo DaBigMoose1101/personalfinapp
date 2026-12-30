@@ -6,6 +6,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createBanks, type Banks } from "../../server/src/banks.ts";
+import { createEmail } from "../../server/src/email.ts";
+import { createSampleSource, SAMPLE_ACCOUNT } from "../../server/src/sample-mail.ts";
 import { fakeClient, snapshot } from "../../server/src/fake-plaid.ts";
 import { plaidItemsFile, plaidSlotsFile } from "../../server/src/plaid-files.ts";
 import { startServer, type RunningServer } from "../../server/src/server.ts";
@@ -55,7 +57,8 @@ afterEach(async () => {
 });
 
 async function serve(sandbox: boolean) {
-  const app = await startServer({ port: 0, webRoot: base, api: { token: "0f".repeat(32), agentToken: AGENT, dir: join(base, "sandbox"), banks: sandbox ? banks : undefined } });
+  const email = await createEmail({ source: createSampleSource(async () => null), sample: true, configDir: base, fileName: "x.json" });
+  const app = await startServer({ port: 0, webRoot: base, api: { token: "0f".repeat(32), agentToken: AGENT, dir: join(base, "sandbox"), banks: sandbox ? banks : undefined, email } });
   apps.push(app);
   await writeFile(join(base, "agent-session.json"), JSON.stringify({ port: app.port, token: AGENT }));
 }
@@ -72,9 +75,9 @@ const failed = (result: Result, message: string) => {
 };
 
 describe("the bank tool", () => {
-  it("is one of twenty-one, and no tool signs in", async () => {
+  it("is one of twenty-four, and no tool signs in", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(21);
+    expect(tools).toHaveLength(24);
     expect(tools.map((t) => t.name)).not.toContain("request_bank_sign_in");
     const get = tools.find((t) => t.name === "get_bank_connections")!;
     expect(get.annotations).toStrictEqual({ readOnlyHint: true });
@@ -114,6 +117,8 @@ describe("the bank tool", () => {
 
 describe("no tool reaches the bank", () => {
   const args: Record<string, Record<string, unknown>> = {
+  search_email: { inboxId: SAMPLE_ACCOUNT.id },
+  read_email: { inboxId: SAMPLE_ACCOUNT.id, messageId: "1-1" },
     label_transactions: { labels: [{ transactionId: "t1", category: "fees" }] },
     propose_merchant_rule: { merchant: "Shop", category: "fees" },
     save_chart: { title: "Dining", type: "bar", show: ["out"], groupBy: "month" },
@@ -135,7 +140,7 @@ describe("no tool reaches the bank", () => {
     expect(Object.keys(config).sort()).toEqual([PLAID_ITEMS_FILE.name, SLOTS_FILE.name]);
 
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(21);
+    expect(tools).toHaveLength(24);
     for (const tool of tools) {
       const result = await run(tool.name, args[tool.name]);
       // The chart to remove doesn't exist; every other call is valid and succeeds.

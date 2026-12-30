@@ -133,15 +133,100 @@ Your production files:
 
 The app refuses to use the items or slots file if other users can read it.
 
+### Let the agent search your receipt email
+
+You can connect an email inbox so that your agent can search it and read its messages, to find
+receipts. It can't record expenses from them yet. Gmail, iCloud, Yahoo and Fastmail work.
+Outlook and Hotmail don't, and there is no "Sign in with Google".
+
+**Use a separate address that only receipts go to, not your personal inbox.** The agent can read
+every message in the inbox you connect, and a personal one holds sign-in codes, password resets
+and private mail. What the agent reads is sent to your AI provider: Anthropic for Claude, Google
+for Gemini.
+
+**The app password allows more than reading.** It lets any program that has it read, change and
+delete mail, and usually send it. Only this app's code keeps to reading. The app keeps the
+password in plain text in `~/.config/personalfinapp/email-inboxes.sandbox.json` or
+`email-inboxes.production.json`, readable only by you.
+
+For every provider you make a new address, turn on two-step sign-in, create an app password,
+start the app in sandbox or production mode (above; sample mode shows made-up mail and connects
+nothing), and connect the inbox under "Email" in the dashboard.
+
+#### Gmail
+
+1. Create a new Google account at [accounts.google.com](https://accounts.google.com/signup), used only for receipts.
+2. Turn on 2-Step Verification in that account, at [myaccount.google.com/security](https://myaccount.google.com/security).
+3. Create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords).
+   Give it a name such as "Personal Finance" and copy the 16 letters. If Google shows no app
+   passwords, check that 2-Step Verification is on and not set up with security keys only.
+4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
+5. Under "Email", choose "Gmail", enter the full address and the app password, and press "Connect".
+
+Changing that account's password revokes its app passwords.
+
+#### iCloud
+
+1. You need an Apple Account with an iCloud Mail address. Use one that only receipts go to.
+2. Turn on two-factor authentication for it.
+3. Sign in at [account.apple.com](https://account.apple.com), open "Sign-In and Security", then
+   "App-Specific Passwords", and generate one.
+4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
+5. Under "Email", choose "iCloud", enter the `@icloud.com` address and that password, and press
+   "Connect". The app signs in with the part before the `@`, as Apple says to, so an address on
+   your own domain may not work.
+
+#### Yahoo
+
+1. Create a new Yahoo account used only for receipts.
+2. Turn on two-step verification on its Account Security page.
+3. On the same page, under "External connections", press "Create app password", then "Generate
+   password". Yahoo doesn't offer app passwords to every account, and may refuse a new one until
+   you have used the same browser for some days. Without one, use another provider.
+4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
+5. Under "Email", choose "Yahoo", enter the full address and the app password, and press "Connect".
+
+#### Fastmail
+
+1. Create an address used only for receipts, on a plan that includes IMAP (Basic doesn't).
+2. Turn on two-step verification.
+3. Go to Settings, "Privacy & Security", "Connected apps & API tokens", "Manage app passwords and
+   access", "New app password". Give it access to mail (IMAP) only.
+4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
+5. Under "Email", choose "Fastmail", enter the full address and the app password, and press
+   "Connect".
+
+#### Getting receipts there
+
+Give shops the new address, or forward receipts to it. Forward them **inline**, not as an
+attachment: the agent can't open attachments or attached messages. Only the inbox is searched, so
+move anything that landed in spam or was archived back into it. A rule in your main mailbox can
+forward receipts automatically.
+
+Ask the agent in a terminal, or in the dashboard chat, which appears only once there is at least
+one account (connected or imported).
+
+Up to 5 inboxes can be connected, and each data set (sandbox, production) has its own. Nothing of
+the mail is saved. Connecting an address again replaces its password.
+An agent you start yourself in a terminal may keep its own transcript, with the mail it read in it.
+
+#### Removing access
+
+Press "Remove" beside the inbox, **and revoke the app password at the provider**, on the page
+where you made it. Removing only makes the app forget it.
+
 ### What the AI can see
 
 The AI has no access to your bank accounts. It reads only what the app has already saved: what the
 server pulled from Plaid and what you imported or entered. It gets no key, token, bank login or
-Plaid link, and no tool of the app contacts Plaid or changes a bank connection.
+Plaid link, and no tool of the app contacts Plaid or changes a bank connection. If you connect
+an email inbox, it can also search that inbox and read its messages; the app signs in for it, and
+it never gets the app password.
 
 Whatever it looks up is sent to your AI provider (Anthropic, or Google if you pick Gemini), and in production that is your real data: account
 names and balances, transactions with merchants and amounts, debts, your budgets and goals, bank
-names and when each last synced.
+names and when each last synced, and any email it searched for or read, which can hold your name,
+addresses and whatever else is in the message.
 
 This holds for the app's chat and its tools. An agent you start yourself in a terminal outside the
 `agent/` folder can use its own shell or file tools to read your files, including the token file.
@@ -326,7 +411,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 ### Chat in the dashboard
 
 Pick an agent, type a question under "Ask Claude" (or "Ask Gemini") and it answers there. The
-app starts the agent itself, on your first message, with only the app's twenty-one tools (listed
+app starts the agent itself, on your first message, with only the app's twenty-four tools (listed
 below): it has no shell, can't read or write files, and can't use the web. Press Enter to send and
 Shift+Enter for a new line. "Stop" ends an answer, and "New chat" starts over.
 
@@ -370,13 +455,14 @@ the new name appears.
 
 ### Ask an agent about your finances
 
-The app has an MCP server with twenty-one tools. Thirteen only read: the categories and your earlier
+The app has an MCP server with twenty-four tools. Sixteen only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
 for the rest of the calendar month (`get_spending_limit`), the two debt payoff plans (`get_debt_payoff`),
 where you could cut costs (`get_cost_cuts`), your metrics with the suggestions still waiting (`get_metrics`), and which connected banks need a
-new sign-in, as of the last sync (`get_bank_connections`).
+new sign-in, as of the last sync (`get_bank_connections`), and your connected email inboxes
+(`get_email_inboxes`), a search of one (`search_email`) and the text of one message (`read_email`).
 Eight act:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice

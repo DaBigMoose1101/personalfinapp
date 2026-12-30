@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { cleanBankText } from "./bank-text.ts";
 import { CHAT_AGENTS, MAX_CHAT_TEXT, type ChatAgentId } from "./chat.ts";
+import { EMAIL_PROVIDERS, type EmailProviderId } from "./email.ts";
 import { EXPORT_DATA_SETS, EXPORT_FORMATS } from "./export.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
 import { MAX_IMPORT_ROWS } from "./statement.ts";
@@ -222,3 +223,51 @@ export const signInInput = z.strictObject({
     .describe("The id of a connected bank"),
 });
 export type SignInInput = z.output<typeof signInInput>;
+
+export const emailInboxesInput = z.strictObject({});
+
+const inboxId = z.uuid().describe("An inbox id from get_email_inboxes");
+/** Checked before trimming, so a line break at either end is refused, not dropped. */
+const emailTerm = z
+  .string()
+  .max(1000)
+  .refine((value) => !/\p{Cc}/u.test(value))
+  .trim()
+  .min(1)
+  .max(100);
+
+export const searchEmailInput = z
+  .strictObject({
+    inboxId,
+    text: emailTerm.optional().describe("Words to find anywhere in the message"),
+    sender: emailTerm.optional().describe("Part of the sender's name or address"),
+    from: date.optional().describe("First arrival date to include, YYYY-MM-DD"),
+    to: date.optional().describe("Last arrival date to include, YYYY-MM-DD"),
+    limit: z.int().min(1).max(50).default(20),
+    offset: z.int().min(0).max(1_000_000).default(0),
+  })
+  .refine(fromNotAfterTo, FROM_AFTER_TO);
+
+export const readEmailInput = z.strictObject({
+  inboxId,
+  messageId: z.string().regex(/^\d{1,10}-\d{1,10}$/).describe("A messageId from search_email"),
+});
+
+const emailProviderId = z.enum(EMAIL_PROVIDERS.map((p) => p.id) as [EmailProviderId, ...EmailProviderId[]]);
+/** POST /api/email/connect. */
+export const connectInboxInput = z.strictObject({
+  provider: emailProviderId,
+  address: z.string().trim().max(254).regex(/^[^\s@\p{Cc}]+@[^\s@\p{Cc}]+$/u),
+  /** Providers show app passwords in groups, so all whitespace goes. */
+  password: z
+    .string()
+    .max(1000)
+    .transform((value) => value.replace(/\s+/g, ""))
+    .pipe(z.string().regex(/^[\x21-\x7e]{1,200}$/)),
+});
+/** POST /api/email/remove. */
+export const inboxIdInput = z.strictObject({ inboxId });
+
+export type SearchEmailInput = z.output<typeof searchEmailInput>;
+export type ReadEmailInput = z.output<typeof readEmailInput>;
+export type ConnectInboxInput = z.output<typeof connectInboxInput>;

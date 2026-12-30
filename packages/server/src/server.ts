@@ -15,6 +15,8 @@ import { applyChange, CHANGE_PATHS } from "./change-api.ts";
 import { applyChatRequest, CHAT_ROUTES } from "./chat-api.ts";
 import type { Chat } from "./chat.ts";
 import { buildExport } from "./exports.ts";
+import { AGENT_EMAIL_ROUTES, applyEmailRequest, EMAIL_ROUTES, readAgentEmail } from "./email-api.ts";
+import type { Email } from "./email.ts";
 import { ChangeError } from "./labeling.ts";
 import { readPdfLines } from "./pdf-text.ts";
 import { isAllowedHost, isAllowedOrigin, isAllowedToken } from "./guard.ts";
@@ -35,7 +37,7 @@ export type RunningServer = {
  * read, optionally the agent's token, which opens only /api/agent/, and optionally the chat
  * behind /api/chat, and with a Plaid set the banks behind /api/banks.
  */
-export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat; banks?: Banks };
+export type ApiOptions = { token: string; dir: string; agentToken?: string; chat?: Chat; banks?: Banks; email?: Email };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -572,6 +574,116 @@ async function respondToAgentBanks(
 }
 
 /**
+ * Answers a request to one of EMAIL_ROUTES that has passed the Host and Origin checks, exactly like
+ * respondToBanks: the method (405 "Method not allowed" with "Allow: GET, HEAD" or "Allow: POST");
+ * `api` undefined: 404; the dashboard token api.token (the agent's is refused): 401 "Unauthorized";
+ * api.email undefined: 404 "Not found"; POST only: readBody(req, MAX_BODY_BYTES), null: 413
+ * "Request too large"; reply with applyEmailRequest(api.email, path, body)'s status and body
+ * (JSON_TYPE for 200, else TEXT_PLAIN); any failure: 500 "Internal error". Every reply has
+ * "Cache-Control": "no-store". Never rejects. Logs nothing.
+ */
+async function respondToEmail(req: IncomingMessage, res: ServerResponse, path: string, api: ApiOptions | undefined): Promise<void> {
+  const method = req.method;
+  const routeMethod = EMAIL_ROUTES.get(path);
+
+  if (routeMethod === "GET") {
+    if (method !== "GET" && method !== "HEAD") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+      return;
+    }
+  } else if (routeMethod === "POST") {
+    if (method !== "POST") {
+      respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "POST", "Cache-Control": "no-store" });
+      return;
+    }
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (!isAllowedToken(req.headers.authorization, api.token)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.email === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  let body = "";
+  if (routeMethod === "POST") {
+    let read: string | null;
+    try {
+      read = await readBody(req, MAX_BODY_BYTES);
+    } catch {
+      respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+      return;
+    }
+    if (read === null) {
+      respond(res, 413, TEXT_PLAIN, "Request too large", { "Cache-Control": "no-store" });
+      return;
+    }
+    body = read;
+  }
+
+  try {
+    const result = await applyEmailRequest(api.email, path, body);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
+}
+
+/**
+ * Answers a request to one of AGENT_EMAIL_ROUTES that has passed the Host and Origin checks,
+ * exactly like respondToAgentBanks: a method other than GET or HEAD: 405 with "Allow: GET, HEAD";
+ * `api` undefined: 404; the token must be api.agentToken (when api.agentToken is undefined the
+ * path is not an agent path: the dashboard token is checked and the answer is then 404); else 401
+ * "Unauthorized"; api.email undefined: 404 "Not found"; reply with readAgentEmail(api.email,
+ * path, query)'s status and body (JSON_TYPE for 200, else TEXT_PLAIN); any failure: 500
+ * "Internal error". Every reply has "Cache-Control": "no-store". Never rejects. Logs nothing.
+ */
+async function respondToAgentEmail(req: IncomingMessage, res: ServerResponse, path: string, query: string, api: ApiOptions | undefined): Promise<void> {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    respond(res, 405, TEXT_PLAIN, "Method not allowed", { Allow: "GET, HEAD", "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  const tokenToUse = api.agentToken !== undefined ? api.agentToken : api.token;
+  if (!isAllowedToken(req.headers.authorization, tokenToUse)) {
+    respond(res, 401, TEXT_PLAIN, "Unauthorized", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.agentToken === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  if (api.email === undefined) {
+    respond(res, 404, TEXT_PLAIN, "Not found", { "Cache-Control": "no-store" });
+    return;
+  }
+
+  try {
+    const result = await readAgentEmail(api.email, path, query);
+    const contentType = result.status === 200 ? JSON_TYPE : TEXT_PLAIN;
+    respond(res, result.status, contentType, result.body, { "Cache-Control": "no-store" });
+  } catch {
+    respond(res, 500, TEXT_PLAIN, "Internal error", { "Cache-Control": "no-store" });
+  }
+}
+
+/**
  * Serves one request. Checks, in order:
  * 1. Host header or Origin header not allowed for `options.port`: 403 "Forbidden".
  * 2. A path in AGENT_BANK_ROUTES is answered by respondToAgentBanks (and one in BANK_ROUTES by
@@ -620,6 +732,16 @@ export async function handleRequest(
 
     if (BANK_ROUTES.has(pathWithoutQuery)) {
       await respondToBanks(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    if (EMAIL_ROUTES.has(pathWithoutQuery)) {
+      await respondToEmail(req, res, pathWithoutQuery, options.api);
+      return;
+    }
+
+    if (AGENT_EMAIL_ROUTES.has(pathWithoutQuery)) {
+      await respondToAgentEmail(req, res, pathWithoutQuery, query, options.api);
       return;
     }
 
