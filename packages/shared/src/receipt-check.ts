@@ -41,7 +41,6 @@ export type TextCurrencies = { bareDollarIsUsd: boolean };
 /** One place in a text where the amount stands. */
 export type Occurrence = { start: number; usd: boolean; foreign: boolean; credit: boolean };
 
-// FACTORY:BEGIN find-numbers
 /**
  * Every number in `text`, in order. A candidate is a maximal run matched by the
  * pattern \d+(?:[.,]\d+)* with the g flag (ASCII digits). It is a number only if the WHOLE run matches
@@ -112,9 +111,7 @@ export function findNumbers(text: string): FoundNumber[] {
 
   return results;
 }
-// FACTORY:END find-numbers
 
-// FACTORY:BEGIN marker-before
 /**
  * The currency marker just before the number that starts at `start`, and whether the amount is
  * written as a credit. Returns { currency: Currency | null, credit: boolean }.
@@ -236,9 +233,7 @@ export function markerBefore(text: string, start: number): { currency: Currency 
 
   return { currency, credit };
 }
-// FACTORY:END marker-before
 
-// FACTORY:BEGIN marker-after
 /**
  * The currency marker just after the number that ends at `end` (exclusive): "usd", "foreign" or
  * null.
@@ -345,9 +340,7 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
 
   return null;
 }
-// FACTORY:END marker-after
 
-// FACTORY:BEGIN text-currencies
 /**
  * Whether a "$" without a prefix means US dollars in this text. "Whole word" means no letter
  * (\p{L}) touches it ("USD25" still holds the word USD; "XUSD" does not). Codes are matched in
@@ -370,9 +363,7 @@ export function textCurrencies(text: string): TextCurrencies {
 
   return { bareDollarIsUsd };
 }
-// FACTORY:END text-currencies
 
-// FACTORY:BEGIN find-occurrences
 /**
  * The places in `text` where the amount `cents` stands, in order. For each findNumbers(text) entry
  * with that cents value, take before = markerBefore(text, start) and after = markerAfter(text,
@@ -424,9 +415,7 @@ export function findOccurrences(text: string, cents: number, currencies: TextCur
 
   return results;
 }
-// FACTORY:END find-occurrences
 
-// FACTORY:BEGIN mentions-refund
 /**
  * True if `text` has a refund word, in any letter case, as a whole word (no letter or digit
  * touching it): "refund", "refunds", "refunded", "refunding", "reversal", "chargeback",
@@ -450,9 +439,7 @@ export function mentionsRefund(text: string): boolean {
 
   return refundWordRe.test(cleaned);
 }
-// FACTORY:END mentions-refund
 
-// FACTORY:BEGIN refund-mask
 /**
  * A Uint8Array of body.length: 1 at every index of a line that has a refund word
  * (mentionsRefund(line)), or whose nearest non-blank line above has one; else 0. Lines are split at
@@ -490,9 +477,7 @@ export function refundMask(body: string): Uint8Array {
 
   return mask;
 }
-// FACTORY:END refund-mask
 
-// FACTORY:BEGIN check-receipt-amount
 /**
  * Whether an email, as cleaned text, supports a charge of `cents` US dollars.
  * currencies = textCurrencies(subject + "\n" + body). The occurrences are findOccurrences of the
@@ -543,4 +528,3 @@ export function checkReceiptAmount(subject: string, body: string, cents: number)
   // 4. else "ok"
   return 'ok';
 }
-// FACTORY:END check-receipt-amount

@@ -259,7 +259,6 @@ async function applyImportChange(dir: string, path: string, data: unknown): Prom
   return null;
 }
 
-// FACTORY:BEGIN apply-receipt-change
 /**
  * The five receipt routes. `data` is the parsed JSON body. Resolves to null for any other path.
  * "/api/agent/submit-receipt" with `email` undefined is { status: 404, body: "Not found" }.
@@ -319,7 +318,6 @@ async function applyReceiptChange(dir: string, path: string, data: unknown, emai
   }
   return null;
 }
-// FACTORY:END apply-receipt-change
 
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {

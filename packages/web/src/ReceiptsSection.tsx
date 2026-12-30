@@ -13,7 +13,6 @@ export const BAD_DATE = "Enter a complete date, such as 2027-06-01.";
 
 type Saving = { saving: boolean; onChange: Change };
 
-// FACTORY:BEGIN receipt-details
 /**
  * What both kinds of item show first, as a fragment of <p> elements, each text one string:
  * 1. `<merchant>, <formatCents(amountCents)>, <formatDay(date)>`
@@ -37,9 +36,7 @@ export function ReceiptDetails({ receipt }: { receipt: OverviewReceiptSuggestion
     </>
   );
 }
-// FACTORY:END receipt-details
 
-// FACTORY:BEGIN receipt-suggestion
 /**
  * One receipt that matched nothing: <li> with <ReceiptDetails receipt>, then
  * <p>It doesn't count until you approve it.</p>, then either three buttons or the edit form.
@@ -165,9 +162,7 @@ export function ReceiptSuggestionItem({ receipt, saving, onChange }: Saving & { 
     </li>
   );
 }
-// FACTORY:END receipt-suggestion
 
-// FACTORY:BEGIN receipt-choice
 /**
  * One receipt that matches several transactions: <li> with <ReceiptDetails receipt>, then
  * <p>Which transaction is this?</p>, then a <ul> with one <li key={transaction.id}> per id of
@@ -233,9 +228,7 @@ export function ReceiptChoiceItem({
     </li>
   );
 }
-// FACTORY:END receipt-choice
 
-// FACTORY:BEGIN receipts-section
 /**
  * null when both lists are empty. Otherwise
  * <section aria-labelledby="receipts-heading"><h2 id="receipts-heading">Receipts to review</h2>
@@ -285,4 +278,3 @@ export function ReceiptsSection({
     </section>
   );
 }
-// FACTORY:END receipts-section

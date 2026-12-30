@@ -129,7 +129,6 @@ export function readEmailReport(message: MailBody): ReadEmailReport {
   };
 }
 
-// FACTORY:BEGIN mark-submitted
 /**
  * `report` with `submitted` added to each message: true if some receipt (any status) has this
  * inboxId AND that messageId. Everything else is unchanged; inputs are not mutated.
@@ -151,7 +150,6 @@ export function markSubmitted(report: SearchEmailReport, inboxId: string, receip
     })),
   };
 }
-// FACTORY:END mark-submitted
 
 /**
  * Answers one of EMAIL_ROUTES whose method and token have been checked. A 200 body is

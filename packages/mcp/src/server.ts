@@ -298,7 +298,6 @@ function registerEmailTools(server: McpServer, dataDir: string): void {
     (args) => runTool(() => fetchReport(dataDir, "read-email", args)));
 }
 
-// FACTORY:BEGIN register-receipt-tools
 /**
  * Registers the receipt tool on `server`, exactly like the registrations in registerPlanTools
  * (registerTool with { description: DESCRIPTIONS.submit_receipt, inputSchema: submitReceiptInput,
@@ -310,7 +309,6 @@ function registerReceiptTools(server: McpServer, dataDir: string): void {
   server.registerTool("submit_receipt", { description: DESCRIPTIONS.submit_receipt, inputSchema: submitReceiptInput, annotations: CHANGES, _meta: RESULT_META },
     (args) => runTool(() => sendChange(dataDir, "submit-receipt", args)));
 }
-// FACTORY:END register-receipt-tools
 
 /**
  * A new, unconnected McpServer({ name: "personalfinapp", version: "0.0.0" }, { instructions: INSTRUCTIONS }) with exactly twenty-five

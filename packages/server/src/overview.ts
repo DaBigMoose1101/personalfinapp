@@ -57,7 +57,6 @@ export async function readBankSources(dir: string): Promise<LabelSources & { acc
   return { accounts, labels, rules, transactions };
 }
 
-// FACTORY:BEGIN read-label-sources
 /**
  * readBankSources(dir) with the transactions of approved email receipts added at the end of
  * `transactions`: receiptTransactions(await readDataFile(dir, RECEIPTS_FILE)). Everything else is
@@ -69,9 +68,7 @@ export async function readLabelSources(dir: string): Promise<LabelSources & { ac
   const emailTransactions = receiptTransactions(receipts);
   return { ...sources, transactions: [...sources.transactions, ...emailTransactions] };
 }
-// FACTORY:END read-label-sources
 
-// FACTORY:BEGIN receipt-lists
 /**
  * The dashboard's two lists, from every stored receipt and the BANK transactions (no email
  * expenses). Only receipts with status "open" are listed. taken = the transactionIds of the
@@ -127,9 +124,7 @@ export function receiptLists(receipts: Receipt[], bank: Transaction[]): Pick<Ove
     receiptChoices: choices.sort(sortFn),
   };
 }
-// FACTORY:END receipt-lists
 
-// FACTORY:BEGIN receipt-refs
 /**
  * Transaction id to the receipt behind it, each value exactly { id, merchant, date, subject }:
  * an "attached" receipt is under its transactionId; an "approved" one under EMAIL_EXPENSE_PREFIX
@@ -158,7 +153,6 @@ export function receiptRefs(receipts: Receipt[]): Map<string, OverviewReceiptRef
 
   return map;
 }
-// FACTORY:END receipt-refs
 
 /**
  * What the reports use: readLabelSources(dir), with `labels` replaced by

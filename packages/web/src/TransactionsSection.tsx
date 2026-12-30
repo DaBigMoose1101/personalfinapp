@@ -65,7 +65,6 @@ function CategorySelect({
   );
 }
 
-// FACTORY:BEGIN receipt-note
 /**
  * What a transaction's email receipt adds under its name. null when transaction.receipt is null.
  * Otherwise a <div className="receipt-note"> with a <p> and a <button type="button">, where
@@ -145,7 +144,6 @@ function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewT
     </div>
   );
 }
-// FACTORY:END receipt-note
 
 /**
  * The table of the given transactions, all of them, in order:

@@ -15,7 +15,6 @@ export const EMAIL_EXPENSE_PREFIX = "email-expense-";
 /** How many receipts may be open at once. */
 export const MAX_OPEN_RECEIPTS = 100;
 
-// FACTORY:BEGIN candidates-for
 /**
  * The bank transactions this receipt could belong to: amountCents === -receipt.amountCents, dated
  * from DAYS_BEFORE days before to DAYS_AFTER days after receipt.date (both inclusive, compare with
@@ -43,9 +42,7 @@ export function candidatesFor(receipt: Receipt, bank: Transaction[], taken: Read
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
 }
-// FACTORY:END candidates-for
 
-// FACTORY:BEGIN settle-receipts
 /**
  * Brings the receipts up to date with the bank transactions. A new array in the same order, with
  * changed receipts copied (inputs are never mutated). Running it again on its result changes
@@ -131,9 +128,7 @@ export function settleReceipts(receipts: Receipt[], bank: Transaction[]): Receip
 
   return current;
 }
-// FACTORY:END settle-receipts
 
-// FACTORY:BEGIN settle-labels
 /**
  * Moves the labels of email expenses to where their receipts went. Returns a new record (inputs
  * unchanged). For each receipt with a label under EMAIL_EXPENSE_PREFIX + receipt.id:
@@ -174,9 +169,7 @@ export function settleLabels(labels: Record<string, Label>, receipts: Receipt[])
 
   return result;
 }
-// FACTORY:END settle-labels
 
-// FACTORY:BEGIN receipt-transactions
 /**
  * One transaction per "approved" receipt, in array order, with exactly: { id:
  * EMAIL_EXPENSE_PREFIX + receipt.id, accountId: EMAIL_ACCOUNT_ID, date: receipt.date,
@@ -197,9 +190,7 @@ export function receiptTransactions(receipts: Receipt[]): Transaction[] {
       pendingTransactionId: null,
     }));
 }
-// FACTORY:END receipt-transactions
 
-// FACTORY:BEGIN possible-duplicate
 /**
  * True if another receipt (a different id) in `receipts` that is not "rejected" has the same
  * amountCents and a date at most 10 days before or after (dayNumber).
@@ -222,9 +213,7 @@ export function possibleDuplicate(receipt: Receipt, receipts: Receipt[]): boolea
 
   return false;
 }
-// FACTORY:END possible-duplicate
 
-// FACTORY:BEGIN within-bank-dates
 /**
  * For the reports that treat the newest transaction as "today". A copy of `data` whose
  * transactions, in their order, leave out the email expenses (accountId EMAIL_ACCOUNT_ID) dated
@@ -265,4 +254,3 @@ export function withinBankDates(data: DataSet): DataSet {
     labels: data.labels,
   };
 }
-// FACTORY:END within-bank-dates

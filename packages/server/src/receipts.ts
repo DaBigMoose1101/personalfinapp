@@ -43,7 +43,6 @@ export type SubmitResult = {
 /** What a change reads before it writes. `bank` holds no email expense. */
 export type ReceiptState = { receipts: Receipt[]; labels: Record<string, Label>; bank: Transaction[] };
 
-// FACTORY:BEGIN fingerprint-of
 /**
  * The 64-hex sha256 of JSON.stringify([receivedAt, senderAddress, subject, body]) of the raw,
  * uncleaned message.
@@ -53,9 +52,7 @@ export function fingerprintOf(message: MailBody): string {
   const hash = createHash("sha256").update(payload).digest("hex");
   return hash;
 }
-// FACTORY:END fingerprint-of
 
-// FACTORY:BEGIN check-receipt-date
 /**
  * Throws ChangeError(400, FUTURE_DATE) if date > today, else ChangeError(400, BEFORE_BANK_DATA) if
  * `bank` is empty or date is before its earliest transaction date. Dates are YYYY-MM-DD strings.
@@ -72,9 +69,7 @@ export function checkReceiptDate(date: string, today: string, bank: Transaction[
     throw new ChangeError(400, BEFORE_BANK_DATA);
   }
 }
-// FACTORY:END check-receipt-date
 
-// FACTORY:BEGIN read-receipt-state
 /**
  * { receipts: RECEIPTS_FILE, labels, bank: transactions }, the last two from readBankSources(dir).
  * Writes nothing. A damaged file rejects with DataFileError.
@@ -84,9 +79,7 @@ export async function readReceiptState(dir: string): Promise<ReceiptState> {
   const { labels, transactions } = await readBankSources(dir);
   return { receipts, labels, bank: transactions };
 }
-// FACTORY:END read-receipt-state
 
-// FACTORY:BEGIN commit-receipts
 /**
  * The settling step, and the only writer. `before` is what was read; `changed` is the receipts
  * after the caller's change. settled = settleReceipts(changed, before.bank); labels =
@@ -108,9 +101,7 @@ export async function commitReceipts(dir: string, before: ReceiptState, changed:
 
   return settled;
 }
-// FACTORY:END commit-receipts
 
-// FACTORY:BEGIN settle
 /**
  * The settling step alone: readReceiptState, then commitReceipts with the receipts unchanged.
  * NOT enqueued: callers already run inside an enqueued task (calling enqueue here would deadlock).
@@ -121,9 +112,7 @@ export async function settle(dir: string): Promise<void> {
   const before: ReceiptState = { receipts, labels, bank };
   await commitReceipts(dir, before, receipts);
 }
-// FACTORY:END settle
 
-// FACTORY:BEGIN submit-receipt
 /**
  * Records a receipt the agent found. A refused submission stores nothing.
  * 1. Read RECEIPTS_FILE; if one has this inboxId AND messageId: ChangeError(400, KNOWN_EMAIL),
@@ -235,9 +224,7 @@ export async function submitReceipt(
     possibleDuplicate: possibleDuplicate(receipt, settled),
   };
 }
-// FACTORY:END submit-receipt
 
-// FACTORY:BEGIN approve-receipt
 /**
  * The user approves a waiting receipt, perhaps corrected. Enqueued. The receipt with input.id must
  * be "open", else ChangeError(404, NOT_WAITING). checkReceiptDate(input.date, today, bank). It
@@ -264,9 +251,7 @@ export function approveReceipt(dir: string, input: ApproveReceiptInput, today: s
     await commitReceipts(dir, state, receipts);
   });
 }
-// FACTORY:END approve-receipt
 
-// FACTORY:BEGIN reject-receipt
 /**
  * Enqueued. An "open" or "approved" receipt becomes "rejected", for good; then commitReceipts.
  * Unknown id or another status: ChangeError(404, NOT_WAITING).
@@ -283,9 +268,7 @@ export function rejectReceipt(dir: string, id: string): Promise<void> {
     await commitReceipts(dir, state, receipts);
   });
 }
-// FACTORY:END reject-receipt
 
-// FACTORY:BEGIN attach-receipt
 /**
  * The user picks the transaction. Enqueued. The receipt must be "open" (else ChangeError(404,
  * NOT_WAITING)) and input.transactionId one of candidatesFor(receipt, bank, attached
@@ -322,9 +305,7 @@ export function attachReceipt(dir: string, input: AttachReceiptInput): Promise<v
     await commitReceipts(dir, state, receipts);
   });
 }
-// FACTORY:END attach-receipt
 
-// FACTORY:BEGIN unmatch-receipt
 /**
  * "Not this receipt" and "None of these". Enqueued.
  * - "attached": add its transactionId to declinedIds, make it "open" with transactionId null;
@@ -368,4 +349,3 @@ export function unmatchReceipt(dir: string, id: string): Promise<void> {
     await commitReceipts(dir, state, receipts);
   });
 }
-// FACTORY:END unmatch-receipt
