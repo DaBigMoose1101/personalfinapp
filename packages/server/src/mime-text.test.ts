@@ -52,6 +52,23 @@ describe("planBody", () => {
     expect(result.cut).toBe(true);
     expect(planBody(multi("mixed", Array.from({ length: 10 }, (_, i) => plain(String(i + 1))))).cut).toBe(false);
   });
+  it("says when parts of a nested multipart are left out", () => {
+    const five = multi("mixed", [1, 2, 3, 4, 5].map((i) => plain(`1.${i}`)), "1");
+    const eight = multi("mixed", [1, 2, 3, 4, 5, 6, 7, 8].map((i) => plain(`2.${i}`)), "2");
+    const result = planBody(multi("mixed", [five, eight]));
+    expect(result.parts).toHaveLength(10);
+    expect(result.cut).toBe(true);
+  });
+  it("still counts attachments after the tenth part, and isn't cut by them", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => plain(String(i + 1)));
+    const pdf: MimeNode = { part: "11", type: "application/pdf", disposition: "attachment" };
+    expect(planBody(multi("mixed", [...ten, pdf]))).toMatchObject({ attachments: 1, cut: false });
+    expect(planBody(multi("mixed", [...ten, pdf, plain("12")]))).toMatchObject({ attachments: 1, cut: true });
+  });
+  it("puts the fallback on the chosen branch's first HTML part", () => {
+    const result = planBody(multi("alternative", [plain("1"), multi("mixed", [plain("2.1"), html("2.2")], "2")]));
+    expect(result.parts.map((p) => [p.section, p.fallback?.section ?? null])).toEqual([["2.1", null], ["2.2", "1"]]);
+  });
   it("goes at most 20 levels deep", () => {
     const wrap = (levels: number) => {
       let node: MimeNode = plain("1");
@@ -74,6 +91,10 @@ describe("decodeBytes", () => {
     expect(decodeBytes(Buffer.from([0x63, 0x61, 0x66, 0xe9]), "8bit", "iso-8859-1")).toBe("café");
     expect(decodeBytes(Buffer.from("=E9"), "quoted-printable", "windows-1252")).toBe("é");
     expect(decodeBytes(Buffer.from("né"), "7bit", "x-made-up")).toBe("né");
+  });
+  it("keeps an = that two hex digits don't follow directly", () => {
+    expect(decodeBytes(Buffer.from("a = 41 b =\t41"), "quoted-printable", "utf-8")).toBe("a = 41 b =\t41");
+    expect(decodeBytes(Buffer.from("a= \t\r\nb=41"), "quoted-printable", "utf-8")).toBe("abA");
   });
   it("never throws on cut or broken input", () => {
     expect(() => decodeBytes(Buffer.from("aGVsbG8gd2"), "base64", "utf-8")).not.toThrow();
@@ -99,6 +120,14 @@ describe("htmlToPlain", () => {
   });
   it("gives nothing for markup with no words", () => {
     expect(htmlToPlain('<div><img src="a.png"></div>')).toEqual({ text: "", cut: false });
+  });
+  it("says when nesting is too deep to keep", () => {
+    const result = htmlToPlain("TOP " + "<div>".repeat(250) + "DEEPMARK" + "</div>".repeat(250));
+    expect(result.cut).toBe(true);
+    expect(result.text).toContain("TOP");
+    expect(result.text).not.toMatch(/DEEPMARK|\uE000/);
+    expect(htmlToPlain("<div>".repeat(100) + "x" + "</div>".repeat(100))).toEqual({ text: "x", cut: false });
+    expect(htmlToPlain("<p>a\uE000b</p>")).toEqual({ text: "ab", cut: false });
   });
   it("leaves out tags past the limit", () => {
     const result = htmlToPlain("FIRST" + "<br>".repeat(MAX_HTML_TAGS) + "<p>LASTMARK</p>");

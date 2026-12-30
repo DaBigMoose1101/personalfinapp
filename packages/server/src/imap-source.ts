@@ -134,7 +134,7 @@ export function searchCriteria(query: MailQuery): SearchObject {
   if (query.from) criteria.since = new Date(`${query.from}T00:00:00.000Z`);
   if (query.to) {
     const toDate = new Date(`${query.to}T00:00:00.000Z`);
-    toDate.setDate(toDate.getDate() + 1);
+    toDate.setUTCDate(toDate.getUTCDate() + 1);
     criteria.before = toDate;
   }
 

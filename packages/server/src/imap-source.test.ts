@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createTcpServer, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { startFakeImap, type FakeImap, type FakeMessage, type FakePart } from "./fake-imap.ts";
 import {
@@ -89,6 +91,49 @@ describe("searchCriteria", () => {
     expect(searchCriteria(q({ text: "a b", sender: "x@y", from: "2026-01-31", to: "2026-12-31", limit: 3, offset: 2 }))).toEqual({
       text: "a b", from: "x@y", since: new Date("2026-01-31T00:00:00Z"), before: new Date("2027-01-01T00:00:00Z"),
     });
+  });
+});
+
+describe("searchCriteria across a clock change", () => {
+  it.each([
+    ["America/New_York", "2026-11-01", "2026-11-02"],
+    ["America/New_York", "2026-03-07", "2026-03-08"],
+    ["Europe/London", "2026-03-28", "2026-03-29"],
+    ["Australia/Sydney", "2026-04-04", "2026-04-05"],
+  ])("ends at UTC midnight after `to` in %s for %s", (zone, to, next) => {
+    const before = process.env.TZ;
+    process.env.TZ = zone;
+    try {
+      expect(searchCriteria(q({ to }))).toEqual({ before: new Date(`${next}T00:00:00.000Z`) });
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
+  });
+});
+
+describe("logging (AC5)", () => {
+  // A child process, so that a logger writing straight to the file descriptor is seen too.
+  it("writes nothing while signing in, also when the server echoes the password", async () => {
+    const here = (name: string) => JSON.stringify(new URL(name, import.meta.url).href);
+    const script = `
+      import { startFakeImap } from ${here("./fake-imap.ts")};
+      import { createImapSource } from ${here("./imap-source.ts")};
+      const fake = await startFakeImap({ password: "MARKrightpassword" });
+      const source = createImapSource(fake.endpoints);
+      const account = { id: "a", provider: "gmail", address: "r@example.com", password: "MARKrightpassword" };
+      const signal = new AbortController().signal;
+      await source.check(account, signal);
+      await source.search(account, { limit: 1, offset: 0 }, signal);
+      const refused = await source.check({ ...account, password: "MARKwrongpassword" }, signal).then(() => false, () => true);
+      await fake.close();
+      process.exitCode = refused && fake.logins.length === 3 ? 0 : 1;
+    `;
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", script], {
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      env: { PATH: process.env.PATH },
+    });
+    expect({ stdout, stderr }).toEqual({ stdout: "", stderr: "" });
   });
 });
 

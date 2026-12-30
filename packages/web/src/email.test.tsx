@@ -181,6 +181,57 @@ describe("InboxRow", () => {
   });
 });
 
+describe("removing (round 1)", () => {
+  it("keeps the two choices apart, and moves focus with the confirmation", () => {
+    render(<ul><InboxRow inbox={inbox()} onRemove={vi.fn()} /></ul>);
+    fireEvent.click(button("Remove Gmail"));
+    const actions = button("Remove inbox").parentElement!;
+    expect(actions.className).toBe("bank-actions");
+    expect(button("Keep it").parentElement).toBe(actions);
+    expect(document.activeElement).toBe(button("Keep it"));
+    fireEvent.click(button("Keep it"));
+    expect(document.activeElement).toBe(button("Remove Gmail"));
+  });
+  it("takes no focus before anything is pressed", () => {
+    render(<ul><InboxRow inbox={inbox()} onRemove={vi.fn()} /></ul>);
+    expect(document.activeElement).toBe(document.body);
+  });
+  it("stays open and says it can't yet while busy", () => {
+    const remove = vi.fn();
+    const view = render(<ul><InboxRow inbox={inbox()} onRemove={remove} busy /></ul>);
+    fireEvent.click(button("Remove Gmail"));
+    expect(button("Remove inbox").getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(button("Remove inbox"));
+    expect(remove).not.toHaveBeenCalled();
+    screen.getByRole("group");
+    view.rerender(<ul><InboxRow inbox={inbox()} onRemove={remove} busy={false} /></ul>);
+    expect(button("Remove inbox").getAttribute("aria-disabled")).toBe("false");
+    fireEvent.click(button("Remove inbox"));
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+  it("is not lost during a pending connect, and then moves focus to the heading", async () => {
+    replies["/api/email"] = () => json(state({ inboxes: [inbox()] }));
+    await open();
+    let finish: (r: Response) => void = () => {};
+    replies["/api/email/connect"] = () => new Promise<Response>((done) => (finish = done));
+    replies["/api/email/remove"] = () => json(state());
+    fill("b@example.com", "pw");
+    await click("Connect");
+    await click("Remove Gmail");
+    await click("Remove inbox");
+    expect(calls("/api/email/remove")).toHaveLength(0);
+    screen.getByRole("group");
+    await act(async () => { finish(json(state({ inboxes: [inbox()] }))); });
+    await pass();
+    replies["/api/email"] = () => json(state());
+    await click("Remove inbox");
+    expect(calls("/api/email/remove")).toHaveLength(1);
+    const heading = screen.getByRole("heading", { name: "Email" });
+    expect(heading.getAttribute("tabindex")).toBe("-1");
+    expect(document.activeElement).toBe(heading);
+  });
+});
+
 describe("ConnectForm", () => {
   it("lists the providers and asks for an app password that isn't remembered", () => {
     render(<ConnectForm busy={false} onConnect={vi.fn()} />);

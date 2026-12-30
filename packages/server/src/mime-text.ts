@@ -58,7 +58,9 @@ export const MAX_HTML_TAGS = 20_000;
  * set `cut`.
  * Other multiparts: the parts of all children, in order.
  *
- * At most MAX_PARTS parts in the result; more are dropped and set `cut`.
+ * At most MAX_PARTS parts in the result; more are dropped and set `cut`. Every child of every
+ * multipart is still walked after the list is full, so later attachments are counted, and `cut`
+ * is set only when a text part really is dropped (or a child was cut).
  */
 export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: number; cut: boolean } {
   const MAX = MAX_PARTS;
@@ -139,7 +141,10 @@ export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: n
         }
       }
 
-      if (fallback) chosen.parts[0]!.fallback = fallback;
+      if (fallback) {
+        const firstHtmlPart = chosen.parts.find((p) => p.html);
+        if (firstHtmlPart) firstHtmlPart.fallback = fallback;
+      }
 
       return { parts: chosen.parts, attachments: chosen.attachments, cut: chosen.cut };
     }
@@ -150,12 +155,13 @@ export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: n
     let cut = false;
 
     for (const child of children) {
-      if (parts.length >= MAX) { cut = true; break; }
       const res = walk(child, depth + 1);
       const remaining = MAX - parts.length;
-      parts.push(...res.parts.slice(0, remaining));
+      if (remaining > 0) {
+        parts.push(...res.parts.slice(0, remaining));
+      }
       totalAttachments += res.attachments;
-      if (res.cut) cut = true;
+      if (res.parts.length > remaining || res.cut) cut = true;
     }
 
     return { parts, attachments: totalAttachments, cut };
@@ -206,12 +212,12 @@ export function decodeBytes(bytes: Buffer, encoding: string, charset: string): s
           i = j + 1;
           continue;
         }
-        // Check for =XX (two hex digits)
-        if (j + 2 <= latin1.length) {
-          const hex = latin1.substring(j, j + 2);
+        // Check for =XX (two hex digits directly after '=')
+        if (i + 2 < latin1.length) {
+          const hex = latin1.substring(i + 1, i + 3);
           if (/^[0-9a-fA-F]{2}$/.test(hex)) {
             result += String.fromCharCode(parseInt(hex, 16));
-            i = j + 2;
+            i += 3;
             continue;
           }
         }
@@ -252,10 +258,14 @@ export function decodeBytes(bytes: Buffer, encoding: string, charset: string): s
  *    (MAX_HTML_TAGS + 1)th and set `cut` (find it with indexOf in a loop).
  * 2. So table cells don't run together, put a space before every closing cell tag:
  *    replace(/<\/t[dh]\s*>/gi, " $&").
- * 3. convert(html, { wordwrap: false, limits: { maxDepth: 200 }, selectors: [...] }) from
+ *    Remove every "\uE000" from the input too: it marks dropped nesting in step 3.
+ * 3. convert(html, { wordwrap: false, limits: { maxDepth: 200, ellipsis: "\uE000" },
+ *    selectors: [...] }) from
  *    "html-to-text" with selectors: "a" options { ignoreHref: true }; "img", "script", "style",
  *    "head" format "skip"; "h1" to "h6" options { uppercase: false }; "tr" format "block" with
  *    options { leadingLineBreaks: 1, trailingLineBreaks: 1 }.
+ * html-to-text writes the ellipsis where it drops nodes nested too deep: if the output holds
+ * "\uE000", set `cut` and remove every one.
  * Returns the converted text trimmed. Heading text keeps its case; "<a href=x>Shop</a>" gives
  * "Shop"; "<img src=x alt=y>" gives nothing; "<tr><td>Total</td><td>$1.00</td></tr>" gives a
  * line containing "Total $1.00". Requests nothing. Prints nothing.
@@ -280,10 +290,13 @@ export function htmlToPlain(html: string): { text: string; cut: boolean } {
   // 2. Put a space before every closing cell tag
   html = html.replace(/<\/t[dh]\s*>/gi, " $&");
 
+  // Remove any existing \uE000 from input
+  html = html.replace(/\uE000/g, "");
+
   // 3. Convert with html-to-text
-  const text = convert(html, {
+  let text = convert(html, {
     wordwrap: false,
-    limits: { maxDepth: 200 },
+    limits: { maxDepth: 200, ellipsis: "\uE000" },
     selectors: [
       { selector: "a", options: { ignoreHref: true } },
       { selector: "img", format: "skip" },
@@ -300,6 +313,12 @@ export function htmlToPlain(html: string): { text: string; cut: boolean } {
     ],
   });
 
-  return { text: text.trim(), cut };
+  let finalCut = cut;
+  if (text.includes("\uE000")) {
+    finalCut = true;
+    text = text.replace(/\uE000/g, "");
+  }
+
+  return { text: text.trim(), cut: finalCut };
 }
 // FACTORY:END html-to-plain

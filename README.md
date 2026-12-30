@@ -208,6 +208,7 @@ one account (connected or imported).
 
 Up to 5 inboxes can be connected, and each data set (sandbox, production) has its own. Nothing of
 the mail is saved. Connecting an address again replaces its password.
+An agent you start yourself in a terminal may keep its own transcript, with the mail it read in it.
 
 #### Removing access
 

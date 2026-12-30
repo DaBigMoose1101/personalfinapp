@@ -24,11 +24,35 @@ const STATUS_WORDS: Record<InboxStatus, string> = {
  *   </button>. A click does not remove: it shows, in place of the button,
  *   <div className="bank-confirm" role="group" aria-label={`Remove ${inbox.name}?`}> with
  *   <p>Remove this inbox from the app? Also revoke the app password at your email provider.</p>,
- *   <button type="button">Remove inbox</button> (calls onRemove() once and closes the
- *   confirmation) and <button type="button">Keep it</button> (closes it). No window.confirm.
+ *   then <div className="bank-actions"> holding exactly
+ *   <button type="button" aria-disabled={busy}>Remove inbox</button> (when busy, a click does
+ *   nothing and the confirmation stays open; otherwise it calls onRemove() once and closes it) and
+ *   <button type="button">Keep it</button> (closes it). No window.confirm.
+ * Focus: opening the confirmation focuses "Keep it"; "Keep it" returns focus to "Remove".
+ * Nothing takes focus on first render. `busy` defaults to false.
  */
-export function InboxRow({ inbox, onRemove }: { inbox: EmailInbox; onRemove?: () => void }): ReactElement {
+export function InboxRow({
+  inbox,
+  onRemove,
+  busy = false,
+}: {
+  inbox: EmailInbox;
+  onRemove?: () => void;
+  busy?: boolean;
+}): ReactElement {
   const [confirming, setConfirming] = useState(false);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useEffect(() => {
+    if (confirming && keepRef.current) {
+      keepRef.current.focus();
+    } else if (!confirming && returning.current && removeRef.current) {
+      removeRef.current.focus();
+      returning.current = false;
+    }
+  }, [confirming]);
 
   return (
     <li>
@@ -44,15 +68,37 @@ export function InboxRow({ inbox, onRemove }: { inbox: EmailInbox; onRemove?: ()
         (confirming ? (
           <div className="bank-confirm" role="group" aria-label={`Remove ${inbox.name}?`}>
             <p>Remove this inbox from the app? Also revoke the app password at your email provider.</p>
-            <button type="button" onClick={() => { onRemove(); setConfirming(false); }}>
-              Remove inbox
-            </button>
-            <button type="button" onClick={() => setConfirming(false)}>
-              Keep it
-            </button>
+            <div className="bank-actions">
+              <button
+                type="button"
+                aria-disabled={busy}
+                onClick={() => {
+                  if (busy) return;
+                  onRemove();
+                  setConfirming(false);
+                }}
+              >
+                Remove inbox
+              </button>
+              <button
+                type="button"
+                ref={keepRef}
+                onClick={() => {
+                  returning.current = true;
+                  setConfirming(false);
+                }}
+              >
+                Keep it
+              </button>
+            </div>
           </div>
         ) : (
-          <button type="button" aria-label={`Remove ${inbox.name}`} onClick={() => setConfirming(true)}>
+          <button
+            type="button"
+            ref={removeRef}
+            aria-label={`Remove ${inbox.name}`}
+            onClick={() => setConfirming(true)}
+          >
             Remove
           </button>
         ))}
@@ -131,7 +177,7 @@ export function ConnectForm({
 /**
  * const { email, problem, busy, connect, check, remove } = useEmail(token, onLocked, revision).
  * <section className="email" aria-labelledby="email-heading">, in order:
- * - <h2 id="email-heading">Email</h2>
+ * - <h2 id="email-heading" tabIndex={-1} ref={headingRef}>Email</h2>
  * - <p className="note">Connect a separate address that you use only for receipts, not your
  *   personal inbox. The agent can read every message in it.</p>
  * - <p className="note">What it reads is sent to Anthropic (Claude) or Google (Gemini).</p>
@@ -142,7 +188,8 @@ export function ConnectForm({
  * - else when email is loaded and setup is null: <ConnectForm busy={busy} onConnect={connect} />
  * - problem: <p role="alert" className="banks-error">{problem}</p>
  * - inboxes, when any: <ul className="rules"> of <InboxRow key={id} inbox={inbox}
- *   onRemove={sample or setup ? undefined : () => remove(inbox.id)} />, then
+ *   busy={busy} onRemove={sample or setup ? undefined : <handler>} />, where the handler calls
+ *   remove(inbox.id) and then headingRef.current?.focus() (the row is about to go), then
  *   <button type="button" aria-disabled={email.checking || busy}>Check</button>, whose click
  *   calls check() only when neither.
  * - when email.checking: <p role="status">Checking...</p>
@@ -157,10 +204,11 @@ export function EmailSection({
   revision?: number;
 }): ReactElement {
   const { email, problem, busy, connect, check, remove } = useEmail(token, onLocked, revision);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   return (
     <section className="email" aria-labelledby="email-heading">
-      <h2 id="email-heading">Email</h2>
+      <h2 id="email-heading" tabIndex={-1} ref={headingRef}>Email</h2>
       <p className="note">Connect a separate address that you use only for receipts, not your personal inbox. The agent can read every message in it.</p>
       <p className="note">What it reads is sent to Anthropic (Claude) or Google (Gemini).</p>
       {email?.setup != null && (
@@ -182,7 +230,11 @@ export function EmailSection({
               <InboxRow
                 key={inbox.id}
                 inbox={inbox}
-                onRemove={email.sample || email.setup != null ? undefined : () => remove(inbox.id)}
+                busy={busy}
+                onRemove={email.sample || email.setup != null ? undefined : () => {
+                  void remove(inbox.id);
+                  headingRef.current?.focus();
+                }}
               />
             ))}
           </ul>
