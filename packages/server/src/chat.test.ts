@@ -156,7 +156,7 @@ describe("how a turn ends", () => {
     first.events.onText("late");
     first.events.onTool("get_accounts");
     first.events.onExit();
-    expect(chat.state()).toEqual({ status: "working", messages: [user("q"), user("again")], error: null });
+    expect(chat.state()).toEqual({ agent: "claude", status: "working", messages: [user("q"), user("again")], error: null });
   });
 
   it("an exit while idle is silent", async () => {
@@ -208,7 +208,7 @@ describe("stop", () => {
     first.agent.prompts[0]!.done.reject(new Error("closed"));
     first.events.onText("late");
     await flush();
-    expect(chat.state()).toEqual({ status: "working", messages: [user("q"), user("again")], error: null });
+    expect(chat.state()).toEqual({ agent: "claude", status: "working", messages: [user("q"), user("again")], error: null });
   });
 
   it("works during startup: the message is never prompted", async () => {
@@ -415,6 +415,7 @@ describe("select (020 AC10)", () => {
     expect(first.agent.close).toHaveBeenCalled();
     chat.select("gemini");
     chat.send("q2");
+    await ready(1);
     await chat.reset();
     expect(chat.state()).toEqual({ ...IDLE, agent: "gemini" });
     chat.send("q3");

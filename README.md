@@ -139,7 +139,7 @@ The AI has no access to your bank accounts. It reads only what the app has alrea
 server pulled from Plaid and what you imported or entered. It gets no key, token, bank login or
 Plaid link, and no tool of the app contacts Plaid or changes a bank connection.
 
-Whatever it looks up is sent to your AI provider, and in production that is your real data: account
+Whatever it looks up is sent to your AI provider (Anthropic, or Google if you pick Gemini), and in production that is your real data: account
 names and balances, transactions with merchants and amounts, debts, your budgets and goals, bank
 names and when each last synced.
 
@@ -325,25 +325,45 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 
 ### Chat in the dashboard
 
-Type a question under "Ask Claude" and Claude answers there. The app starts Claude itself, on
-your first message, with only the app's twenty-one tools (listed below): it has no shell, can't read or
-write files, and can't use the web. Press Enter to send and Shift+Enter for a new line. "Stop"
-ends an answer, and "New chat" starts over.
+Pick an agent, type a question under "Ask Claude" (or "Ask Gemini") and it answers there. The
+app starts the agent itself, on your first message, with only the app's twenty-one tools (listed
+below): it has no shell, can't read or write files, and can't use the web. Press Enter to send and
+Shift+Enter for a new line. "Stop" ends an answer, and "New chat" starts over.
 
-You need to be signed in to Claude: run `claude` in a terminal and sign in, or set
+| Agent | Needs | Your messages and looked-up data go to |
+|---|---|---|
+| Claude (the default) | A Claude Code sign-in, or `ANTHROPIC_API_KEY` | Anthropic |
+| Gemini | `GEMINI_API_KEY` | Google |
+
+To change agent, press "New chat" if there is a conversation, then use the "Agent" list. The
+conversation doesn't move with it. The choice lasts until you stop the app, and each start begins
+with Claude. You can't pick a model, or enter a key in the dashboard. Codex and Grok aren't offered:
+their programs can't be limited to the app's tools alone.
+
+**Gemini** uses a Gemini API key, not a Google account sign-in: `GEMINI_API_KEY=... npm start`.
+Messages are billed to that key, and a subscription can't be used. `GOOGLE_GEMINI_BASE_URL` is
+passed on too. It runs in a new folder in your temporary directory, readable only by you, so your
+own Gemini settings, sign-in, extensions, MCP servers and `GEMINI.md` files are not used. While it
+runs, the conversation and the data it looked up are in that folder, in Gemini's saved chat
+(`home/.gemini/tmp/work/chats/`). The folder is deleted when the chat ends or the app stops; if the
+app itself is killed with SIGKILL (or the computer loses power), it can stay behind until you or the
+system clears the temporary directory. System-wide policies in `/etc/gemini-cli`, if an
+administrator set any, still apply.
+
+For Claude you need to be signed in: run `claude` in a terminal and sign in, or set
 `ANTHROPIC_API_KEY` before `npm start` (that key may be billed for each message). Without
 either, the app still runs and the chat says Claude isn't signed in. `ANTHROPIC_BASE_URL` and
 `CLAUDE_CODE_OAUTH_TOKEN` are passed to Claude too; proxy variables aren't. Your own Claude
 settings, hooks, plugins, MCP servers, preferred model and `CLAUDE.md` files are not used.
 
-Your messages, and any data Claude looks up to answer, are sent to Anthropic. Nothing of the
-conversation is saved: it lasts until "New chat" or until you stop the app. If Claude stops
-unexpectedly, the messages stay on screen, but the new Claude doesn't remember them.
+Your messages, and any data the agent looks up to answer, are sent to its provider (above).
+Nothing of the conversation is kept: it lasts until "New chat" or until you stop the app. If the
+agent stops unexpectedly, the messages stay on screen, but the new one doesn't remember them.
 
 Claude Code still keeps small files of its own in your home folder, such as `~/.claude.json` and
 connection logs.
 
-A message that starts with "/" is sent as ordinary text rather than run as a command, and
+For either agent, a message that starts with "/" is sent as ordinary text rather than run as a command, and
 `@file` doesn't attach a file.
 
 ### Ask an agent about your finances
@@ -392,7 +412,8 @@ the `--`).
 Whatever the tools return is sent to your AI provider. An agent you start in a terminal also has
 whatever access you give it, including to the data files themselves. Start it in the `agent/`
 folder, which holds the same instructions the chat uses and settings that turn off the shell,
-file and web tools. Those settings don't replace the chat's other restrictions.
+file and web tools. Those settings cover Claude only: they don't restrict Gemini, Codex or Grok in
+a terminal. They also don't replace the chat's other restrictions.
 
 | Package | Purpose |
 |---|---|
@@ -400,4 +421,4 @@ file and web tools. Those settings don't replace the chat's other restrictions.
 | `packages/server` | Local server that serves the dashboard and the agent's requests, and writes the data |
 | `packages/mcp` | MCP server with the agent's tools; calls the local server |
 | `packages/web` | React dashboard |
-| `agent` | Instructions and settings for Claude |
+| `agent` | Instructions for the agents, and settings for Claude in a terminal |

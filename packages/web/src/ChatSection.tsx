@@ -97,7 +97,25 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
   locked: boolean;
   onSelect: (agent: ChatAgentId) => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <div className="chat-agent">
+      <label htmlFor="chat-agent">Agent</label>
+      <select
+        id="chat-agent"
+        value={agent}
+        disabled={disabled}
+        onChange={(e) => onSelect(e.target.value as ChatAgentId)}
+        aria-describedby={locked ? "chat-agent-hint" : undefined}
+      >
+        {CHAT_AGENTS.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.label}
+          </option>
+        ))}
+      </select>
+      {locked && <p id="chat-agent-hint" className="note">Start a new chat to change the agent.</p>}
+    </div>
+  );
 }
 // FACTORY:END agent-picker
 

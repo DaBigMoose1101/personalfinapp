@@ -129,19 +129,37 @@ const GEMINI_SETTINGS = {
  * model. Do not use mcpName and do not use any wildcard in the allow rule.
  */
 function geminiPolicy(): string {
-  throw new Error("not implemented");
+  const allowList = JSON.stringify(AGENT_TOOL_NAMES.map((n) => GEMINI_PREFIX + n));
+  return `[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 1
+
+[[rule]]
+toolName = ${allowList}
+decision = "allow"
+priority = 950
+`;
 }
 // FACTORY:END gemini-policy
 
 // FACTORY:BEGIN gemini-files
 /**
- * The files of Gemini's private folder, exactly these three:
+ * The files of Gemini's private folder, exactly these four:
  * - "home/.gemini/settings.json": JSON.stringify(GEMINI_SETTINGS)
  * - "home/.gemini/AGENTS.md": `instructions`, unchanged
  * - "home/policy.toml": geminiPolicy()
+ * - "work/.gemini/.env": "" (empty). Gemini CLI looks for .gemini/.env in the working directory and
+ *   then in every folder above it, the shared temporary directory included, and stops at the first;
+ *   ignoreLocalEnv does not prevent it. Such a file could redirect the model's address.
  */
 function geminiFiles(instructions: string): PrivateFile[] {
-  throw new Error("not implemented");
+  return [
+    { path: "home/.gemini/settings.json", content: JSON.stringify(GEMINI_SETTINGS) },
+    { path: "home/.gemini/AGENTS.md", content: instructions },
+    { path: "home/policy.toml", content: geminiPolicy() },
+    { path: "work/.gemini/.env", content: "" },
+  ];
 }
 // FACTORY:END gemini-files
 
@@ -152,7 +170,12 @@ function geminiFiles(instructions: string): PrivateFile[] {
  * toolCallId is not a string. Reads nothing else (not _meta, never a title). Never throws.
  */
 export function geminiToolName(call: ToolCallInfo): string | undefined {
-  throw new Error("not implemented");
+  if (typeof call.toolCallId !== "string") return undefined;
+  const idx = call.toolCallId.indexOf("__");
+  if (idx === -1) return undefined;
+  const name = call.toolCallId.slice(0, idx);
+  if (name === "") return undefined;
+  return name;
 }
 // FACTORY:END gemini-tool-name
 
@@ -165,7 +188,18 @@ export function geminiToolName(call: ToolCallInfo): string | undefined {
  * Otherwise false, for any value at all. Never throws.
  */
 export function isGeminiSignInError(error: unknown): boolean {
-  throw new Error("not implemented");
+  if (error === null || typeof error !== "object") return false;
+  const err = error as Record<string, unknown>;
+  const code = err.code;
+  const message = err.message;
+
+  if (code === AUTH_REQUIRED || code === 401 || code === 403) return true;
+
+  if (code === 400 && typeof message === "string" && (message.includes("API_KEY_INVALID") || message.includes("API key not valid"))) {
+    return true;
+  }
+
+  return false;
 }
 // FACTORY:END gemini-sign-in
 

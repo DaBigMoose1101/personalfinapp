@@ -17,8 +17,9 @@ describe("AGENT_PROFILES", () => {
 describe("Gemini's private files", () => {
   const files = () => new Map(gemini.files!("INSTRUCTIONS").map((f) => [f.path, f.content]));
 
-  it("are the settings, the instructions and the policy", () => {
-    expect([...files().keys()].sort()).toEqual(["home/.gemini/AGENTS.md", "home/.gemini/settings.json", "home/policy.toml"]);
+  it("are the settings, the instructions, the policy and an empty .env that ends the search upwards", () => {
+    expect([...files().keys()].sort()).toEqual(["home/.gemini/AGENTS.md", "home/.gemini/settings.json", "home/policy.toml", "work/.gemini/.env"]);
+    expect(files().get("work/.gemini/.env")).toBe("");
     expect(files().get("home/.gemini/AGENTS.md")).toBe("INSTRUCTIONS");
     expect(gemini.args("/private")).toEqual(["--acp", "--policy", "/private/home/policy.toml"]);
   });

@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
-import type { PermissionOption, RequestPermissionOutcome } from "@agentclientprotocol/sdk";
+import type { PermissionOption, RequestPermissionOutcome, StopReason } from "@agentclientprotocol/sdk";
 import { AGENT_TOOL_NAMES, type AgentToolName } from "@finapp/shared/agent-tools";
 import type { ChatAgentId } from "@finapp/shared/chat";
 import { ChatError, SignInError, chatMessages, type AgentProcess } from "./chat.ts";
@@ -41,7 +41,34 @@ export type StartOptions = {
  * can never run with the user's own folders.
  */
 export function agentEnv(id: ChatAgentId, source: NodeJS.ProcessEnv, privateDir?: string): Record<string, string> {
-  throw new Error("not implemented");
+  const profile = AGENT_PROFILES[id];
+  const env: Record<string, string> = {};
+
+  // Step 1: allowed env vars from source
+  for (const name of profile.envAllowed) {
+    const value = source[name];
+    if (typeof value === "string" && value !== "") {
+      env[name] = value;
+    }
+  }
+
+  // Step 2: private env (if profile has privateEnv)
+  if (profile.privateEnv !== undefined) {
+    if (privateDir === undefined || privateDir === "") {
+      throw new Error("privateDir is required for this agent");
+    }
+    const privateVars = profile.privateEnv(privateDir);
+    for (const [name, value] of Object.entries(privateVars)) {
+      env[name] = value;
+    }
+  }
+
+  // Step 3: fixed env vars (always win)
+  for (const [name, value] of Object.entries(profile.envFixed)) {
+    env[name] = value;
+  }
+
+  return env;
 }
 // FACTORY:END agent-env
 
@@ -52,7 +79,17 @@ export function agentEnv(id: ChatAgentId, source: NodeJS.ProcessEnv, privateDir?
  * anything that is not a string). `prefix` defaults to Claude's.
  */
 export function ourToolName(toolName: string | undefined, prefix: string = AGENT_PROFILES.claude.toolPrefix): AgentToolName | undefined {
-  throw new Error("not implemented");
+  if (typeof toolName !== "string") {
+    return undefined;
+  }
+  if (!toolName.startsWith(prefix)) {
+    return undefined;
+  }
+  const name = toolName.slice(prefix.length);
+  if (AGENT_TOOL_NAMES.includes(name as AgentToolName)) {
+    return name as AgentToolName;
+  }
+  return undefined;
 }
 // FACTORY:END our-tool-name
 
@@ -70,7 +107,17 @@ export function decidePermission(
   options: PermissionOption[],
   profile: AgentProfile = AGENT_PROFILES.claude,
 ): RequestPermissionOutcome {
-  throw new Error("not implemented");
+  const wantedKind = !profile.preApproved && ourToolName(toolName, profile.toolPrefix) !== undefined
+    ? "allow_once"
+    : "reject_once";
+
+  for (const option of options) {
+    if (option.kind === wantedKind) {
+      return { outcome: "selected", optionId: option.optionId };
+    }
+  }
+
+  return { outcome: "cancelled" };
 }
 // FACTORY:END decide-permission
 
@@ -117,7 +164,14 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
  * is kept. Never throws.
  */
 export function toChatError(error: unknown, id: ChatAgentId = "claude"): ChatError {
-  throw new Error("not implemented");
+  try {
+    if (AGENT_PROFILES[id].isSignInError(error)) {
+      return new SignInError(chatMessages(id).signIn);
+    }
+    return new ChatError(chatMessages(id).notStarted);
+  } catch {
+    return new ChatError(chatMessages(id).notStarted);
+  }
 }
 // FACTORY:END to-chat-error
 
@@ -131,7 +185,22 @@ export function toChatError(error: unknown, id: ChatAgentId = "claude"): ChatErr
  * If anything after mkdtemp fails, removes dir (await removePrivateFolder(dir)) and rethrows.
  */
 export async function makePrivateFolder(files: PrivateFile[]): Promise<string> {
-  throw new Error("not implemented");
+  const dir = await mkdtemp(join(tmpdir(), "finapp-agent-"));
+  try {
+    await chmod(dir, 0o700);
+    await mkdir(join(dir, "home"), { mode: 0o700 });
+    await mkdir(join(dir, "tmp"), { mode: 0o700 });
+    await mkdir(join(dir, "work"), { mode: 0o700 });
+    for (const file of files) {
+      const fullPath = join(dir, file.path);
+      await mkdir(dirname(fullPath), { recursive: true, mode: 0o700 });
+      await writeFile(fullPath, file.content, { mode: 0o600 });
+    }
+    return dir;
+  } catch (err) {
+    await removePrivateFolder(dir);
+    throw err;
+  }
 }
 // FACTORY:END make-private-folder
 
@@ -141,7 +210,12 @@ export async function makePrivateFolder(files: PrivateFile[]): Promise<string> {
  * Does nothing if dir is undefined. Never rejects: a failed deletion is ignored.
  */
 export async function removePrivateFolder(dir: string | undefined): Promise<void> {
-  throw new Error("not implemented");
+  if (dir === undefined) return;
+  try {
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 });
+  } catch {
+    // ignore
+  }
 }
 // FACTORY:END remove-private-folder
 
@@ -155,7 +229,17 @@ export async function removePrivateFolder(dir: string | undefined): Promise<void
  * a closed pipe never crashes the app.
  */
 function spawnAgent(id: ChatAgentId, source: NodeJS.ProcessEnv, agentDir: string, privateDir: string | undefined): ChildProcess {
-  throw new Error("not implemented");
+  const profile = AGENT_PROFILES[id];
+  const cwd = privateDir !== undefined ? join(privateDir, "work") : agentDir;
+  const child = spawn(process.execPath, [profile.bin(), ...profile.args(privateDir ?? "")], {
+    cwd,
+    env: agentEnv(id, source, privateDir),
+    detached: true,
+    stdio: ["pipe", "pipe", "ignore"],
+  });
+  child.on("error", () => {});
+  child.stdin?.on("error", () => {});
+  return child;
 }
 // FACTORY:END spawn-agent
 
@@ -240,7 +324,36 @@ export function connectClient(
   events: Pick<StartOptions, "onText" | "onTool">,
   profile: AgentProfile = AGENT_PROFILES.claude,
 ): acp.ClientConnection {
-  throw new Error("not implemented");
+  const names = new Map<string, string>();
+  const reported = new Set<string>();
+  const app = acp.client();
+
+  app.onNotification(acp.methods.client.session.update, ({ params }) => {
+    const update = params.update as { sessionUpdate?: string; content?: { type?: string; text?: string }; toolCallId?: string; _meta?: unknown; title?: string };
+    if (update.sessionUpdate === "agent_message_chunk" && update.content?.type === "text" && typeof update.content.text === "string") {
+      events.onText(update.content.text);
+    } else if (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") {
+      const name = profile.toolName(update as { toolCallId: string; _meta?: unknown });
+      if (typeof name === "string" && update.toolCallId !== undefined) {
+        names.set(update.toolCallId, name);
+        const thatName = ourToolName(name, profile.toolPrefix);
+        if (thatName !== undefined && !reported.has(update.toolCallId)) {
+          reported.add(update.toolCallId);
+          events.onTool(thatName);
+        }
+      }
+    }
+  });
+
+  app.onRequest(acp.methods.client.session.requestPermission, ({ params }) => ({
+    outcome: decidePermission(
+      profile.toolName(params.toolCall as { toolCallId: string; _meta?: unknown }) ?? names.get((params.toolCall as { toolCallId: string }).toolCallId),
+      params.options,
+      profile,
+    ),
+  }));
+
+  return app.connect(acp.ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>));
 }
 // FACTORY:END connect-client
 
@@ -262,7 +375,36 @@ async function openSession(
   dataDir: string,
   instructions: string,
 ): Promise<string> {
-  throw new Error("not implemented");
+  // Step 1: Initialize
+  await connection.agent.request(acp.methods.agent.initialize, {
+    protocolVersion: acp.PROTOCOL_VERSION,
+    clientCapabilities: {},
+  });
+
+  // Step 2: Create session
+  const { sessionId } = await connection.agent.request(
+    acp.methods.agent.session.new,
+    {
+      cwd,
+      mcpServers: [
+        {
+          name: SERVER_NAME,
+          command: process.execPath,
+          args: [MCP_MAIN],
+          env: [{ name: "FINAPP_DATA_DIR", value: dataDir }],
+        },
+      ],
+      ...(profile.sessionMeta ? { _meta: profile.sessionMeta(instructions) } : {}),
+    },
+  );
+
+  // Step 3: Set mode
+  await connection.agent.request(acp.methods.agent.session.setMode, {
+    sessionId,
+    modeId: profile.mode,
+  });
+
+  return sessionId;
 }
 // FACTORY:END open-session
 
@@ -300,6 +442,101 @@ async function openSession(
  * - close(): marks it closed and returns end(). Never rejects.
  */
 export async function startAgent(id: ChatAgentId, options: StartOptions): Promise<AgentProcess> {
-  throw new Error("not implemented");
+  const profile = AGENT_PROFILES[id];
+
+  // Check keyVariable before any folder or process
+  if (profile.keyVariable !== undefined && (options.env[profile.keyVariable] === undefined || options.env[profile.keyVariable] === "")) {
+    throw new SignInError(chatMessages(id).signIn);
+  }
+
+  let child: ChildProcess | undefined;
+  let privateDir: string | undefined;
+  let ending: Promise<void> | undefined;
+  let closed = false;
+
+  try {
+    // Read instructions
+    const instructions = await readFile(join(options.agentDir, "AGENTS.md"), "utf8");
+
+    // Create privateDir if profile.keyVariable is set
+    privateDir = profile.keyVariable ? await makePrivateFolder(profile.files?.(instructions) ?? []) : undefined;
+
+    // Spawn agent
+    child = spawnAgent(id, options.env, options.agentDir, privateDir);
+
+    // Create exited promise that rejects when child emits "exit" or "error"
+    const exited = new Promise<never>((_resolve, reject) => {
+      child!.on("exit", () => reject(new Error("agent exited")));
+      child!.on("error", (err) => reject(err));
+    });
+    exited.catch(() => {}); // prevent unhandled rejection
+
+    // Connect client
+    const connection = connectClient(child, options, profile);
+
+    // Determine cwd
+    const cwd = privateDir !== undefined ? join(privateDir, "work") : options.agentDir;
+
+    // Open session with deadline
+    const sessionId = await withDeadline(
+      Promise.race([openSession(profile, connection, cwd, options.dataDir, instructions), exited]),
+      STARTUP_TIMEOUT_MS
+    );
+
+    // If the child has already exited by then, that is a startup failure
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("agent exited");
+    }
+
+    // Define end function - keeps its promise so work is done once
+    const end = () => (ending ??= killGroup(child!).then(() => removePrivateFolder(privateDir)));
+
+    // Set up one handler for exit/error that calls onExit at most once
+    let told = false;
+    const handleExit = () => {
+      if (!closed && !told) {
+        told = true;
+        options.onExit();
+        void end();
+      }
+    };
+    child.on("exit", handleExit);
+    child.on("error", handleExit);
+
+    // Return AgentProcess
+    return {
+      async prompt(text: string): Promise<StopReason> {
+        try {
+          const result = await connection.agent.request(acp.methods.agent.session.prompt, {
+            sessionId,
+            prompt: [{ type: "text", text: guardInput(text) }],
+          });
+          return result.stopReason;
+        } catch (error) {
+          throw toChatError(error, id);
+        }
+      },
+
+      async cancel(): Promise<void> {
+        try {
+          await connection.agent.notify(acp.methods.agent.session.cancel, { sessionId });
+        } catch {
+          // failures are ignored
+        }
+      },
+
+      async close(): Promise<void> {
+        closed = true;
+        return end();
+      },
+    };
+  } catch (error) {
+    // On any failure: kill child if exists, remove private folder, reject with toChatError
+    if (child) {
+      await killGroup(child);
+    }
+    await removePrivateFolder(privateDir);
+    throw toChatError(error, id);
+  }
 }
 // FACTORY:END start-agent

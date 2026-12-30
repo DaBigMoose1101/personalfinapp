@@ -221,7 +221,17 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
    * await; after it, do nothing if the signal is aborted, else applyResult).
    */
   async function select(agent: ChatAgentId): Promise<void> {
-    throw new Error("not implemented");
+    if (!token) return;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestChat(token, "/api/chat/agent", { agent }, signal);
+
+    if (signal.aborted) return;
+
+    applyResult(result, requestNumber);
   }
   // FACTORY:END use-chat-select
 

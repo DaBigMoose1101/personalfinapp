@@ -64,7 +64,18 @@ export type AgentMessages = {
  *   then restart the app."
  */
 export function chatMessages(agent: ChatAgentId): AgentMessages {
-  throw new Error("not implemented");
+  const entry = CHAT_AGENTS.find((a) => a.id === agent)!;
+  const label = entry.label;
+  return {
+    busy: `${label} is still answering. Wait, or press Stop.`,
+    incomplete: `${label} stopped before finishing.`,
+    notStarted: `${label} couldn't start. Try again.`,
+    unexpectedExit: `${label} stopped unexpectedly. Send a message to start again.`,
+    signIn:
+      agent === "claude"
+        ? "Claude isn't signed in. Run claude in a terminal, sign in, then try again."
+        : "Gemini isn't signed in. Set GEMINI_API_KEY before npm start, then restart the app.",
+  };
 }
 // FACTORY:END chat-messages
 
@@ -296,7 +307,21 @@ class ChatSession implements Chat {
    * reset() keeps the chosen agent.
    */
   select(agent: ChatAgentId): ChatState {
-    throw new Error("not implemented");
+    if (this.closed) {
+      throw new ChatError(CLOSED, 409);
+    }
+    if (agent === this.agent) {
+      return this.state();
+    }
+    if (this.turn !== null || this.messages.length !== 0) {
+      throw new ChatError(AGENT_LOCKED, 409);
+    }
+    this.agent = agent;
+    this.error = null;
+    if (this.slot !== null) {
+      void this.discard(this.slot);
+    }
+    return this.state();
   }
   // FACTORY:END select
 

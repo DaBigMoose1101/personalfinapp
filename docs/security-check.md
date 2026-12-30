@@ -11,7 +11,7 @@ production or sandbox, and no real bank was connected.
 | 1. Keys and tokens: read only by the server, private files, nothing secret in output | `packages/server/src/plaid-files.test.ts` (`.env` and file modes), `banks.test.ts` ("unusable secret files"), `app-banks.test.ts` ("puts no key or token in a reply, output or data file"), `plaid-client.test.ts` (errors carry no secret), `main.test.ts` (production start shows no key) | Pass |
 | 2. Masking: no account numbers, tokens or holder identity in tool results | `packages/shared/src/bank-text.test.ts`, `packages/mcp/src/server.test.ts` (digits masked), `packages/mcp/src/bank-tools.test.ts` ("no tool reaches the bank"). The app requests no identity product (row 3) | Pass |
 | 3. No money movement: no Transfer or Auth products | `packages/server/src/plaid-client.test.ts` (exact `/link/token/create` bodies), `app-banks.test.ts` (products are only `transactions` and `liabilities`) | Pass |
-| 4. Agent process: minimal environment, no shell, file or web tools, only our tools allowed | `packages/server/src/agent-restrictions.test.ts` (real adapter against a fake model API, including the production items, slots and data files), `agent-process.test.ts` | Pass, for Claude. No other agent is supported. There is no OS sandbox (below) |
+| 4. Agent process: minimal environment, no shell, file or web tools, only our tools allowed | `packages/server/src/agent-restrictions.test.ts` (each agent's real program against a fake of its provider's API, including the production items, slots and data files), `agent-process.test.ts`, `agent-profiles.test.ts` | Pass, for Claude and Gemini (job 020). Codex and Grok did not meet it and are not offered. There is no OS sandbox (below) |
 | 5. Terminal use: the docs say an agent the user starts has the user's access, and recommend `agent/` | `README.md` ("Ask an agent about your finances", "What the AI can see"), `packages/server/src/agent-process.test.ts` (settings in `agent/`) | Pass. A statement, not a protection |
 | 6. Separate rights: 127.0.0.1 only, Host and Origin checks, per-launch tokens, a limited agent token | `packages/server/src/guard.test.ts`, `guard-token.test.ts`, `server.test.ts`, `agent-http.test.ts`, `changes-http.test.ts`, `banks-agent-http.test.ts` ("the removed sign-in route") | Pass |
 | 7. Untrusted text: marked, escaped, neutralized in exports, PDFs parsed in a limited worker | `packages/mcp/src/server.test.ts` (hostile text only inside `untrusted`), `packages/shared/src/export.test.ts`, `packages/server/src/exports-http.test.ts`, `xlsx.test.ts`, `pdf-text.test.ts`, `packages/web/src/chat.test.tsx` (no HTML from text) | Pass |
@@ -26,7 +26,8 @@ were not part of that command.
 ## Accepted risks
 
 - **No OS sandbox and no spending limit for the chat.** The chat runs as your user; a flaw in
-  Claude Code itself isn't covered. It uses your Claude account or API key without a cap.
+  Claude Code or Gemini CLI itself isn't covered. It uses your Claude account or API key, or your Gemini API
+  key, without a cap.
 - **Tokens and data are in plain text.** Access tokens, transactions and balances are protected only
   by file permissions and the computer's disk encryption.
 - **What the agent reads goes to the AI provider**, and in production that is real financial data.
