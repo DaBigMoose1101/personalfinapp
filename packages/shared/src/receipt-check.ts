@@ -33,24 +33,65 @@ export type Occurrence = { start: number; usd: boolean; foreign: boolean; credit
  * cents: whole numbers are dollars ("45" is 4500, "1,234.56" is 123456). Use integer arithmetic:
  * remove "," and ".", append "00" when there are no decimals, then Number(). Skip a run whose
  * value is not a safe integer. twoDecimals says whether it had the "." and two digits.
+ * A run directly preceded by "." or "," is skipped (".45", "$.45", ",45" give nothing).
+ * Space-grouped thousands are never split into parts: when a run that is just 1 to 3 digits has a
+ * currency marker before it (markerBefore(text, start).currency is not null), and is followed by
+ * exactly one whitespace character that is not "\n" or "\r" (a space, no-break or thin space) and
+ * then a run whose leading digits are exactly 3, BOTH are skipped. While the run just skipped that
+ * way is just 3 digits and is again followed by such a space and run, skip that one too
+ * ("$1 234 567.89" gives nothing; "$1 234.56 789" gives only 789). Without a marker before the
+ * first run nothing changes ("2 150.00 USD" gives 2 and 150.00). Linear time: walk the runs once.
  */
 export function findNumbers(text: string): FoundNumber[] {
   const results: FoundNumber[] = [];
   const candidateRe = /\d+(?:[.,]\d+)*/g;
   const validRe = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{2})?$/;
-  let match: RegExpExecArray | null;
-  while ((match = candidateRe.exec(text)) !== null) {
+
+  // Collect all matches with their indexes
+  const matches = [...text.matchAll(candidateRe)];
+
+  for (let i = 0; i < matches.length; i++) {
+    const match = matches[i]!;
     const run = match[0];
     const start = match.index;
     const end = start + run.length;
-    if (!validRe.test(run)) continue;
+
+    // Skip if directly preceded by "." or ","
+    if (start > 0 && (text.charAt(start - 1) === '.' || text.charAt(start - 1) === ',')) {
+      continue;
+    }
+
+    if (!validRe.test(run)) {
+      continue;
+    }
+
+    // Check for space-grouped thousands
+    if (/^\d{1,3}$/.test(run) && markerBefore(text, start).currency !== null) {
+      let last = i;
+      while (last + 1 < matches.length) {
+        const a = matches[last]!;
+        const b = matches[last + 1]!;
+        const gap = text.slice(a.index + a[0].length, b.index);
+        if (!/^[^\S\r\n]$/.test(gap) || !/^\d{3}(?!\d)/.test(b[0])) break;
+        last++;
+        if (!/^\d{3}$/.test(b[0])) break;
+      }
+      if (last > i) {
+        i = last;
+        continue;
+      }
+    }
+
     const hasDot = run.includes('.');
     const clean = run.replace(/[,.]/g, '');
     const numStr = hasDot ? clean : clean + '00';
     const cents = Number(numStr);
-    if (!Number.isSafeInteger(cents)) continue;
+    if (!Number.isSafeInteger(cents)) {
+      continue;
+    }
     results.push({ cents, start, end, twoDecimals: hasDot });
   }
+
   return results;
 }
 // FACTORY:END find-numbers
@@ -153,9 +194,10 @@ export function markerBefore(text: string, start: number): { currency: Currency 
  * - a currency symbol (/\p{Sc}/u) other than "$": "foreign";
  * - letters that are one of FOREIGN_DOLLAR_PREFIXES followed at once by "$" (as in "5.00 C$"):
  *   "foreign".
- * A plain "$" after a number is nothing. But if a digit follows the marker (touching, or after
- * one whitespace character and/or one minus "-" or "\u2212"), the marker belongs to that next
- * number: return null. Cost does not depend on the length of `text` (slice a short piece from
+ * A plain "$" after a number is nothing. But if a digit follows the marker ON THE SAME LINE
+ * (touching, or after one whitespace character other than "\n" or "\r" and/or one minus "-" or
+ * "\u2212"), the marker belongs to that next number: return null. A line break between the marker
+ * and the digit keeps the marker with this number ("22.50 EUR\n1 item" is "foreign"). Cost does not depend on the length of `text` (slice a short piece from
  * `end`, for example 12 characters).
  */
 export function markerAfter(text: string, end: number): "usd" | "foreign" | null {
@@ -163,7 +205,7 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
   const slice = text.slice(end, end + 12);
 
   let j = 0;
-  // Skip at most one whitespace character
+  // Skip at most one whitespace character (between number and marker)
   if (j < slice.length && /\s/.test(slice.charAt(j))) {
     j += 1;
   }
@@ -172,24 +214,27 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
 
   const ch = slice.charAt(j);
 
+  // Helper to check if a digit follows the marker on the same line
+  const hasDigitAfter = (pos: number): boolean => {
+    let k = pos;
+    // Skip one whitespace character other than \n or \r
+    if (k < slice.length && /[^\S\r\n]/.test(slice.charAt(k))) k += 1;
+    // Skip one minus
+    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
+    // Check for digit
+    if (k < slice.length && /\d/.test(slice.charAt(k))) return true;
+    return false;
+  };
+
   // Check for currency symbol other than "$"
   if (ch !== '$' && /\p{Sc}/u.test(ch)) {
-    // Check if a digit follows the marker
-    let k = j + 1;
-    // Skip one whitespace and/or one minus
-    if (k < slice.length && /\s/.test(slice.charAt(k))) k += 1;
-    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
-    if (k < slice.length && /\d/.test(slice.charAt(k))) return null;
+    if (hasDigitAfter(j + 1)) return null;
     return 'foreign';
   }
 
   // Check for "$"
   if (ch === '$') {
-    // Plain "$" is nothing, but check if a digit follows
-    let k = j + 1;
-    if (k < slice.length && /\s/.test(slice.charAt(k))) k += 1;
-    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
-    if (k < slice.length && /\d/.test(slice.charAt(k))) return null;
+    if (hasDigitAfter(j + 1)) return null;
     return null;
   }
 
@@ -204,29 +249,17 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
 
     // Check for FOREIGN_DOLLAR_PREFIXES followed by "$"
     if (FOREIGN_DOLLAR_PREFIXES.includes(letters) && k < slice.length && slice.charAt(k) === '$') {
-      // Check if a digit follows the marker
-      let m = k + 1;
-      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
-      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
-      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      if (hasDigitAfter(k + 1)) return null;
       return 'foreign';
     }
 
     // Check for "USD" or FOREIGN_CODES
     if (letters === 'USD') {
-      // Check if a digit follows the marker
-      let m = k;
-      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
-      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
-      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      if (hasDigitAfter(k)) return null;
       return 'usd';
     }
     if (FOREIGN_CODES.includes(letters)) {
-      // Check if a digit follows the marker
-      let m = k;
-      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
-      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
-      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      if (hasDigitAfter(k)) return null;
       return 'foreign';
     }
 
