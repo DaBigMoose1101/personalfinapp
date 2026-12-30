@@ -38,7 +38,7 @@ describe("parseDataSet", () => {
     expect(parseDataSet(value)).toBe(set);
   });
 
-  it.each(["production", "Sandbox", " sandbox", "sandbox\n", "../x", "constructor"])("refuses %j", (value) => {
-    expect(() => parseDataSet(value)).toThrow(new RangeError("FINAPP_DATA_SET must be sample or sandbox"));
+  it.each(["Production", " production", "../x", "Sandbox", " sandbox", "sandbox\n", "../x", "constructor"])("refuses %j", (value) => {
+    expect(() => parseDataSet(value)).toThrow(new RangeError("FINAPP_DATA_SET must be sample, sandbox or production"));
   });
 });

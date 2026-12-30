@@ -13,7 +13,7 @@ import { startServer, type RunningServer } from "./server.ts";
 
 const TOKEN = "a1".repeat(32);
 const AGENT_TOKEN = "b2".repeat(32);
-const STATE: BankState = { status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: "é" };
+const STATE: BankState = { status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [], error: "é", slots: null };
 
 const banks = {
   state: vi.fn(() => STATE),
@@ -202,6 +202,8 @@ it("never sends a key or token in a reply or writes one to the data set", async 
   });
   const data = join(base, "data", "sandbox");
   const real = await createBanks({
+    itemsFile: "plaid-items.sandbox.json",
+    slotsFile: null,
     client: createPlaidClient({ keys: { clientId: "MARK-id", secret: "MARK-secret" }, baseUrl: fake.url }),
     setup: null,
     dir: data,

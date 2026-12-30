@@ -27,7 +27,7 @@ const tx = (id: string, date: string, amountCents = -100): Transaction => ({
 });
 
 describe("readOverview", () => {
-  it.each([["sandbox", "sandbox"], ["sample", "sample"], ["sandbox-2", "sample"]])("names the set of a %s directory", async (name, set) => {
+  it.each([["sandbox", "sandbox"], ["sample", "sample"], ["sandbox-2", "sample"], ["production", "production"], ["Production", "sample"]])("names the set of a %s directory", async (name, set) => {
     expect((await readOverview(join(tmpdir(), "finapp-none", name))).dataSet).toBe(set);
   });
 

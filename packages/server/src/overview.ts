@@ -82,12 +82,15 @@ export function sortCharts<T extends { id: string; spec: ChartSpec }>(charts: re
   });
 }
 
+// FACTORY:BEGIN data-set-of
 /**
- * The data set a directory holds: "sandbox" if basename(dir) is "sandbox", else "sample".
+ * The data set a directory holds: basename(dir) when it is "sandbox" or "production" (exact
+ * match), else "sample".
  */
 function dataSetOf(dir: string): Overview["dataSet"] {
-  return basename(dir) === "sandbox" ? "sandbox" : "sample";
+  throw new Error("not implemented");
 }
+// FACTORY:END data-set-of
 
 /**
  * The budget and goal lists of an Overview, from BUDGETS_FILE, GOALS_FILE and listProposals(dir).

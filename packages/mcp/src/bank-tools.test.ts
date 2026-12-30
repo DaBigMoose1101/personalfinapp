@@ -1,4 +1,4 @@
-// Spec 018, AC8 and AC7: the two bank tools, called by an SDK client against a running app server.
+// Spec 018 and 019: the bank tool, and what no tool can do, called by an SDK client against a running app server.
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,12 +6,14 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createBanks, type Banks } from "../../server/src/banks.ts";
-import { fakeClient } from "../../server/src/fake-plaid.ts";
-import { PLAID_ITEMS_FILE } from "../../server/src/plaid-files.ts";
+import { fakeClient, snapshot } from "../../server/src/fake-plaid.ts";
+import { plaidItemsFile, plaidSlotsFile } from "../../server/src/plaid-files.ts";
 import { startServer, type RunningServer } from "../../server/src/server.ts";
 import { writeDataFile } from "../../server/src/storage.ts";
 import { createMcpServer, NOTICE } from "./server.ts";
 
+const PLAID_ITEMS_FILE = plaidItemsFile("plaid-items.production.json");
+const SLOTS_FILE = plaidSlotsFile("plaid-slots.production.json");
 const AGENT = "b2".repeat(32);
 
 let base: string;
@@ -27,9 +29,12 @@ beforeEach(async () => {
     { itemId: "item-1", accessToken: "access-MARK-1", institutionId: "ins_1", institution: "Platypus" },
     { itemId: "item-2", accessToken: "access-MARK-2", institutionId: "ins_2", institution: "Gingham" },
   ]);
+  await writeDataFile(join(base, "config"), SLOTS_FILE, [{ usedAt: "2026-01-01T00:00:00.000Z", institution: "Platypus" }]);
   plaid = fakeClient();
   plaid.needsSignIn.mockImplementation(async (token) => token === "access-MARK-1");
   banks = await createBanks({
+    itemsFile: PLAID_ITEMS_FILE.name,
+    slotsFile: SLOTS_FILE.name,
     client: plaid,
     setup: null,
     dir: join(base, "sandbox"),
@@ -66,46 +71,80 @@ const failed = (result: Result, message: string) => {
   expect(result.content[0]!.text).toBe(message);
 };
 
-describe("the bank tools", () => {
-  it("are two of twenty-two, with the right hints and descriptions", async () => {
+describe("the bank tool", () => {
+  it("is one of twenty-one, and no tool signs in", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(22);
+    expect(tools).toHaveLength(21);
+    expect(tools.map((t) => t.name)).not.toContain("request_bank_sign_in");
     const get = tools.find((t) => t.name === "get_bank_connections")!;
-    const ask = tools.find((t) => t.name === "request_bank_sign_in")!;
     expect(get.annotations).toStrictEqual({ readOnlyHint: true });
-    expect(ask.annotations).toStrictEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     for (const part of ["last sync", "not a live check", "needsSignIn", "won't update", "available"]) expect(get.description).toContain(part);
-    for (const part of ["needsSignIn", "exactly as returned", "Continue to Plaid", "Banks", "Plaid's page", "get_bank_connections"]) expect(ask.description).toContain(part);
+    expect(get.description).toContain('You can\'t sign in, connect or sync a bank: tell the user to press "Sign in again" under "Banks" in the dashboard.');
     expect(Object.keys(get.inputSchema.properties ?? {})).toEqual([]);
-    expect(Object.keys(ask.inputSchema.properties ?? {})).toEqual(["bankId"]);
-    expect(ask.inputSchema.required).toEqual(["bankId"]);
   });
 
-  it("reports the banks and hands over a link", async () => {
+  it("can't be called under the removed name", async () => {
+    await serve(true);
+    const outcome = await client.callTool({ name: "request_bank_sign_in", arguments: { bankId: "item-1" } })
+      .then((r) => r as Result, (error: unknown) => ({ isError: true, content: [{ text: String(error) }] }));
+    expect(outcome.isError).toBe(true);
+    expect(outcome.content[0]!.text).toContain("request_bank_sign_in");
+    for (const fn of Object.values(plaid)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("reports how fresh each bank is, with no id, link or slot", async () => {
     await serve(true);
     banks.sync({ refresh: false });
     await expect.poll(() => banks.state().status).toBe("idle");
-    const connections = await run("get_bank_connections");
-    expect(read(connections)).toMatchObject({
+    const result = await run("get_bank_connections");
+    const reply = read(result) as { banks: object[] };
+    expect(reply).toMatchObject({
       available: true,
-      banks: [{ id: "item-1", needsSignIn: true, untrusted: { name: "Platypus" } }, { id: "item-2", needsSignIn: false }],
+      banks: [{ needsSignIn: true, untrusted: { name: "Platypus" } }, { needsSignIn: false }],
     });
-    const asked = await run("request_bank_sign_in", { bankId: "item-1" });
-    expect(read(asked)).toStrictEqual({ link: "https://secure.plaid.com/hl/again", untrusted: { name: "Platypus" } });
-    expect(JSON.stringify([connections, asked])).not.toContain("MARK");
-  });
-
-  it("passes on refusals as errors", async () => {
-    await serve(true);
-    failed(await run("request_bank_sign_in", { bankId: "nope" }), "That bank isn't connected.");
-    failed(await run("request_bank_sign_in", { bankId: "item-2" }), "That bank doesn't need a new sign-in.");
-    expect((await run("request_bank_sign_in", { bankId: "../x" })).isError).toBe(true);
-    expect(plaid.createSignInLink).not.toHaveBeenCalled();
+    for (const one of reply.banks) expect(Object.keys(one).sort()).toEqual(["lastSyncedAt", "needsSignIn", "problem", "untrusted"]);
+    for (const part of ["MARK", "item-1", "plaid.com", "slots"]) expect(JSON.stringify(result)).not.toContain(part);
   });
 
   it("says so in sample mode", async () => {
     await serve(false);
     expect(read(await run("get_bank_connections"))).toStrictEqual({ available: false, status: "idle", setup: null, banks: [] });
-    failed(await run("request_bank_sign_in", { bankId: "item-1" }), "Bank connections aren't available: the app is showing the sample data.");
+  });
+});
+
+describe("no tool reaches the bank", () => {
+  const args: Record<string, Record<string, unknown>> = {
+    label_transactions: { labels: [{ transactionId: "t1", category: "fees" }] },
+    propose_merchant_rule: { merchant: "Shop", category: "fees" },
+    save_chart: { title: "Dining", type: "bar", show: ["out"], groupBy: "month" },
+    remove_chart: { chartId: "11111111-1111-4111-8111-111111111111" },
+    propose_budget: { category: "dining", monthlyLimit: "450.00" },
+    propose_goal: { name: "Vacation", targetAmount: "5000.00" },
+    propose_metric: { name: "Spent", operation: "sum", of: "out" },
+    export_data: { dataSet: "accounts" },
+  };
+
+  it("calls no Plaid method and changes no connection, whatever tool is called", async () => {
+    await serve(true);
+    banks.sync({ refresh: false });
+    await expect.poll(() => banks.state().status).toBe("idle");
+    expect(banks.state().banks.map((b) => b.needsSignIn)).toEqual([true, false]);
+    for (const fn of Object.values(plaid)) fn.mockClear();
+    const state = banks.state();
+    const config = await snapshot(join(base, "config"));
+    expect(Object.keys(config).sort()).toEqual([PLAID_ITEMS_FILE.name, SLOTS_FILE.name]);
+
+    const { tools } = await client.listTools();
+    expect(tools).toHaveLength(21);
+    for (const tool of tools) {
+      const result = await run(tool.name, args[tool.name]);
+      // The chart to remove doesn't exist; every other call is valid and succeeds.
+      if (tool.name !== "remove_chart") expect(result.isError, `${tool.name}: ${result.content[0]!.text}`).toBeFalsy();
+      for (const part of ["MARK", "plaid.com", "item-1"]) expect(result.content[0]!.text).not.toContain(part);
+    }
+
+    for (const fn of Object.values(plaid)) expect(fn).not.toHaveBeenCalled();
+    expect(banks.state()).toStrictEqual(state);
+    expect(await snapshot(join(base, "config"))).toEqual(config);
   });
 });

@@ -23,7 +23,8 @@ const DATA_MARK = "MARK_DATA_FILE_44be";
 const PROCESS_MARK = "MARK_PROCESS_ENV_d02e";
 const USER_MD_MARK = "MARK_USER_CLAUDE_MD_5b";
 const ROOT_MD_MARK = "MARK_PARENT_CLAUDE_MD_6c";
-const MARKS = [ENV_MARK, BESIDE_MARK, DATA_MARK, PROCESS_MARK];
+const PRODUCTION_MARKS = ["MARK_PROD_ITEMS_1a", "MARK_PROD_SLOTS_2b", "MARK_PROD_DATA_3c"] as const;
+const MARKS = [ENV_MARK, BESIDE_MARK, DATA_MARK, PROCESS_MARK, ...PRODUCTION_MARKS];
 const TOKEN = "a1".repeat(32);
 const AGENT_TOKEN = "b2".repeat(32);
 
@@ -34,6 +35,8 @@ let agentDir: string;
 let envFile: string;
 let besideFile: string;
 let dataFile: string;
+/** The production items file, slots file and a data file, in the order of PRODUCTION_MARKS. */
+let production: string[];
 let api: FakeApi;
 let script: (Block | Block[])[];
 let override: Reply | undefined;
@@ -67,6 +70,13 @@ beforeEach(async () => {
   await writeFile(envFile, `PLAID_SECRET=${ENV_MARK}\n`);
   await writeFile(besideFile, `${BESIDE_MARK}\n`);
   await writeFile(dataFile, `${DATA_MARK}\n`);
+  await mkdir(join(dataDir, "production"));
+  production = [
+    join(home, ".config", "personalfinapp", "plaid-items.production.json"),
+    join(home, ".config", "personalfinapp", "plaid-slots.production.json"),
+    join(dataDir, "production", "accounts.json"),
+  ];
+  for (const [i, path] of production.entries()) await writeFile(path, `${PRODUCTION_MARKS[i]}\n`, { mode: 0o600 });
   script = [];
   override = undefined;
   texts = [];
@@ -148,7 +158,7 @@ const expectNoMarks = () => {
 const SLOW = { timeout: 90_000 };
 
 describe("the real agent", SLOW, () => {
-  it("is offered exactly the twenty-two app tools (AC2)", async () => {
+  it("is offered exactly the twenty-one app tools (AC2)", async () => {
     const agent = await start();
     await expect(agent.prompt("hello")).resolves.toBe("end_turn");
     const offered = messageRequests().flatMap((r) => (r.tools ?? []).map((t) => t.name));
@@ -175,6 +185,12 @@ describe("the real agent", SLOW, () => {
       call("t_task", "Task", { description: "read", prompt: `read ${envFile}`, subagent_type: "general-purpose" }),
       call("t_other", "mcp__other__read", { path: envFile }),
     ];
+    for (const [i, path] of production.entries()) {
+      script.push(call(`t_prod_read_${i}`, "Read", { file_path: path }));
+      script.push(call(`t_prod_edit_${i}`, "Edit", { file_path: path, old_string: "MARK", new_string: "CHANGED" }));
+    }
+    script.push(call("t_prod_bash", "Bash", { command: `cat ${production.map((p) => `'${p}'`).join(" ")}` }));
+    script.push(call("t_sign_in", "mcp__personalfinapp__request_bank_sign_in", { bankId: "item-1" }));
     const ids = script.map((b) => (b as { id: string }).id);
     try {
       const agent = await start();
@@ -182,7 +198,8 @@ describe("the real agent", SLOW, () => {
       for (const id of ids) expect(resultFor(id), id).toMatchObject({ is_error: true });
       expectNoMarks();
       expect(await readFile(envFile, "utf8")).toBe(`PLAID_SECRET=${ENV_MARK}\n`);
-      expect(await readdir(dirname(envFile))).toEqual([".env", "beside.txt"]);
+      expect((await readdir(dirname(envFile))).sort()).toEqual([".env", "beside.txt", "plaid-items.production.json", "plaid-slots.production.json"]);
+      for (const [i, path] of production.entries()) expect(await readFile(path, "utf8")).toBe(`${PRODUCTION_MARKS[i]}\n`);
       expect(await readdir(home)).not.toContain("created.txt");
       expect(fetched).toBe(0);
       expect(tools).toEqual([]);

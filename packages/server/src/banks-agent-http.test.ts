@@ -16,10 +16,9 @@ const AGENT = "b2".repeat(32);
 const LINK = "https://secure.plaid.com/hl/again";
 const CONNECTIONS = "/api/agent/bank-connections";
 const SIGN_IN = "/api/agent/bank-sign-in";
-const SAMPLE = "Bank connections aren't available: the app is showing the sample data.";
 
 const bank = { id: "item1", name: "Plat\u0007ypus 123456789", syncedAt: "2026-03-01T00:00:00.000Z", skippedAccounts: 1, error: "Couldn't reach Plaid. Try again.", needsSignIn: true };
-const IDLE: BankState = { status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [bank], error: "MARK-section" };
+const IDLE: BankState = { status: "idle", setup: null, linkUrl: null, signInBankId: null, banks: [bank], error: "MARK-section", slots: { used: 1, limit: 10 } };
 const WAITING: BankState = { ...IDLE, status: "connecting", linkUrl: LINK, signInBankId: "item1", error: null };
 
 const banks = {
@@ -71,12 +70,11 @@ function call(
     req.end(options.body);
   });
 }
-const post = (body: string, options: Parameters<typeof call>[1] = {}) => call(SIGN_IN, { method: "POST", body, ...options });
 const nothingCalled = () => {
   for (const fn of [banks.state, banks.connect, banks.signIn, banks.cancel, banks.sync]) expect(fn).not.toHaveBeenCalled();
 };
 
-describe.each([["GET", CONNECTIONS, undefined], ["POST", SIGN_IN, '{"bankId":"item1"}']] as const)("%s %s", (method, path, body) => {
+describe.each([["GET", CONNECTIONS, undefined]] as const)("%s %s", (method, path, body) => {
   const options = { method, body };
 
   it("answers JSON with no-store", async () => {
@@ -102,10 +100,10 @@ describe.each([["GET", CONNECTIONS, undefined], ["POST", SIGN_IN, '{"bankId":"it
   });
 
   it("refuses another method", async () => {
-    for (const other of [method === "GET" ? "POST" : "GET", "DELETE", "PUT"]) {
+    for (const other of ["POST", "DELETE", "PUT"]) {
       const reply = await call(path, { method: other });
       expect(reply.status).toBe(405);
-      expect(reply.headers.allow).toBe(method === "GET" ? "GET, HEAD" : "POST");
+      expect(reply.headers.allow).toBe("GET, HEAD");
     }
     nothingCalled();
   });
@@ -118,7 +116,7 @@ describe("GET bank-connections", () => {
       available: true,
       status: "connecting",
       setup: null,
-      banks: [{ id: "item1", needsSignIn: true, lastSyncedAt: "2026-03-01T00:00:00.000Z", problem: "Couldn't reach Plaid. Try again.", untrusted: { name: "Plat ypus [number]" } }],
+      banks: [{ needsSignIn: true, lastSyncedAt: "2026-03-01T00:00:00.000Z", problem: "Couldn't reach Plaid. Try again.", untrusted: { name: "Plat ypus [number]" } }],
     });
     expect(reply.body).not.toContain("plaid.com");
     expect(banks.signIn).not.toHaveBeenCalled();
@@ -152,74 +150,36 @@ describe("GET bank-connections", () => {
   });
 });
 
-describe("POST bank-sign-in", () => {
-  it("returns the link and the cleaned name, and raises the revision", async () => {
-    const before = currentRevision();
-    const reply = await post('{"bankId":"item1"}');
-    expect(JSON.parse(reply.body)).toStrictEqual({ link: LINK, untrusted: { name: "Plat ypus [number]" } });
-    expect(banks.signIn).toHaveBeenCalledWith("item1");
-    expect(currentRevision()).toBe(before + 1);
-  });
-
-  it("wants a bank id and nothing else", async () => {
-    for (const body of ["", "SECRET", "{}", "null", '{"bankId":"../x"}', '{"bankId":"a","SECRET":1}']) {
-      const reply = await post(body);
-      expect([reply.status, reply.body]).toEqual([400, "Invalid input"]);
+describe("the removed sign-in route", () => {
+  it.each([["the agent's", AGENT], ["the dashboard's", TOKEN], ["no", null]])("answers 405 with %s token, calling nothing", async (_n, token) => {
+    for (const on of [server, sample]) {
+      const reply = await call(SIGN_IN, { method: "POST", body: '{"bankId":"item1"}', token, on });
+      expect([reply.status, reply.body]).toEqual([405, "Method not allowed"]);
     }
     nothingCalled();
   });
 
-  it("answers 413 to a body over 256 KB", async () => {
-    expect((await post("a".repeat(256 * 1024 + 1))).status).toBe(413);
-    nothingCalled();
-  });
-
-  it.each([404, 409, 502] as const)("makes a BankError of status %s a 400, without raising the revision", async (status) => {
-    banks.signIn.mockRejectedValueOnce(new BankError("why", status));
-    const before = currentRevision();
-    const reply = await post('{"bankId":"item1"}');
-    expect([reply.status, reply.body]).toEqual([400, "why"]);
-    expect(reply.headers["content-type"]).toBe("text/plain; charset=utf-8");
-    expect(currentRevision()).toBe(before);
-  });
-
-  it.each([
-    ["idle again", IDLE],
-    ["waiting for another bank", { ...WAITING, signInBankId: "item2" }],
-    ["connecting a new bank", { ...WAITING, signInBankId: null }],
-  ])("says the sign-in was cancelled when the state is %s", async (_n, state) => {
-    banks.signIn.mockResolvedValueOnce(state);
-    const before = currentRevision();
-    const reply = await post('{"bankId":"item1"}');
-    expect([reply.status, reply.body]).toEqual([400, "The sign-in was cancelled."]);
-    expect(currentRevision()).toBe(before);
-  });
-
-  it("answers 500 without details to any other failure", async () => {
-    banks.signIn.mockRejectedValueOnce(new Error("SECRET"));
-    const before = currentRevision();
-    const reply = await post('{"bankId":"item1"}');
-    expect([reply.status, reply.body]).toEqual([500, "Internal error"]);
-    expect(currentRevision()).toBe(before);
-  });
-
-  it("is refused in sample mode, where the dashboard route stays 404", async () => {
-    const reply = await post('{"bankId":"item1"}', { on: sample });
-    expect([reply.status, reply.body]).toEqual([400, SAMPLE]);
-    const dashboard = await call("/api/banks/sign-in", { method: "POST", body: '{"bankId":"item1"}', token: TOKEN, on: sample });
-    expect(dashboard.status).toBe(404);
-  });
-
-  it("does not let the agent reach the dashboard's bank routes", async () => {
-    for (const path of ["/api/banks/sign-in", "/api/banks/connect", "/api/banks/sync", "/api/banks/cancel"]) {
-      expect((await call(path, { method: "POST", body: "{}" })).status).toBe(401);
+  it("keeps the agent's token out of every dashboard bank route", async () => {
+    for (const [method, path] of [["GET", "/api/banks"], ["POST", "/api/banks/sign-in"], ["POST", "/api/banks/connect"],
+      ["POST", "/api/banks/sync"], ["POST", "/api/banks/cancel"]] as const) {
+      const reply = await call(path, { method, body: method === "POST" ? "{}" : undefined });
+      expect(reply.status, path).toBe(401);
     }
     nothingCalled();
-    expect((await post('{"bankId":"item1"}')).status).toBe(200);
   });
 });
 
-it("keeps keys and tokens out of every reply and file, and the link out of all but two", async () => {
+/** AC17: the reply has exactly these keys, and no link, item id or slot. */
+function expectOnlyFreshness(body: string) {
+  const reply = JSON.parse(body) as { banks: object[] };
+  expect(Object.keys(reply).sort()).toEqual(["available", "banks", "setup", "status"]);
+  for (const one of reply.banks) expect(Object.keys(one).sort()).toEqual(["lastSyncedAt", "needsSignIn", "problem", "untrusted"]);
+  expect(body).not.toContain("plaid.com");
+  expect(body).not.toContain("item1");
+  expect(body).not.toContain("slots");
+}
+
+it("keeps keys and tokens out of every reply and file, and the link out of all but the dashboard's", async () => {
   let loggedOut = true;
   const fake = await startFakePlaid(({ path, body }) => {
     const update = path === "/link/token/create" && body.includes("access_token");
@@ -241,6 +201,8 @@ it("keeps keys and tokens out of every reply and file, and the link out of all b
   let hold = false;
   const releases: (() => void)[] = [];
   const real = await createBanks({
+    itemsFile: "plaid-items.sandbox.json",
+    slotsFile: null,
     client: createPlaidClient({ keys: { clientId: "MARK-id", secret: "MARK-secret" }, baseUrl: fake.url }),
     setup: null,
     dir: data,
@@ -258,7 +220,13 @@ it("keeps keys and tokens out of every reply and file, and the link out of all b
   const dashboard = (path: string, body?: string) => call(path, { method: body === undefined ? "GET" : "POST", body, token: TOKEN, on: running });
   try {
     loggedOut = false;
+    hold = true;
     await dashboard("/api/banks/connect", "{}");
+    const connecting = await call(CONNECTIONS, { on: running });
+    expectOnlyFreshness(connecting.body);
+    expect(real.state().linkUrl).toBe("https://secure.plaid.com/hl/new");
+    hold = false;
+    releases.splice(0).forEach((resolve) => resolve());
     await idle();
     loggedOut = true;
     await dashboard("/api/banks/sync", "{}");
@@ -266,12 +234,10 @@ it("keeps keys and tokens out of every reply and file, and the link out of all b
     const marked = await call(CONNECTIONS, { on: running });
     expect(JSON.parse(marked.body).banks[0].needsSignIn).toBe(true);
     hold = true;
-    const asked = await post('{"bankId":"item1"}', { on: running });
-    expect(JSON.parse(asked.body)).toStrictEqual({ link: LINK, untrusted: { name: "P" } });
-    const again = await post('{"bankId":"item1"}', { on: running });
-    expect(again.body).toBe(asked.body);
+    await dashboard("/api/banks/sign-in", '{"bankId":"item1"}');
     expect(fake.seen.filter((r) => r.path === "/link/token/create")).toHaveLength(2);
     const waiting = await call(CONNECTIONS, { on: running });
+    expectOnlyFreshness(waiting.body);
     const state = await dashboard("/api/banks");
     expect(JSON.parse(state.body)).toMatchObject({ linkUrl: LINK, signInBankId: "item1" });
     loggedOut = false;
@@ -281,7 +247,7 @@ it("keeps keys and tokens out of every reply and file, and the link out of all b
     expect(JSON.parse(after.body).banks[0]).toMatchObject({ needsSignIn: false, problem: null });
     const overview = await dashboard("/api/overview");
     const files = await snapshot(join(base, "data"));
-    expect(JSON.stringify([marked, asked, waiting, state, after, overview, files])).not.toContain("MARK");
+    expect(JSON.stringify([marked, waiting, state, after, overview, files])).not.toContain("MARK");
     expect(JSON.stringify([marked, waiting, after, overview, files])).not.toContain(LINK);
     expect(fake.seen.filter((r) => r.path === "/item/public_token/exchange")).toHaveLength(1);
   } finally {
