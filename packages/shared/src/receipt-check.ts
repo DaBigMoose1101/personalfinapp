@@ -244,6 +244,9 @@ export function markerBefore(text: string, start: number): { currency: Currency 
  * null.
  * First: after at most one whitespace character other than "\n" or "\r", if the text matches
  * FOREIGN_WORD or FOREIGN_LOWER_CODE (both already exist), return "foreign", whatever follows.
+ * The same-line limit is for that word test only. For every check below, skip one whitespace
+ * character of ANY kind (/\s/, "\n" included) from `end`, so "22.50\nEUR" and "22.50\n€" are
+ * "foreign".
  * Else the marker may touch the number or be one whitespace character (/\s/) away. It is:
  * - the whole run of ASCII letters "USD": "usd"; one of FOREIGN_CODES: "foreign" (look at no more
  *   than 4 letters; as a code, "EURX" is nothing);
@@ -276,59 +279,63 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
     }
   }
 
-  // If we skipped whitespace, check what's at the new position
-  const ch = slice.charAt(j);
+  // For symbol, "$", and code checks: skip any whitespace (including \n) from the start
+  let k = 0;
+  if (k < slice.length && /\s/.test(slice.charAt(k))) {
+    k += 1;
+  }
+  const ch = slice.charAt(k);
 
   // Helper to check if a digit follows the marker on the same line
   const hasDigitAfter = (pos: number): boolean => {
-    let k = pos;
+    let m = pos;
     // Skip one whitespace character other than \n or \r
-    if (k < slice.length && /[^\S\r\n]/.test(slice.charAt(k))) k += 1;
+    if (m < slice.length && /[^\S\r\n]/.test(slice.charAt(m))) m += 1;
     // Skip one minus
-    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
+    if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
     // Check for digit
-    if (k < slice.length && /\d/.test(slice.charAt(k))) return true;
+    if (m < slice.length && /\d/.test(slice.charAt(m))) return true;
     return false;
   };
 
   // Check for currency symbol other than "$"
   if (ch !== '$' && /\p{Sc}/u.test(ch)) {
-    if (hasDigitAfter(j + 1)) return null;
+    if (hasDigitAfter(k + 1)) return null;
     return 'foreign';
   }
 
   // Check for "$"
   if (ch === '$') {
-    if (hasDigitAfter(j + 1)) return null;
+    if (hasDigitAfter(k + 1)) return null;
     return null;
   }
 
   // Check for letters (USD or FOREIGN_CODES or FOREIGN_DOLLAR_PREFIXES + "$")
   if (/[A-Za-z]/.test(ch)) {
     // Look at no more than 4 letters
-    let k = j;
-    while (k < slice.length && k < j + 4 && /[A-Za-z]/.test(slice.charAt(k))) {
-      k += 1;
+    let m = k;
+    while (m < slice.length && m < k + 4 && /[A-Za-z]/.test(slice.charAt(m))) {
+      m += 1;
     }
-    const letters = slice.slice(j, k);
+    const letters = slice.slice(k, m);
 
     // Check for FOREIGN_DOLLAR_PREFIXES followed by "$"
-    if (FOREIGN_DOLLAR_PREFIXES.includes(letters) && k < slice.length && slice.charAt(k) === '$') {
-      if (hasDigitAfter(k + 1)) return null;
+    if (FOREIGN_DOLLAR_PREFIXES.includes(letters) && m < slice.length && slice.charAt(m) === '$') {
+      if (hasDigitAfter(m + 1)) return null;
       return 'foreign';
     }
 
     // Check for "USD" or FOREIGN_CODES
     if (letters === 'USD') {
       // Check if the whitespace before USD is a line break
-      if (j > 0 && (slice.charAt(j - 1) === '\n' || slice.charAt(j - 1) === '\r')) {
+      if (k > 0 && (slice.charAt(k - 1) === '\n' || slice.charAt(k - 1) === '\r')) {
         return null;
       }
-      if (hasDigitAfter(k)) return null;
+      if (hasDigitAfter(m)) return null;
       return 'usd';
     }
     if (FOREIGN_CODES.includes(letters)) {
-      if (hasDigitAfter(k)) return null;
+      if (hasDigitAfter(m)) return null;
       return 'foreign';
     }
 
