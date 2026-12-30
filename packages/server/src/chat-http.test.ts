@@ -16,7 +16,7 @@ const STATE: ChatState = { agent: "claude", status: "working", messages: [{ role
 const chat = {
   state: vi.fn(() => STATE),
   select: vi.fn((_agent: string) => STATE),
-  send: vi.fn((_text: string) => STATE),
+  send: vi.fn((_text: string, _agent: string) => STATE),
   stop: vi.fn(() => STATE),
   reset: vi.fn(async () => STATE),
   close: vi.fn(async () => {}),
@@ -66,7 +66,7 @@ const post = (path: string, body: unknown, options = {}) =>
 
 const ROUTES = [
   ["GET", "/api/chat", undefined],
-  ["POST", "/api/chat/send", { text: "hi" }],
+  ["POST", "/api/chat/send", { text: "hi", agent: "claude" }],
   ["POST", "/api/chat/stop", {}],
   ["POST", "/api/chat/new", {}],
   ["POST", "/api/chat/agent", { agent: "gemini" }],
@@ -120,8 +120,8 @@ describe.each(ROUTES)("%s %s", (method, path, body) => {
 
 describe("chat bodies and errors", () => {
   it("passes the trimmed text to send", async () => {
-    await post("/api/chat/send", { text: "  hi  " });
-    expect(chat.send).toHaveBeenCalledWith("hi");
+    await post("/api/chat/send", { text: "  hi  ", agent: "gemini" });
+    expect(chat.send).toHaveBeenCalledWith("hi", "gemini");
   });
 
   it.each([
@@ -130,7 +130,7 @@ describe("chat bodies and errors", () => {
     ['{"text":""}', "Invalid input: text"],
     ['{"text":7}', "Invalid input: text"],
     [JSON.stringify({ text: "S".repeat(4001) }), "Invalid input: text"],
-    ['{"text":"a","SECRET":1}', "Invalid input"],
+    ['{"text":"a","agent":"claude","SECRET":1}', "Invalid input"],
   ])("answers 400 to %s without echoing it", async (body, message) => {
     const reply = await post("/api/chat/send", body);
     expect(reply.status).toBe(400);
@@ -151,7 +151,7 @@ describe("chat bodies and errors", () => {
 
   it("answers 409 with the chat's message", async () => {
     chat.send.mockImplementationOnce(() => { throw new ChatError("busy now", 409); });
-    const reply = await post("/api/chat/send", { text: "hi" });
+    const reply = await post("/api/chat/send", { text: "hi", agent: "claude" });
     expect(reply.status).toBe(409);
     expect(reply.body).toBe("busy now");
     expect(reply.headers["content-type"]).toBe("text/plain; charset=utf-8");
@@ -206,5 +206,13 @@ describe("POST /api/chat/agent (020 AC11)", () => {
       expect((await post("/api/chat/agent", { agent: "gemini" }, { token })).status).toBe(401);
     }
     nothingCalled();
+  });
+});
+
+describe("POST /api/chat/send names the agent (020)", () => {
+  it.each([{ text: "hi" }, { text: "hi", agent: "codex" }, { text: "hi", agent: null }])("refuses %j", async (body) => {
+    const reply = await post("/api/chat/send", body);
+    expect([reply.status, reply.body]).toEqual([400, "Invalid input: agent"]);
+    expect(chat.send).not.toHaveBeenCalled();
   });
 });

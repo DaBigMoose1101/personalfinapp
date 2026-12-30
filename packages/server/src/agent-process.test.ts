@@ -262,9 +262,21 @@ describe("guardInput (AC4)", () => {
     ["  /remote-control", "Message:   /remote-control"],
     ["\n\t/clear", "Message: \n\t/clear"],
     ["1/2 of it", "1/2 of it"],
+    ["$50 on food?", "$50 on food?"],
     ["", ""],
-  ])("turns %j into %j", (input, output) => {
-    expect(guardInput(input)).toBe(output);
+  ])("turns %j into %j for Claude", (input, output) => {
+    expect(guardInput(input, AGENT_PROFILES.claude.commandPrefixes)).toBe(output);
+  });
+
+  it.each([
+    ["$about", "Message: $about"],
+    ["  $about", "Message:   $about"],
+    ["\n$x", "Message: \n$x"],
+    ["\u00a0\ufeff$x", "Message: \u00a0\ufeff$x"],
+    ["/clear", "Message: /clear"],
+    ["cost $5 @x", "cost $5 @ x"],
+  ])("turns %j into %j for Gemini", (input, output) => {
+    expect(guardInput(input, AGENT_PROFILES.gemini.commandPrefixes)).toBe(output);
   });
 });
 

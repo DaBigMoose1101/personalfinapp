@@ -121,23 +121,25 @@ export function decidePermission(
 }
 // FACTORY:END decide-permission
 
+// FACTORY:BEGIN guard-input
 /**
- * The user's text as it is safe to give Claude, which otherwise acts on some of it itself:
- * 1. Claude attaches a file for "@<path>". So a space is inserted after every "@" that is not
+ * The user's text as it is safe to give an agent, which otherwise acts on some of it itself:
+ * 1. A program may attach a file for "@<path>". So a space is inserted after every "@" that is not
  *    directly preceded by an ASCII letter or digit (judged on the original text):
  *    text.replace(/(?<![A-Za-z0-9])@/g, "@ "). "a@b.com" stays; "@x" becomes "@ x",
  *    "@@x" becomes "@ @ x", '@"x"' becomes '@ "x"'.
- * 2. Claude and the adapter run "/..." as commands (/plugin, /remote-control), even after
- *    leading spaces. So if the result, after trimStart(), starts with "/", return
- *    "Message: " + result.
+ * 2. A program runs some messages as commands, even after leading whitespace: `commandPrefixes`
+ *    (the profile's) says how they start. So if the result of 1, after trimStart(), starts with one
+ *    of them, return "Message: " + result.
  */
-export function guardInput(text: string): string {
+export function guardInput(text: string, commandPrefixes: readonly string[]): string {
   let result = text.replace(/(?<![A-Za-z0-9])@/g, "@ ");
   if (result.trimStart().startsWith("/")) {
     result = "Message: " + result;
   }
   return result;
 }
+// FACTORY:END guard-input
 
 /**
  * Settles as `promise` does, but rejects with new Error("timed out") if it has not settled
@@ -435,7 +437,7 @@ async function openSession(
  *
  * The AgentProcess:
  * - prompt(text): request acp.methods.agent.session.prompt, { sessionId, prompt: [{ type:
- *   "text", text: guardInput(text) }] } and resolve to the reply's stopReason. A rejection
+ *   "text", text: guardInput(text, profile.commandPrefixes) }] } and resolve to the reply's stopReason. A rejection
  *   becomes toChatError(error, id). (The request also rejects when the child dies.)
  * - cancel(): connection.agent.notify(acp.methods.agent.session.cancel, { sessionId }); failures
  *   are ignored.
@@ -509,7 +511,7 @@ export async function startAgent(id: ChatAgentId, options: StartOptions): Promis
         try {
           const result = await connection.agent.request(acp.methods.agent.session.prompt, {
             sessionId,
-            prompt: [{ type: "text", text: guardInput(text) }],
+            prompt: [{ type: "text", text: guardInput(text, profile.commandPrefixes) }],
           });
           return result.stopReason;
         } catch (error) {

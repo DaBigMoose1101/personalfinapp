@@ -70,9 +70,11 @@ export const proposalIdInput = z.strictObject({ id: z.uuid() });
 export const removeRuleInput = z.strictObject({ merchant });
 
 /** What the dashboard chat's requests carry. */
-export const chatSendInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_CHAT_TEXT) });
+const chatAgentId = z.enum(CHAT_AGENTS.map((a) => a.id) as [ChatAgentId, ...ChatAgentId[]]);
+/** `agent` is the one the sender's screen names, so a message never goes to another provider. */
+export const chatSendInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_CHAT_TEXT), agent: chatAgentId });
 export const chatEmptyInput = z.strictObject({});
-export const chatAgentInput = z.strictObject({ agent: z.enum(CHAT_AGENTS.map((a) => a.id) as [ChatAgentId, ...ChatAgentId[]]) });
+export const chatAgentInput = z.strictObject({ agent: chatAgentId });
 
 const chartId = z.uuid().describe("A chart id from list_charts");
 

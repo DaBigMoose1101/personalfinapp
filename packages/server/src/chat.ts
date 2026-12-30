@@ -33,7 +33,7 @@ export type StartAgent = (agent: ChatAgentId, events: ChatEvents) => Promise<Age
 export type Chat = {
   state(): ChatState;
   select(agent: ChatAgentId): ChatState;
-  send(text: string): ChatState;
+  send(text: string, agent: ChatAgentId): ChatState;
   stop(): ChatState;
   reset(): Promise<ChatState>;
   close(): Promise<void>;
@@ -42,6 +42,8 @@ export type Chat = {
 export const CLOSED = "The app is closing.";
 /** The refusal of select() while there is a conversation. */
 export const AGENT_LOCKED = "Start a new chat to change the agent.";
+/** The refusal of send() from a screen that names another agent than the chosen one. */
+export const AGENT_CHANGED = "Not sent: the agent was changed elsewhere. Check which agent is shown, then send again.";
 
 /** The messages that name the agent. */
 export type AgentMessages = {
@@ -269,16 +271,19 @@ class ChatSession implements Chat {
     }
   }
 
+  // FACTORY:BEGIN chat-send
   /**
-   * Takes a message and returns at once with this.state(). In order:
+   * Takes a message for `agent`, the one the sender was shown, and returns at once with
+   * this.state(). In order:
    * - this.closed: throw new ChatError(CLOSED, 409);
+   * - agent !== this.agent: throw new ChatError(AGENT_CHANGED, 409), changing nothing;
    * - this.turn is not null: throw new ChatError(BUSY, 409), changing nothing;
    * - this.error = null; this.addMessage({ role: "user", text });
    * - this.slot ??= this.newSlot() (the agent starts on the first message and is reused);
    * - this.turn = { slot: this.slot, prompted: false, stopped: false, timer: undefined };
    * - void this.runTurn(this.turn, text); return this.state() (status "working").
    */
-  send(text: string): ChatState {
+  send(text: string, agent: ChatAgentId): ChatState {
     if (this.closed) {
       throw new ChatError(CLOSED, 409);
     }
@@ -294,6 +299,7 @@ class ChatSession implements Chat {
     void this.runTurn(this.turn, text);
     return this.state();
   }
+  // FACTORY:END chat-send
 
   // FACTORY:BEGIN select
   /**

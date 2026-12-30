@@ -216,10 +216,13 @@ describe.each(CHAT_AGENTS.map((a) => [a.id] as const))("the real %s agent", SLOW
 
   it("gives commands to the model as text, without running them", async () => {
     const agent = await start();
-    for (const text of ["/plugin list", "  /remote-control", "/clear"]) {
+    const dollar = id === "gemini" ? ["$about", "  $memory show", "$extensions list", "\n$init"] : [];
+    for (const text of ["/plugin list", "  /remote-control", "/clear", ...dollar]) {
       await expect(agent.prompt(text)).resolves.toBe("end_turn");
-      expect(sent()).toContain(`Message: ${text.startsWith(" ") ? "  /remote-control" : text}`);
+      // As it appears inside the request's JSON.
+      expect(sent()).toContain(JSON.stringify(`Message: ${text}`).slice(1, -1));
     }
+    expect(texts.join("")).toBe("finished".repeat(3 + dollar.length));
   });
 
   if (id === "claude") it("ignores the user's Claude settings, and reads agent/AGENTS.md (AC5)", async () => {
@@ -505,7 +508,7 @@ describe.each(CHAT_AGENTS.map((a) => [a.id] as const))("the real %s agent", SLOW
       });
       expect(chosen.status).toBe(200);
       const reply = await fetch(`http://127.0.0.1:${port}/api/chat/send`, {
-        method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ text: "hi" }),
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ agent: id, text: "hi" }),
       });
       expect(reply.status).toBe(200);
       await until(() => api.requests.length > 0, 30_000);

@@ -1,4 +1,4 @@
-// The "Ask Claude" section: the conversation and the message box.
+// The chat section ("Ask Claude" or "Ask Gemini"): the conversation and the message box.
 import type { AgentToolName } from "@finapp/shared/agent-tools";
 import { CHAT_AGENTS, MAX_CHAT_TEXT, type ChatAgentId, type ChatMessage } from "@finapp/shared/chat";
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
@@ -161,7 +161,7 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
     e.preventDefault();
     if (working || text.trim() === "") return;
     const sentText = text;
-    const ok = await send(text);
+    const ok = await send(text, agent);
     if (ok) {
       setText((current) => (current === sentText ? "" : current));
     }

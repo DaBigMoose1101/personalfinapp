@@ -21,7 +21,7 @@ export const CHAT_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
  * - a POST path: JSON.parse(text) fails: 400 "Invalid input". Then
  *   "/api/chat/send": chatSendInput.safeParse; failure: 400 "Invalid input: <first issue's path
  *   joined with '.'>", or "Invalid input" if that path is empty; never include a value, an
- *   unknown key or the zod message. Success: chat.send(data.text).
+ *   unknown key or the zod message. Success: chat.send(data.text, data.agent).
  *   "/api/chat/stop" and "/api/chat/new": chatEmptyInput.safeParse, failure as above; success:
  *   chat.stop(), or await chat.reset().
  *   "/api/chat/agent": chatAgentInput.safeParse; ANY failure (bad value, missing or extra key, not

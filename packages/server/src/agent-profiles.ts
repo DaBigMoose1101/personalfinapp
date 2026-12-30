@@ -39,6 +39,8 @@ export type AgentProfile = {
   sessionMeta?(instructions: string): Record<string, unknown>;
   /** The ACP session mode to set. */
   mode: string;
+  /** What a message must not start with: the program would run it as a command. */
+  commandPrefixes: readonly string[];
   /** What this agent puts before the name of each of the app's tools. */
   toolPrefix: string;
   /** True if the program's own settings already allow the app's tools, so it never needs to ask. */
@@ -218,6 +220,7 @@ export const AGENT_PROFILES: Readonly<Record<ChatAgentId, AgentProfile>> = {
     args: () => [],
     sessionMeta: claudeSessionMeta,
     mode: "default",
+    commandPrefixes: ["/"],
     toolPrefix: `mcp__${SERVER_NAME}__`,
     preApproved: false,
     toolName: (call) => toolNameFromMeta(call._meta),
@@ -240,6 +243,8 @@ export const AGENT_PROFILES: Readonly<Record<ChatAgentId, AgentProfile>> = {
     args: (dir) => ["--acp", "--policy", join(dir, "home", "policy.toml")],
     files: geminiFiles,
     mode: "default",
+    // Gemini CLI also runs "$..." as a command.
+    commandPrefixes: ["/", "$"],
     toolPrefix: GEMINI_PREFIX,
     preApproved: true,
     toolName: (call) => geminiToolName(call),
