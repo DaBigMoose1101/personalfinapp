@@ -41,9 +41,9 @@ afterEach(async () => {
 type Result = { content: { text: string }[]; isError?: boolean };
 
 describe("export_data", () => {
-  it("is one of exactly twenty-four tools, hinted as saving", async () => {
+  it("is one of exactly twenty-five tools, hinted as saving", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(25);
     expect(tools.map((t) => t.name).sort()).toEqual([...AGENT_TOOL_NAMES].sort());
     const tool = tools.find((t) => t.name === "export_data")!;
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true });

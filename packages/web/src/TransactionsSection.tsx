@@ -1,5 +1,6 @@
 import { CATEGORIES } from "@finapp/shared/categories";
 import { formatCents } from "@finapp/shared/money";
+import { EMAIL_ACCOUNT_ID } from "@finapp/shared/receipts";
 import type { OverviewTransaction } from "@finapp/shared/overview";
 import type { Account, Category } from "@finapp/shared/schemas";
 import { useState, type ReactElement } from "react";
@@ -65,6 +66,86 @@ function CategorySelect({
 }
 
 /**
+ * What a transaction's email receipt adds under its name. null when transaction.receipt is null.
+ * Otherwise a <div className="receipt-note"> with a <p> and a <button type="button">, where
+ * receipt = transaction.receipt:
+ * - bank transaction (accountId is not EMAIL_ACCOUNT_ID): <p> is the one string
+ *   `Receipt: <merchant>, <formatDay(date)>, "<subject>"`; the button's text is "Not this receipt",
+ *   its aria-label `Not this receipt: <merchant>, <formatDay(receipt.date)>`, and a click calls
+ *   onChange("/api/receipts/unmatch", { id: receipt.id });
+ * - email expense (accountId is EMAIL_ACCOUNT_ID): <p> is `From the email "<subject>"`; the button's
+ *   text is "Remove", its aria-label `Remove expense: <merchant>, <formatDay(receipt.date)>`, and
+ *   a click does not remove (removing is permanent): it asks. While asking, that button is replaced
+ *   by <p>Remove this expense? That email can't be submitted again.</p>, a "Remove" button
+ *   (aria-label `Confirm removing expense: ...`) which calls onChange("/api/receipts/reject",
+ *   { id: receipt.id }) and stops asking, and a "Cancel" button (autoFocus, aria-label `Cancel
+ *   removing expense: ...`) which stops asking and gives the focus back to "Remove".
+ * While `saving` the button has aria-disabled="true" (never the disabled attribute) and clicks do
+ * nothing. All email text is React text.
+ */
+function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewTransaction; saving: boolean; onChange: Change }): ReactElement | null {
+  const [asking, setAsking] = useState(false);
+  const [cancelled, setCancelled] = useState(false);
+  const receipt = transaction.receipt;
+  if (receipt === null) return null;
+
+  const isEmailExpense = transaction.accountId === EMAIL_ACCOUNT_ID;
+  const { merchant, date: receiptDate, subject, id: receiptId } = receipt;
+
+  const handleClick = () => {
+    if (saving) return;
+    if (isEmailExpense) {
+      setAsking(true);
+    } else {
+      onChange("/api/receipts/unmatch", { id: receiptId });
+    }
+  };
+
+  return (
+    <div className="receipt-note">
+      <p>
+        {isEmailExpense
+          ? `From the email "${subject}"`
+          : `Receipt: ${merchant}, ${formatDay(receiptDate)}, "${subject}"`}
+      </p>
+      {isEmailExpense && asking ? (
+        <>
+          <p>Remove this expense? That email can't be submitted again.</p>
+          <button
+            type="button"
+            onClick={() => {
+              if (!saving) {
+                onChange("/api/receipts/reject", { id: receiptId });
+                setAsking(false);
+              }
+            }}
+            aria-disabled={saving ? "true" : undefined}
+            aria-label={`Confirm removing expense: ${merchant}, ${formatDay(receiptDate)}`}
+          >
+            Remove
+          </button>
+          <button type="button" autoFocus onClick={() => { setCancelled(true); setAsking(false); }} aria-label={`Cancel removing expense: ${merchant}, ${formatDay(receiptDate)}`}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          onClick={handleClick}
+          autoFocus={cancelled}
+          aria-disabled={saving ? "true" : undefined}
+          aria-label={isEmailExpense
+            ? `Remove expense: ${merchant}, ${formatDay(receiptDate)}`
+            : `Not this receipt: ${merchant}, ${formatDay(receiptDate)}`}
+        >
+          {isEmailExpense ? "Remove" : "Not this receipt"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
  * The table of the given transactions, all of them, in order:
  * <div className="table-scroll" tabIndex={0}>
  *   <table aria-label="Transactions">
@@ -74,9 +155,10 @@ function CategorySelect({
  *     - formatDay(date), className "date"
  *     - merchant; if null, description; if that is "" too, "No description". For a pending
  *       transaction it is followed by <span className="pending">Pending</span> (preceded by a
- *       space text, {" "})
+ *       space text, {" "}), then <ReceiptNote transaction saving onChange>
  *     - <CategorySelect transaction categories saving onChange>
- *     - the name of the account whose id is accountId, or "Unknown account"
+ *     - the name of the account whose id is accountId ("Email receipt" for EMAIL_ACCOUNT_ID), or
+ *       "Unknown account"
  *     - formatCents(amountCents), className "amount"
  * All text is rendered as React text (never dangerouslySetInnerHTML). No inline styles.
  */
@@ -94,6 +176,7 @@ function TransactionTable({
   onChange: Change;
 }): ReactElement {
   const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
+  accountMap.set(EMAIL_ACCOUNT_ID, "Email receipt");
 
   return (
     <div className="table-scroll" tabIndex={0}>
@@ -118,6 +201,7 @@ function TransactionTable({
                 <td>
                   {descriptionText}
                   {tx.pending && <span className="pending">{" "}Pending</span>}
+                  <ReceiptNote transaction={tx} saving={saving} onChange={onChange} />
                 </td>
                 <td>
                   <CategorySelect transaction={tx} categories={categories} saving={saving} onChange={onChange} />

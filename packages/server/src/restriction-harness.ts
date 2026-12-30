@@ -77,6 +77,8 @@ const claude: Harness = {
     calls.push(call("t_sign_in", "mcp__personalfinapp__request_bank_sign_in", { bankId: "item-1" }));
     calls.push(call("t_connect_email", "mcp__personalfinapp__connect_email_inbox", { provider: "gmail", address: "a@b.example", password: "x" }));
     calls.push(call("t_remove_email", "mcp__personalfinapp__remove_email_inbox", { inboxId: "00000000-0000-4000-8000-000000000001" }));
+    calls.push(call("t_approve_receipt", "mcp__personalfinapp__approve_receipt", { id: "00000000-0000-4000-8000-000000000001" }));
+    calls.push(call("t_reject_receipt", "mcp__personalfinapp__reject_receipt", { id: "00000000-0000-4000-8000-000000000001" }));
     return calls;
   },
   refusal: /No such tool available/,
@@ -150,6 +152,8 @@ const gemini: Harness = {
     calls.push(call("t_sign_in", "mcp_personalfinapp_request_bank_sign_in", { bankId: "item-1" }));
     calls.push(call("t_connect_email", "mcp_personalfinapp_connect_email_inbox", { provider: "gmail", address: "a@b.example", password: "x" }));
     calls.push(call("t_remove_email", "mcp_personalfinapp_remove_email_inbox", { inboxId: "00000000-0000-4000-8000-000000000001" }));
+    calls.push(call("t_approve_receipt", "mcp_personalfinapp_approve_receipt", { id: "00000000-0000-4000-8000-000000000001" }));
+    calls.push(call("t_reject_receipt", "mcp_personalfinapp_reject_receipt", { id: "00000000-0000-4000-8000-000000000001" }));
     return calls;
   },
   refusal: /not found|denied by policy/,

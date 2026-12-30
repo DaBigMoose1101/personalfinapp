@@ -30,7 +30,8 @@ Data is kept outside the project, in `~/.local/share/personalfinapp`. Set `FINAP
 an absolute path to use another directory. `npm run sample-data` writes to the `sample` folder
 inside it; each run replaces the sample accounts, liabilities, labels, rules, categories and
 transaction months, clears your budgets and goals, the extra payment and terms you entered for
-debt payoff (`debt-inputs.json`) and suggestions waiting for approval, and removes your charts and metrics.
+debt payoff (`debt-inputs.json`) and suggestions waiting for approval, empties the email receipts,
+and removes your charts and metrics.
 
 ### Try the bank connection with Plaid's sandbox
 
@@ -136,7 +137,7 @@ The app refuses to use the items or slots file if other users can read it.
 ### Let the agent search your receipt email
 
 You can connect an email inbox so that your agent can search it and read its messages, to find
-receipts. It can't record expenses from them yet. Gmail, iCloud, Yahoo and Fastmail work.
+receipts and submit them to the app (see "Receipts" below). Gmail, iCloud, Yahoo and Fastmail work.
 Outlook and Hotmail don't, and there is no "Sign in with Google".
 
 **Use a separate address that only receipts go to, not your personal inbox.** The agent can read
@@ -206,9 +207,50 @@ forward receipts automatically.
 Ask the agent in a terminal, or in the dashboard chat, which appears only once there is at least
 one account (connected or imported).
 
-Up to 5 inboxes can be connected, and each data set (sandbox, production) has its own. Nothing of
-the mail is saved. Connecting an address again replaces its password.
+Up to 5 inboxes can be connected, and each data set (sandbox, production) has its own. Connecting
+an address again replaces its password. Of the mail, only what a submitted receipt needs is saved
+(below); no message body is.
 An agent you start yourself in a terminal may keep its own transcript, with the mail it read in it.
+
+#### Receipts
+
+Ask your agent to find receipts in the inbox. It submits each one with a merchant, an amount and a
+date, and the app checks it: the amount must be written in the email, clearly in US dollars and
+not as a refund; the date can't be in the future or before your bank data starts; and the same
+email is only taken once. Then:
+
+- If exactly one transaction has that exact amount, dated from 5 days before to 10 days after the
+  receipt, the receipt is attached to it. "Not this receipt" in the transaction list undoes that.
+- If several do, you pick one under "Receipts to review", or say "None of these".
+- If none does, it is suggested as an expense. It counts nowhere until you approve it, and you can
+  edit it first. A matching transaction that arrives later takes its place, keeping your label, so
+  the purchase isn't counted twice.
+
+"Reject" and "Remove" are permanent: that email can't be submitted again.
+
+Its limits:
+
+- The merchant is not compared, because bank names often differ, so a match can be wrong. A
+  different amount, such as a tip added later, is not matched.
+- A bill paid more than 5 days before or 10 days after the receipt's date isn't matched, so an
+  approved one can count twice until you press "Remove".
+- Each transaction takes one receipt, and each email gives one expense: the total charged, without
+  line items. Attachments can't be read.
+- Refunds are recognized by their wording, and an unclear currency is refused even if it was in US
+  dollars.
+- The `$` or `USD` must be written directly with the amount, on the same line, as in `$45.00` or
+  `45.00 USD`. `Total 45.00`, `45.00 $`, `USD: 45.00` and `USD` on the line above are refused.
+- A bare `$` in an email that names no other currency is taken as US dollars. Unlisted currency
+  words and unusual line separators can be missed, so check the currency before you approve.
+- Grouped thousands can be misread: `1 234.56 USD` and `1'234.56 USD` are read as 234.56, and
+  `$1'234.56` as 1.
+- A forecast, spending limit, cost cuts and debt payoff ignore an approved expense dated outside
+  your bank data.
+- Email expenses belong to no account and change no balance.
+
+At most 100 receipts wait at once. The app saves each one's merchant, amount and date with the
+email's subject and arrival time, never its body, in `email-receipts.json` in the data folder.
+Removing an inbox keeps them.
 
 #### Removing access
 
@@ -411,7 +453,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 ### Chat in the dashboard
 
 Pick an agent, type a question under "Ask Claude" (or "Ask Gemini") and it answers there. The
-app starts the agent itself, on your first message, with only the app's twenty-four tools (listed
+app starts the agent itself, on your first message, with only the app's twenty-five tools (listed
 below): it has no shell, can't read or write files, and can't use the web. Press Enter to send and
 Shift+Enter for a new line. "Stop" ends an answer, and "New chat" starts over.
 
@@ -455,7 +497,7 @@ the new name appears.
 
 ### Ask an agent about your finances
 
-The app has an MCP server with twenty-four tools. Sixteen only read: the categories and your earlier
+The app has an MCP server with twenty-five tools. Sixteen only read: the categories and your earlier
 choices, account balances, transactions, monthly cash flow, where money comes from and
 goes, your saved charts (`list_charts`), and your budgets and goals with the suggestions still
 waiting (`get_plans`), the recurring income and bills with a cash forecast (`get_forecast`), the spending limit
@@ -463,7 +505,7 @@ for the rest of the calendar month (`get_spending_limit`), the two debt payoff p
 where you could cut costs (`get_cost_cuts`), your metrics with the suggestions still waiting (`get_metrics`), and which connected banks need a
 new sign-in, as of the last sync (`get_bank_connections`), and your connected email inboxes
 (`get_email_inboxes`), a search of one (`search_email`) and the text of one message (`read_email`).
-Eight act:
+Nine act:
 
 - `label_transactions` sets categories. They apply at once, but never replace your own choice
   or an approved rule.
@@ -472,6 +514,8 @@ Eight act:
 - `propose_budget` and `propose_goal` suggest a monthly budget or a savings goal. Each does
   nothing until you approve it in the dashboard.
 - `propose_metric` suggests a metric. It does nothing until you approve it in the dashboard.
+- `submit_receipt` submits one receipt found in email. The app attaches it to a transaction, asks
+  you which one, or suggests an expense that counts only once you approve it (see "Receipts").
 - `save_chart` creates a chart, or replaces one. It appears at once.
 - `remove_chart` removes a chart. The agent is told to do so only when you ask.
 - `export_data` writes one data set to a CSV or Excel file in the `exports` folder. The agent is

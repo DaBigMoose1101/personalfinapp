@@ -16,13 +16,13 @@ const chart = (id: string, title: string): OverviewChart => ({
 });
 
 const overview = (revision: number, charts: OverviewChart[] = []): Overview => ({
-  dataSet: "sample", exportsDir: "/data/sample/exports",
+  dataSet: "sample", receiptSuggestions: [], receiptChoices: [], exportsDir: "/data/sample/exports",
   revision,
   charts,
   accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   transactions: [{
     id: "t1", accountId: "chk", date: "2026-12-01", amountCents: -100, description: "SHOP", merchant: "Shop",
-    pending: false, pendingTransactionId: null, category: "dining",
+    pending: false, pendingTransactionId: null, receipt: null, category: "dining",
   }],
   categories: [],
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 100, netCents: -100 }],

@@ -17,11 +17,11 @@ const OLD = "22222222-2222-4222-8222-222222222222";
 const imported: Account = { id: "import-account-x", name: "Card", institution: "Credit Union", type: "credit", balanceCents: -100, creditLimitCents: null };
 const sample: Account = { id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null };
 const tx = (id: string, accountId: string, date: string, amountCents: number): OverviewTransaction => ({
-  id, accountId, date, amountCents, description: "OLD", merchant: "Old", pending: false, pendingTransactionId: null, category: null,
+  id, accountId, date, amountCents, description: "OLD", merchant: "Old", pending: false, pendingTransactionId: null, receipt: null, category: null,
 });
 
 const EMPTY: Overview = {
-  dataSet: "sample", exportsDir: "/data/sample/exports", revision: 1, charts: [], accounts: [], transactions: [], categories: [],
+  dataSet: "sample", receiptSuggestions: [], receiptChoices: [], exportsDir: "/data/sample/exports", revision: 1, charts: [], accounts: [], transactions: [], categories: [],
   cashFlow: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [],
   forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null },
   metrics: [], metricProposals: [], costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] },

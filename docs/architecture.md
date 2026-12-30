@@ -27,7 +27,7 @@ Email provider ◄── local server (IMAP over TLS, read-only)
 | Charts | Tools save chart specs as JSON; React draws them. Agents never write UI code |
 | Agent changes | Labels and charts apply directly. Budgets, goals and metrics are proposals the user approves |
 | Sync | At launch, plus a Sync button |
-| Email | Read-only IMAP with app passwords, for receipt inboxes; nothing of the mail is stored |
+| Email | Read-only IMAP with app passwords, for receipt inboxes; no message body is stored; a submitted receipt keeps its subject and arrival time |
 | Scope | One user, USD, US banks: checking, savings, credit cards, loans. No investments yet |
 
 ## Parts
@@ -60,6 +60,7 @@ agent-session.json                # while the app runs: its port and the agent's
   rules.json                      # merchant → category
   categories.json                 # the user's own categories, in the order created
   budgets.json  goals.json
+  email-receipts.json             # receipts the agent submitted from email
   debt-inputs.json                # extra payment and missing debt terms the user typed
   metrics/<id>.json               # metric definitions
   charts/<id>.json                # chart specs
@@ -141,6 +142,20 @@ readable only by the user, so the MCP server can find the running app. Its token
   run as a formula gets a leading `'`; Excel text is stored as inline strings, so no formula is
   ever written. `npm run sample-data` leaves `exports/` alone.
 
+- `email-receipts.json` is a list, in submission order, of `{ "id", "inboxId", "messageId",
+  "fingerprint", "subject", "receivedAt", "merchant", "amountCents", "date", "mentionsRefund",
+  "status": "open" | "approved" | "attached" | "rejected", "transactionId", "declinedIds" }`.
+  `fingerprint` is the sha256 of the raw arrival time, sender, subject and body, so the same email is
+  refused again even from a reconnected inbox. The body is not stored.
+- **Storage decision:** approved receipts are not written to `transactions/`, which only syncs and
+  imports change. Reading adds them as transactions `email-expense-<id>` of the account
+  `email-receipts`, so labels, rules and reports include them; code that writes bank files reads
+  without them. An attached receipt adds only details to its bank transaction. A settling step, run
+  after every receipt change, sync and import, matches receipts (the same amount, from 5 days before
+  to 10 days after), follows pending to posted and moves labels. Reports that treat the newest
+  transaction as today (forecast, spending limit, cost cuts, debt payoff) leave out expenses outside
+  the bank data's dates.
+
 ## Agent tools
 
 | Kind | Examples |
@@ -149,6 +164,7 @@ readable only by the user, so the MCP server can find the running app. Its token
 | Apply directly | label transactions, save or remove a chart |
 | Propose | budget, goal, labeling rule, metric |
 | Export | write CSV or Excel to an exports folder |
+| Receipts | submit one receipt from email (`submit_receipt`); no tool approves, rejects, picks or unmatches |
 | Banks | how fresh the stored data is and which banks need a new sign-in (`get_bank_connections`), from memory, with no Plaid call |
 | Email | list the connected inboxes, search one, read one message (`get_email_inboxes`, `search_email`, `read_email`), all read-only |
 
@@ -199,10 +215,10 @@ Claude:
 - The process is `node` running the installed adapter, in `agent/`.
 - The session has no built-in tools, project settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
-- Permission requests are allowed only once each, and only for the twenty-four tool names (`get_categories`, `get_accounts`,
+- Permission requests are allowed only once each, and only for the twenty-five tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
   `propose_merchant_rule`, `list_charts`, `save_chart`, `remove_chart`, `propose_budget`,
-  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`, `get_email_inboxes`, `search_email`, `read_email`), read from
+  `propose_goal`, `get_plans`, `get_forecast`, `get_spending_limit`, `get_debt_payoff`, `get_cost_cuts`, `propose_metric`, `get_metrics`, `export_data`, `get_bank_connections`, `get_email_inboxes`, `search_email`, `read_email`, `submit_receipt`), read from
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
@@ -354,6 +370,14 @@ Both implement the interface in `mail-source.ts`, whose results are raw and are 
 | `GET /api/agent/email-inboxes` | agent | none | `{ sample, setup, inboxes: [{ inboxId, name, status, checkedAt }] }` |
 | `GET /api/agent/search-email` | agent | `inboxId, text?, sender?, from?, to?, limit?, offset?` | `{ total, nextOffset, messages }` |
 | `GET /api/agent/read-email` | agent | `inboxId, messageId` | one message |
+| `POST /api/agent/submit-receipt` | agent | `{ inboxId, messageId, merchant, amount, date }` | `{ result, mentionsRefund, possibleDuplicate }` |
+| `POST /api/receipts/approve` | dashboard | `{ id, merchant, amount, date }` | overview |
+| `POST /api/receipts/reject`, `/unmatch` | dashboard | `{ id }` | overview |
+| `POST /api/receipts/attach` | dashboard | `{ id, transactionId }` | overview |
+
+Each `search_email` message says `submitted`. `shared/src/receipt-check.ts` checks amount,
+currency and refund wording on the cleaned text; `shared/src/receipts.ts` matches and settles;
+`server/src/receipts.ts` makes the changes; `web/src/ReceiptsSection.tsx` is "Receipts to review".
 
 The hosts are fixed (`imap.gmail.com`, `imap.mail.me.com`, `imap.mail.yahoo.com`,
 `imap.fastmail.com`, port 993, TLS from the first byte, certificate checked); no request or
@@ -464,7 +488,8 @@ how this and the rules below were checked.
    needs a per-launch token. The agent's token can read, set labels, suggest rules, budgets, goals
    and metrics, save and remove charts, and write exports. It can't add, approve, reject or remove metrics,
    approve or reject other proposals, remove budgets or goals, change the debt payoff inputs, connect, sync or sign in to banks, connect, check or remove email inboxes, or change settings. With email it can
-   only list, search and read.
+   only list, search, read and submit a receipt; it can't approve, reject, attach or unmatch one, and
+   a submitted receipt counts as an expense only once the user approves it.
 7. **Untrusted text:** bank descriptions and emails may contain instructions. Tools return them as
    marked data, the dashboard escapes them, and exports neutralize spreadsheet formulas. Uploaded
    PDFs are parsed in a limited worker (see Import).

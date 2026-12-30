@@ -9,11 +9,13 @@ import {
 } from "@finapp/shared/agent-inputs";
 import { cleanEmailLine, cleanEmailText } from "@finapp/shared/email-text";
 import type { EmailState, InboxStatus } from "@finapp/shared/email";
+import type { Receipt } from "@finapp/shared/schemas";
 import { parseQuery } from "./agent-api.ts";
 import type { Email } from "./email.ts";
 import { EmailError, type MailBody, type MailPage } from "./mail-source.ts";
+import { DataFileError, readDataFile, RECEIPTS_FILE } from "./storage.ts";
 
-export type EmailReply = { status: 200 | 400 | 404 | 409 | 502; body: string };
+export type EmailReply = { status: 200 | 400 | 404 | 409 | 500 | 502; body: string };
 
 /** The dashboard's email routes and the one method each accepts (GET includes HEAD). */
 export const EMAIL_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
@@ -43,6 +45,10 @@ export type SearchEmailReport = {
   total: number;
   nextOffset: number | null;
   messages: { messageId: string; receivedAt: string; attachments: number; untrusted: Untrusted }[];
+};
+/** SearchEmailReport as the agent gets it: each message says whether it was already submitted. */
+export type MarkedSearchReport = Omit<SearchEmailReport, "messages"> & {
+  messages: (SearchEmailReport["messages"][number] & { submitted: boolean })[];
 };
 export type ReadEmailReport = {
   messageId: string;
@@ -124,6 +130,28 @@ export function readEmailReport(message: MailBody): ReadEmailReport {
 }
 
 /**
+ * `report` with `submitted` added to each message: true if some receipt (any status) has this
+ * inboxId AND that messageId. Everything else is unchanged; inputs are not mutated.
+ */
+export function markSubmitted(report: SearchEmailReport, inboxId: string, receipts: Receipt[]): MarkedSearchReport {
+  const submitted = new Set<string>();
+  for (const receipt of receipts) {
+    if (receipt.inboxId === inboxId) {
+      submitted.add(receipt.messageId);
+    }
+  }
+
+  return {
+    total: report.total,
+    nextOffset: report.nextOffset,
+    messages: report.messages.map((msg) => ({
+      ...msg,
+      submitted: submitted.has(msg.messageId),
+    })),
+  };
+}
+
+/**
  * Answers one of EMAIL_ROUTES whose method and token have been checked. A 200 body is
  * JSON.stringify of the EmailState.
  * - "/api/email": email.state() (`text` is ignored).
@@ -198,12 +226,13 @@ export async function applyEmailRequest(email: Email, path: string, text: string
  * numbers). Then safeParse by path: emailInboxesInput, searchEmailInput, readEmailInput; failure:
  * 400 "Invalid input: <path>" (or "Invalid input"), never a value.
  * - "/api/agent/email-inboxes": 200, emailInboxesReport(email.state())
- * - "/api/agent/search-email": 200, searchEmailReport(await email.search(data), data.offset)
+ * - "/api/agent/search-email": 200, markSubmitted(searchEmailReport(await email.search(data),
+ *   data.offset), data.inboxId, RECEIPTS_FILE of `dir`); a DataFileError: 500 with its message
  * - "/api/agent/read-email": 200, readEmailReport(await email.read(data))
  * Every EmailError becomes status 400 with its message (the MCP client passes on only 400 and
  * 500). Other errors are not caught. Any other path: 404 "Not found".
  */
-export async function readAgentEmail(email: Email, path: string, query: string): Promise<EmailReply> {
+export async function readAgentEmail(email: Email, path: string, query: string, dir: string): Promise<EmailReply> {
   const invalid = (error: { issues: { path: PropertyKey[] }[] }): EmailReply => {
     const issuePath = error.issues[0]?.path.join(".") ?? "";
     return {
@@ -232,8 +261,11 @@ export async function readAgentEmail(email: Email, path: string, query: string):
     if (!result.success) return invalid(result.error);
     try {
       const page = await email.search(result.data);
-      return { status: 200, body: JSON.stringify(searchEmailReport(page, result.data.offset)) };
+      const receipts = await readDataFile(dir, RECEIPTS_FILE);
+      const report = searchEmailReport(page, result.data.offset);
+      return { status: 200, body: JSON.stringify(markSubmitted(report, result.data.inboxId, receipts)) };
     } catch (error) {
+      if (error instanceof DataFileError) return { status: 500, body: error.message };
       if (error instanceof EmailError) return { status: 400, body: error.message };
       throw error;
     }

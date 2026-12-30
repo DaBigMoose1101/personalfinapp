@@ -30,7 +30,9 @@
     "./debt-payoff": "./src/debt-payoff.ts",
     "./export": "./src/export.ts",
     "./email": "./src/email.ts",
-    "./email-text": "./src/email-text.ts"
+    "./email-text": "./src/email-text.ts",
+    "./receipt-check": "./src/receipt-check.ts",
+    "./receipts": "./src/receipts.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

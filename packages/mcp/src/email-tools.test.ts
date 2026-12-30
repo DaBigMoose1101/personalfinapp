@@ -45,9 +45,9 @@ const read = (result: Result) => {
 const EMAIL_TOOLS = ["get_email_inboxes", "search_email", "read_email"];
 
 describe("the email tools", () => {
-  it("are three of exactly 24, all read-only, and none connects, checks or removes", async () => {
+  it("are three of exactly 25, all read-only, and none connects, checks or removes", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(25);
     expect(tools.map((t) => t.name).sort()).toEqual([...AGENT_TOOL_NAMES].sort());
     expect(tools.map((t) => t.name).filter((n) => /email|inbox|mail/.test(n)).sort()).toEqual([...EMAIL_TOOLS].sort());
     for (const tool of tools.filter((t) => EMAIL_TOOLS.includes(t.name))) {
@@ -68,7 +68,7 @@ describe("the email tools", () => {
     const page = read(await run("search_email", { inboxId, limit: 2 }));
     expect(page).toMatchObject({ total: 10, nextOffset: 2 });
     for (const message of page.messages) {
-      expect(Object.keys(message).sort()).toEqual(["attachments", "messageId", "receivedAt", "untrusted"]);
+      expect(Object.keys(message).sort()).toEqual(["attachments", "messageId", "receivedAt", "submitted", "untrusted"]);
       expect(Object.keys(message.untrusted).sort()).toEqual(["senderAddress", "senderName", "subject"]);
     }
     const message = read(await run("read_email", { inboxId, messageId: "1-10" }));

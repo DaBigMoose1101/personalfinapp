@@ -1,4 +1,4 @@
-// The POST routes: the agent's seven changes and the dashboard's nineteen.
+// The POST routes: the agent's eight changes and the dashboard's twenty-three.
 import {
   addCategoryInput,
   addMetricInput,
@@ -7,6 +7,10 @@ import {
   approveBudgetInput,
   approveGoalInput,
   chartIdInput,
+  approveReceiptInput,
+  attachReceiptInput,
+  receiptIdInput,
+  submitReceiptInput,
   exportInput,
   labelTransactionsInput,
   proposalIdInput,
@@ -25,7 +29,10 @@ import {
 } from "@finapp/shared/agent-inputs";
 import { removeChart, saveChart } from "./charts.ts";
 import { setDebtTerms, setExtraPayment } from "./debts.ts";
+import type { Email } from "./email.ts";
 import { saveExport } from "./exports.ts";
+import { EmailError } from "./mail-source.ts";
+import { approveReceipt, attachReceipt, rejectReceipt, submitReceipt, unmatchReceipt } from "./receipts.ts";
 import { removeImport, saveImport } from "./imports.ts";
 import { addCategory, approveRule, ChangeError, labelTransactions, proposeRule, rejectRule, removeRule, setUserLabel } from "./labeling.ts";
 import { addMetric, approveMetric, proposeMetric, rejectMetric, removeMetric } from "./metrics.ts";
@@ -63,6 +70,11 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/metrics/remove",
   "/api/import/save",
   "/api/import/remove",
+  "/api/agent/submit-receipt",
+  "/api/receipts/approve",
+  "/api/receipts/reject",
+  "/api/receipts/unmatch",
+  "/api/receipts/attach",
 ]);
 
 /**
@@ -247,6 +259,66 @@ async function applyImportChange(dir: string, path: string, data: unknown): Prom
   return null;
 }
 
+/**
+ * The five receipt routes. `data` is the parsed JSON body. Resolves to null for any other path.
+ * "/api/agent/submit-receipt" with `email` undefined is { status: 404, body: "Not found" }.
+ * Else the path's schema safeParse fails: return invalidReply(result.error). Then:
+ *     /api/agent/submit-receipt  submitReceiptInput   submitReceipt(dir, email, result.data)
+ *     /api/receipts/approve      approveReceiptInput  approveReceipt(dir, result.data)
+ *     /api/receipts/reject       receiptIdInput       rejectReceipt(dir, result.data.id)
+ *     /api/receipts/unmatch      receiptIdInput       unmatchReceipt(dir, result.data.id)
+ *     /api/receipts/attach       attachReceiptInput   attachReceipt(dir, result.data)
+ * Success is 200: for the agent path the body is JSON.stringify of the function's result, for the
+ * others JSON.stringify of await readOverview(dir). An EmailError (from mail-source.ts) becomes
+ * { status: 400, body: its message }. Other errors (ChangeError included) are not caught here;
+ * applyChange handles them.
+ */
+async function applyReceiptChange(dir: string, path: string, data: unknown, email: Email | undefined): Promise<ChangeReply | null> {
+  if (path === "/api/agent/submit-receipt") {
+    if (email === undefined) return { status: 404, body: "Not found" };
+    const result = submitReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    try {
+      const reply = await submitReceipt(dir, email, result.data);
+      return { status: 200, body: JSON.stringify(reply) };
+    } catch (err) {
+      if (err instanceof EmailError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+  if (path === "/api/receipts/approve") {
+    const result = approveReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveReceipt(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/reject") {
+    const result = receiptIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await rejectReceipt(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/unmatch") {
+    const result = receiptIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await unmatchReceipt(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/attach") {
+    const result = attachReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await attachReceipt(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
+}
+
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
   const path = error.issues[0]?.path.join(".") ?? "";
@@ -273,14 +345,15 @@ function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply
  *     /api/charts/remove             chartIdInput            removeChart(dir, data.chartId)
  * The budget and goal paths are handled by applyPlanChange, tried first, then the debt paths by
  * applyDebtChange, then the metric paths by applyMetricChange, then the export path by
- * applyExportChange, then the import paths by applyImportChange.
+ * applyExportChange, then the import paths by applyImportChange, then the receipt paths by
+ * applyReceiptChange (which gets `email`; without it the agent's receipt route is 404).
  * - a ChangeError: its status, and its message as the body;
  * - success: 200. For the agent's paths the body is JSON.stringify of the function's result
  *   ({"removed":true} for remove-chart); for the dashboard's paths it is JSON.stringify of await
  *   readOverview(dir).
  * Any other error (DataFileError and file system errors) is not caught.
  */
-export async function applyChange(dir: string, path: string, text: string): Promise<ChangeReply> {
+export async function applyChange(dir: string, path: string, text: string, email?: Email): Promise<ChangeReply> {
   if (!CHANGE_PATHS.has(path)) {
     return { status: 404, body: "Not found" };
   }
@@ -307,6 +380,9 @@ export async function applyChange(dir: string, path: string, text: string): Prom
 
     const imported = await applyImportChange(dir, path, data);
     if (imported !== null) return imported;
+
+    const receipt = await applyReceiptChange(dir, path, data, email);
+    if (receipt !== null) return receipt;
 
     if (path === "/api/agent/label-transactions") {
       const result = labelTransactionsInput.safeParse(data);

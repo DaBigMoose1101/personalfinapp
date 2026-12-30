@@ -290,6 +290,14 @@ section[aria-labelledby="debt-payoff-heading"] p + p {
   margin-bottom: 0;
 }
 
+/* A receipt's candidates get their own line, above the buttons for the whole receipt. */
+.rules li > ul {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .merchant {
   font-weight: 600;
 }
@@ -607,4 +615,22 @@ rect.series-net,
 .email {
   margin-bottom: 2rem;
   overflow-wrap: anywhere;
+}
+
+/* Email text can hold a long unbroken token, which must not widen the table. */
+.receipt-note {
+  overflow-wrap: anywhere;
+  min-width: 10rem;
+}
+
+.receipt-note p {
+  margin: 0.25rem 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.receipt-note button {
+  overflow-wrap: normal;
+  padding: 0.25rem 0.5rem;
+  margin-right: 0.5rem;
 }

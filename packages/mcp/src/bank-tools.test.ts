@@ -75,9 +75,9 @@ const failed = (result: Result, message: string) => {
 };
 
 describe("the bank tool", () => {
-  it("is one of twenty-four, and no tool signs in", async () => {
+  it("is one of twenty-five, and no tool signs in", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(25);
     expect(tools.map((t) => t.name)).not.toContain("request_bank_sign_in");
     const get = tools.find((t) => t.name === "get_bank_connections")!;
     expect(get.annotations).toStrictEqual({ readOnlyHint: true });
@@ -119,6 +119,7 @@ describe("no tool reaches the bank", () => {
   const args: Record<string, Record<string, unknown>> = {
   search_email: { inboxId: SAMPLE_ACCOUNT.id },
   read_email: { inboxId: SAMPLE_ACCOUNT.id, messageId: "1-1" },
+  submit_receipt: { inboxId: SAMPLE_ACCOUNT.id, messageId: "1-1", merchant: "Shop", amount: "1.00", date: "2026-01-01" },
     label_transactions: { labels: [{ transactionId: "t1", category: "fees" }] },
     propose_merchant_rule: { merchant: "Shop", category: "fees" },
     save_chart: { title: "Dining", type: "bar", show: ["out"], groupBy: "month" },
@@ -140,11 +141,11 @@ describe("no tool reaches the bank", () => {
     expect(Object.keys(config).sort()).toEqual([PLAID_ITEMS_FILE.name, SLOTS_FILE.name]);
 
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(24);
+    expect(tools).toHaveLength(25);
     for (const tool of tools) {
       const result = await run(tool.name, args[tool.name]);
-      // The chart to remove doesn't exist; every other call is valid and succeeds.
-      if (tool.name !== "remove_chart") expect(result.isError, `${tool.name}: ${result.content[0]!.text}`).toBeFalsy();
+      // The chart to remove doesn't exist and the receipt isn't in the email; every other call succeeds.
+      if (!["remove_chart", "submit_receipt"].includes(tool.name)) expect(result.isError, `${tool.name}: ${result.content[0]!.text}`).toBeFalsy();
       for (const part of ["MARK", "plaid.com", "item-1"]) expect(result.content[0]!.text).not.toContain(part);
     }
 

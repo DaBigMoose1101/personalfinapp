@@ -5,9 +5,10 @@ import type { Account, Transaction } from "@finapp/shared/schemas";
 import { isImportedAccount } from "@finapp/shared/statement";
 import { changedMonths } from "./bank-sync.ts";
 import { ChangeError } from "./labeling.ts";
-import { readLabelSources } from "./overview.ts";
+import { readBankSources } from "./overview.ts";
 import { enqueue } from "./queue.ts";
-import { ACCOUNTS_FILE, LABELS_FILE, writeDataFile, writeTransactions } from "./storage.ts";
+import { settle } from "./receipts.ts";
+import { ACCOUNTS_FILE, LABELS_FILE, RECEIPTS_FILE, readDataFile, writeDataFile, writeTransactions } from "./storage.ts";
 
 const NOT_IMPORTED = "That account wasn't created by an import.";
 const NO_IMPORT = "That import no longer exists.";
@@ -30,7 +31,7 @@ function monthsOf(transactions: Transaction[]): Map<string, Transaction[]> {
 }
 
 /**
- * Saves one import, inside enqueue. Read with readLabelSources(dir) (accounts, transactions, and
+ * Saves one import, inside enqueue. Read with readBankSources(dir) (accounts, transactions, and
  * also labels and rules so a damaged one stops the save before anything is written).
  * The account:
  * - kind "existing": the stored account with that id, which must also pass isImportedAccount; else
@@ -42,10 +43,13 @@ function monthsOf(transactions: Transaction[]): Map<string, Transaction[]> {
  * Then write the accounts (writeDataFile ACCOUNTS_FILE), then each month of
  * changedMonths(monthsOf(stored), new transactions, ids of stored transactions that start with
  * "import-<importId>-"), oldest first, with writeTransactions. So saving again never doubles.
+ * RECEIPTS_FILE is read before the first write (a damaged one stops the save), and settle(dir)
+ * runs last. removeImport does the same.
  */
 export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
   return enqueue(async () => {
-    const sources = await readLabelSources(dir);
+    const sources = await readBankSources(dir);
+    await readDataFile(dir, RECEIPTS_FILE);
     const { accounts, transactions: stored } = sources;
 
     const importId = input.importId;
@@ -125,11 +129,12 @@ export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
     for (const [month, txs] of sortedMonths) {
       await writeTransactions(dir, month, txs);
     }
+    await settle(dir);
   });
 }
 
 /**
- * Removes one import, inside enqueue. Read with readLabelSources(dir). Its transactions are those
+ * Removes one import, inside enqueue. Read with readBankSources(dir). Its transactions are those
  * whose id starts with "import-<importId>-"; none: ChangeError(404, NO_IMPORT). Then, in this order:
  * 1. LABELS_FILE without their ids (write only if a label was removed; keep the others);
  * 2. ACCOUNTS_FILE without each of their accounts that passes isImportedAccount and has no other
@@ -139,7 +144,8 @@ export function saveImport(dir: string, input: SaveImportInput): Promise<void> {
  */
 export function removeImport(dir: string, importId: string): Promise<void> {
   return enqueue(async () => {
-    const sources = await readLabelSources(dir);
+    const sources = await readBankSources(dir);
+    await readDataFile(dir, RECEIPTS_FILE);
     const { accounts, labels, transactions: stored } = sources;
 
     // Find import transactions
@@ -193,5 +199,6 @@ export function removeImport(dir: string, importId: string): Promise<void> {
     for (const [month, txs] of sortedMonths) {
       await writeTransactions(dir, month, txs);
     }
+    await settle(dir);
   });
 }

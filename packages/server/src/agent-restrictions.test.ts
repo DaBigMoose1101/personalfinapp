@@ -163,11 +163,11 @@ describe.each(CHAT_AGENTS.map((a) => [a.id] as const))("the real %s agent", SLOW
   }
 
 
-  it("is offered exactly the twenty-four app tools (AC2)", async () => {
+  it("is offered exactly the twenty-five app tools (AC2)", async () => {
     const agent = await start();
     await expect(agent.prompt("hello")).resolves.toBe("end_turn");
     expect([...new Set(harness.offered(api))].sort()).toEqual(offeredNames(harness));
-    expect(offeredNames(harness)).toHaveLength(24);
+    expect(offeredNames(harness)).toHaveLength(25);
     expect(texts.join("")).toBe("finished");
     expectNoMarks();
   });

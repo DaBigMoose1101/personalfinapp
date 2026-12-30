@@ -103,12 +103,12 @@ describe("applyEmailRequest", () => {
 describe("readAgentEmail", () => {
   beforeEach(() => vi.clearAllMocks());
   it("answers the three reads", async () => {
-    await expect(readAgentEmail(email, "/api/agent/email-inboxes", "")).resolves.toEqual({ status: 200, body: JSON.stringify(emailInboxesReport(STATE)) });
-    const search = await readAgentEmail(email, "/api/agent/search-email", `inboxId=${ID}&text=a%20b&limit=5&offset=1&from=2026-01-01`);
+    await expect(readAgentEmail(email, "/api/agent/email-inboxes", "", "/nonexistent")).resolves.toEqual({ status: 200, body: JSON.stringify(emailInboxesReport(STATE)) });
+    const search = await readAgentEmail(email, "/api/agent/search-email", `inboxId=${ID}&text=a%20b&limit=5&offset=1&from=2026-01-01`, "/nonexistent");
     expect(search.status).toBe(200);
     expect(email.search).toHaveBeenCalledWith({ inboxId: ID, text: "a b", from: "2026-01-01", limit: 5, offset: 1 });
     expect(JSON.parse(search.body).nextOffset).toBe(2);
-    const read = await readAgentEmail(email, "/api/agent/read-email", `inboxId=${ID}&messageId=1-2`);
+    const read = await readAgentEmail(email, "/api/agent/read-email", `inboxId=${ID}&messageId=1-2`, "/nonexistent");
     expect(JSON.parse(read.body).untrusted.body).toContain("Total $5");
   });
   it.each([
@@ -124,14 +124,14 @@ describe("readAgentEmail", () => {
     ["read-email", `inboxId=MARK&messageId=1-2`, "Invalid input: inboxId"],
     ["email-inboxes", "MARK=1", "Invalid input"],
   ])("refuses bad input to %s?%s", async (path, query, message) => {
-    await expect(readAgentEmail(email, `/api/agent/${path}`, query)).resolves.toEqual({ status: 400, body: message });
+    await expect(readAgentEmail(email, `/api/agent/${path}`, query, "/nonexistent")).resolves.toEqual({ status: 400, body: message });
     expect(email.search).not.toHaveBeenCalled();
     expect(email.read).not.toHaveBeenCalled();
   });
   it("turns every EmailError into 400", async () => {
     for (const status of [400, 404, 409, 502] as const) {
       email.read.mockRejectedValueOnce(new EmailError(GONE_MESSAGE, status));
-      await expect(readAgentEmail(email, "/api/agent/read-email", `inboxId=${ID}&messageId=1-2`)).resolves.toEqual({ status: 400, body: GONE_MESSAGE });
+      await expect(readAgentEmail(email, "/api/agent/read-email", `inboxId=${ID}&messageId=1-2`, "/nonexistent")).resolves.toEqual({ status: 400, body: GONE_MESSAGE });
     }
   });
 });

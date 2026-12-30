@@ -16,14 +16,14 @@ const HOSTILE = "<img src=x>";
 
 const tx = (n: number, fields: Partial<OverviewTransaction> = {}): OverviewTransaction => ({
   id: `t${n}`, accountId: "chk", date: "2026-12-01", amountCents: -100, description: `BANK ${n}`,
-  merchant: `Shop ${n}`, pending: false, pendingTransactionId: null, category: "dining", ...fields,
+  merchant: `Shop ${n}`, pending: false, pendingTransactionId: null, receipt: null, category: "dining", ...fields,
 });
 const spent = (month: string, total: string, category: "dining" | "travel" | null) => ({
   month, total, groups: [{ category, amount: total, share: "100.0%", count: 1 }],
 });
 
 const BEFORE: Overview = {
-  dataSet: "sample", exportsDir: "/data/sample/exports", revision: 1,
+  dataSet: "sample", receiptSuggestions: [], receiptChoices: [], exportsDir: "/data/sample/exports", revision: 1,
   charts: [],
   accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   transactions: [tx(1), tx(2, { category: null, merchant: null, description: "" })],

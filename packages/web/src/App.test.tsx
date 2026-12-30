@@ -14,11 +14,11 @@ const account = (id: string, name: string, type: Account["type"], balanceCents: 
 
 const tx = (n: number, fields: Partial<OverviewTransaction> = {}): OverviewTransaction => ({
   id: `t${n}`, accountId: "chk", date: "2026-12-01", amountCents: -100 - n, description: `BANK TEXT ${n}`,
-  merchant: `Shop ${n}`, pending: false, pendingTransactionId: null, category: "dining", ...fields,
+  merchant: `Shop ${n}`, pending: false, pendingTransactionId: null, receipt: null, category: "dining", ...fields,
 });
 
 const OVERVIEW: Overview = {
-  dataSet: "sample", exportsDir: "/data/sample/exports", revision: 1,
+  dataSet: "sample", receiptSuggestions: [], receiptChoices: [], exportsDir: "/data/sample/exports", revision: 1,
   charts: [],
   accounts: [
     account("chk", "Everyday", "checking", 123456),
