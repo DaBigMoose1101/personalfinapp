@@ -101,6 +101,19 @@ describe("ReceiptSuggestionItem", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("gives each receipt's errors their own ids", () => {
+    render(<ul>
+      <ReceiptSuggestionItem receipt={suggestion} saving={false} onChange={onChange} />
+      <ReceiptSuggestionItem receipt={{ ...suggestion, id: "r9", merchant: "Other" }} saving={false} onChange={onChange} />
+    </ul>);
+    click(`Edit receipt ${NAME}`);
+    click("Edit receipt Other, $1,234.50");
+    for (const field of screen.getAllByLabelText("Amount")) fireEvent.change(field, { target: { value: "x" } });
+    for (const one of screen.getAllByRole("button", { name: "Approve with changes" })) fireEvent.click(one);
+    const ids = screen.getAllByRole("alert").map((a) => a.id);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it("does nothing while saving, keeping the buttons focusable", () => {
     show(suggestion, true);
     for (const name of [`Approve receipt ${NAME}`, `Edit receipt ${NAME}`, `Reject receipt ${NAME}`]) {

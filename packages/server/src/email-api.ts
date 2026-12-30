@@ -135,7 +135,21 @@ export function readEmailReport(message: MailBody): ReadEmailReport {
  * inboxId AND that messageId. Everything else is unchanged; inputs are not mutated.
  */
 export function markSubmitted(report: SearchEmailReport, inboxId: string, receipts: Receipt[]): MarkedSearchReport {
-  throw new Error("not implemented");
+  const submitted = new Set<string>();
+  for (const receipt of receipts) {
+    if (receipt.inboxId === inboxId) {
+      submitted.add(receipt.messageId);
+    }
+  }
+
+  return {
+    total: report.total,
+    nextOffset: report.nextOffset,
+    messages: report.messages.map((msg) => ({
+      ...msg,
+      submitted: submitted.has(msg.messageId),
+    })),
+  };
 }
 // FACTORY:END mark-submitted
 

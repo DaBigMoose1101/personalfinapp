@@ -307,7 +307,8 @@ function registerEmailTools(server: McpServer, dataDir: string): void {
  * Reads nothing and contacts nothing while registering.
  */
 function registerReceiptTools(server: McpServer, dataDir: string): void {
-  throw new Error("not implemented");
+  server.registerTool("submit_receipt", { description: DESCRIPTIONS.submit_receipt, inputSchema: submitReceiptInput, annotations: CHANGES, _meta: RESULT_META },
+    (args) => runTool(() => sendChange(dataDir, "submit-receipt", args)));
 }
 // FACTORY:END register-receipt-tools
 

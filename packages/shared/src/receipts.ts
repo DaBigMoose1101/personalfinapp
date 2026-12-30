@@ -23,7 +23,25 @@ export const MAX_OPEN_RECEIPTS = 100;
  * Pending transactions and transfers count. A new array sorted by date, then id (plain <).
  */
 export function candidatesFor(receipt: Receipt, bank: Transaction[], taken: ReadonlySet<string>): Transaction[] {
-  throw new Error("not implemented");
+  const receiptDay = dayNumber(receipt.date);
+  const minDay = receiptDay - DAYS_BEFORE;
+  const maxDay = receiptDay + DAYS_AFTER;
+
+  return bank
+    .filter((tx) => {
+      if (tx.amountCents !== -receipt.amountCents) return false;
+      const txDay = dayNumber(tx.date);
+      if (txDay < minDay || txDay > maxDay) return false;
+      if (taken.has(tx.id)) return false;
+      if (receipt.declinedIds.includes(tx.id)) return false;
+      if (tx.pendingTransactionId !== null && receipt.declinedIds.includes(tx.pendingTransactionId)) return false;
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.date < b.date) return -1;
+      if (a.date > b.date) return 1;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
 }
 // FACTORY:END candidates-for
 
@@ -45,7 +63,73 @@ export function candidatesFor(receipt: Receipt, bank: Transaction[], taken: Read
  * "rejected" receipts are never changed.
  */
 export function settleReceipts(receipts: Receipt[], bank: Transaction[]): Receipt[] {
-  throw new Error("not implemented");
+  let current = receipts.map((r) => ({ ...r }));
+
+  const bankById = new Map<string, Transaction>();
+  for (const tx of bank) {
+    bankById.set(tx.id, tx);
+  }
+
+  for (const r of current) {
+    if (r.status !== "attached" || !r.transactionId) continue;
+    if (bankById.has(r.transactionId)) continue;
+
+    let foundPending = false;
+    let newTxId: string | null = null;
+
+    for (const btx of bank) {
+      if (btx.pendingTransactionId === r.transactionId) {
+        const isTaken = current.some((other) => other.transactionId === btx.id);
+        if (!isTaken) {
+          foundPending = true;
+          newTxId = btx.id;
+          break;
+        }
+      }
+    }
+
+    if (foundPending && newTxId) {
+      r.transactionId = newTxId;
+    } else {
+      r.status = "open";
+      r.transactionId = null;
+    }
+  }
+
+  let changed = true;
+  while (changed) {
+    changed = false;
+
+    const taken = new Set<string>();
+    for (const r of current) {
+      if (r.status === "attached" && r.transactionId) {
+        taken.add(r.transactionId);
+      }
+    }
+
+    for (const wanted of ["approved", "open"] as const) {
+      for (const r of current) {
+        if (r.status === "rejected") continue;
+        if (r.status !== wanted) continue;
+
+        const candidates = candidatesFor(r, bank, taken);
+
+        if (candidates.length === 1) {
+          const newTxId = candidates[0]!.id;
+          r.status = "attached";
+          r.transactionId = newTxId;
+          taken.add(newTxId);
+          changed = true;
+        } else if (candidates.length >= 2 && wanted === "approved") {
+          r.status = "open";
+          r.transactionId = null;
+          changed = true;
+        }
+      }
+    }
+  }
+
+  return current;
 }
 // FACTORY:END settle-receipts
 
@@ -61,7 +145,34 @@ export function settleReceipts(receipts: Receipt[], bank: Transaction[]): Receip
  * All other labels stay. Look keys up with Object.hasOwn (ids such as "constructor" are safe).
  */
 export function settleLabels(labels: Record<string, Label>, receipts: Receipt[]): Record<string, Label> {
-  throw new Error("not implemented");
+  const result: Record<string, Label> = { ...labels };
+
+  for (const receipt of receipts) {
+    const key = EMAIL_EXPENSE_PREFIX + receipt.id;
+    if (!Object.hasOwn(labels, key)) continue;
+
+    const label = labels[key]!;
+
+    if (receipt.status === "rejected") {
+      delete result[key];
+    } else if (receipt.status === "attached") {
+      const newKey = receipt.transactionId;
+      if (newKey) {
+        if (!Object.hasOwn(result, newKey)) {
+          result[newKey] = label;
+        } else {
+          const existing = result[newKey]!;
+          if (existing.setBy === "agent" && label.setBy === "user") {
+            result[newKey] = label;
+          }
+        }
+      }
+      delete result[key];
+    }
+    // "open" or "approved": keep the old key (already in result from initial copy)
+  }
+
+  return result;
 }
 // FACTORY:END settle-labels
 
@@ -73,7 +184,18 @@ export function settleLabels(labels: Record<string, Label>, receipts: Receipt[])
  * pending: false, pendingTransactionId: null }.
  */
 export function receiptTransactions(receipts: Receipt[]): Transaction[] {
-  throw new Error("not implemented");
+  return receipts
+    .filter((r) => r.status === "approved")
+    .map((r) => ({
+      id: EMAIL_EXPENSE_PREFIX + r.id,
+      accountId: EMAIL_ACCOUNT_ID,
+      date: r.date,
+      amountCents: -r.amountCents,
+      description: "Email receipt",
+      merchant: r.merchant,
+      pending: false,
+      pendingTransactionId: null,
+    }));
 }
 // FACTORY:END receipt-transactions
 
@@ -83,7 +205,22 @@ export function receiptTransactions(receipts: Receipt[]): Transaction[] {
  * amountCents and a date at most 10 days before or after (dayNumber).
  */
 export function possibleDuplicate(receipt: Receipt, receipts: Receipt[]): boolean {
-  throw new Error("not implemented");
+  const receiptDay = dayNumber(receipt.date);
+  const minDay = receiptDay - 10;
+  const maxDay = receiptDay + 10;
+
+  for (const other of receipts) {
+    if (other.id === receipt.id) continue;
+    if (other.status === "rejected") continue;
+    if (other.amountCents !== receipt.amountCents) continue;
+
+    const otherDay = dayNumber(other.date);
+    if (otherDay >= minDay && otherDay <= maxDay) {
+      return true;
+    }
+  }
+
+  return false;
 }
 // FACTORY:END possible-duplicate
 
@@ -95,6 +232,37 @@ export function possibleDuplicate(receipt: Receipt, receipts: Receipt[]): boolea
  * transaction, every email expense is left out. accounts and labels are passed on as they are.
  */
 export function withinBankDates(data: DataSet): DataSet {
-  throw new Error("not implemented");
+  // Find the earliest and newest dates among non-email-expense transactions
+  let earliest: string | null = null;
+  let newest: string | null = null;
+
+  for (const tx of data.transactions) {
+    if (tx.accountId === EMAIL_ACCOUNT_ID) continue;
+
+    if (earliest === null || tx.date < earliest) {
+      earliest = tx.date;
+    }
+    if (newest === null || tx.date > newest) {
+      newest = tx.date;
+    }
+  }
+
+  // If no bank transactions, filter out all email expenses
+  const filteredTransactions = data.transactions.filter((tx) => {
+    if (tx.accountId === EMAIL_ACCOUNT_ID) {
+      // Email expense: keep only if within bank dates
+      if (earliest === null || newest === null) {
+        return false;
+      }
+      return tx.date >= earliest && tx.date <= newest;
+    }
+    return true;
+  });
+
+  return {
+    accounts: data.accounts,
+    transactions: filteredTransactions,
+    labels: data.labels,
+  };
 }
 // FACTORY:END within-bank-dates

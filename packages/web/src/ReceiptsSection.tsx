@@ -24,7 +24,18 @@ type Saving = { saving: boolean; onChange: Change };
  *    "Another receipt has this amount and a nearby date. It may be the same purchase."
  */
 export function ReceiptDetails({ receipt }: { receipt: OverviewReceiptSuggestion }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <>
+      <p>{`${receipt.merchant}, ${formatCents(receipt.amountCents)}, ${formatDay(receipt.date)}`}</p>
+      <p>{`From the email "${receipt.subject}"`}</p>
+      {receipt.mentionsRefund && (
+        <p className="note">This email mentions a refund. Approve only if you were charged.</p>
+      )}
+      {receipt.possibleDuplicate && (
+        <p className="note">Another receipt has this amount and a nearby date. It may be the same purchase.</p>
+      )}
+    </>
+  );
 }
 // FACTORY:END receipt-details
 
@@ -50,7 +61,109 @@ export function ReceiptDetails({ receipt }: { receipt: OverviewReceiptSuggestion
  * "/api/receipts/approve", { id, merchant: trimmed, amount: trimmed, date }). The form stays open.
  */
 export function ReceiptSuggestionItem({ receipt, saving, onChange }: Saving & { receipt: OverviewReceiptSuggestion }): ReactElement {
-  throw new Error("not implemented");
+  const [editing, setEditing] = useState(false);
+  const [merchantValue, setMerchantValue] = useState("");
+  const [amountValue, setAmountValue] = useState("");
+  const [dateValue, setDateValue] = useState("");
+  const [merchantError, setMerchantError] = useState(false);
+  const [amountError, setAmountError] = useState(false);
+  const [dateError, setDateError] = useState(false);
+  const merchantInputRef = useRef<HTMLInputElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const cancelled = useRef(false);
+  const { id, merchant, amountCents, date } = receipt;
+  const name = `${merchant}, ${formatCents(amountCents)}`;
+
+  useEffect(() => {
+    if (editing && merchantInputRef.current) {
+      merchantInputRef.current.focus();
+    } else if (cancelled.current) {
+      cancelled.current = false;
+      if (editButtonRef.current) {
+        editButtonRef.current.focus();
+      }
+    }
+  }, [editing]);
+
+  const handleEdit = () => {
+    if (saving) return;
+    setEditing(true);
+    setMerchantValue(merchant);
+    setAmountValue(formatCents(amountCents).slice(1));
+    setDateValue(date);
+    setMerchantError(false);
+    setAmountError(false);
+    setDateError(false);
+  };
+
+  const handleCancel = () => {
+    if (saving) return;
+    setEditing(false);
+    setMerchantValue("");
+    setAmountValue("");
+    setDateValue("");
+    setMerchantError(false);
+    setAmountError(false);
+    setDateError(false);
+    cancelled.current = true;
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    const trimmedMerchant = merchantValue.trim();
+    const badMerchant = trimmedMerchant.length === 0 || trimmedMerchant.length > 80 || trimmedMerchant === "__proto__" || cleanBankText(trimmedMerchant) !== trimmedMerchant;
+    const badAmount = parseDollars(amountValue) === null;
+    const badDate = dateValue.length === 0 || (dateInputRef.current?.validity.badInput === true);
+    setMerchantError(badMerchant);
+    setAmountError(badAmount);
+    setDateError(badDate);
+    if (badMerchant || badAmount || badDate) return;
+    onChange("/api/receipts/approve", { id, merchant: trimmedMerchant, amount: amountValue.trim(), date: dateValue });
+  };
+
+  const dateInputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <li>
+      <ReceiptDetails receipt={receipt} />
+      <p>It doesn't count until you approve it.</p>
+      {!editing ? (
+        <>
+          <button
+            type="button"
+            aria-label={`Approve receipt ${name}`}
+            aria-disabled={saving ? "true" : undefined}
+            onClick={saving ? undefined : () => onChange("/api/receipts/approve", { id, merchant, amount: formatCents(amountCents).slice(1), date })}
+          >Approve</button>
+          <button
+            type="button"
+            aria-label={`Edit receipt ${name}`}
+            ref={editButtonRef}
+            aria-disabled={saving ? "true" : undefined}
+            onClick={handleEdit}
+          >Edit</button>
+          <button
+            type="button"
+            aria-label={`Reject receipt ${name}`}
+            aria-disabled={saving ? "true" : undefined}
+            onClick={saving ? undefined : () => onChange("/api/receipts/reject", { id })}
+          >Reject</button>
+        </>
+      ) : (
+        <form className="plan-form" noValidate onSubmit={handleSubmit}>
+          <label>Merchant <input type="text" ref={merchantInputRef} value={merchantValue} onChange={(e) => setMerchantValue(e.target.value)} aria-invalid={merchantError ? "true" : undefined} aria-describedby={merchantError ? `merchant-error-${id}` : undefined} /></label>
+          {merchantError && <p role="alert" id={`merchant-error-${id}`}>{BAD_MERCHANT}</p>}
+          <label>Amount <input type="text" inputMode="decimal" value={amountValue} onChange={(e) => setAmountValue(e.target.value)} aria-invalid={amountError ? "true" : undefined} aria-describedby={amountError ? `amount-error-${id}` : undefined} /></label>
+          {amountError && <p role="alert" id={`amount-error-${id}`}>{BAD_AMOUNT}</p>}
+          <label>Date <input type="date" ref={dateInputRef} value={dateValue} onChange={(e) => setDateValue(e.target.value)} aria-invalid={dateError ? "true" : undefined} aria-describedby={dateError ? `date-error-${id}` : undefined} /></label>
+          {dateError && <p role="alert" id={`date-error-${id}`}>{BAD_DATE}</p>}
+          <button type="submit" aria-disabled={saving ? "true" : undefined}>Approve with changes</button>
+          <button type="button" onClick={handleCancel} aria-disabled={saving ? "true" : undefined}>Cancel</button>
+        </form>
+      )}
+    </li>
+  );
 }
 // FACTORY:END receipt-suggestion
 
@@ -77,7 +190,48 @@ export function ReceiptChoiceItem({
   saving,
   onChange,
 }: Saving & { receipt: OverviewReceiptChoice; transactions: OverviewTransaction[]; accounts: Account[] }): ReactElement {
-  throw new Error("not implemented");
+  const txMap = new Map(transactions.map((t) => [t.id, t]));
+  const accountMap = new Map(accounts.map((a) => [a.id, a]));
+  const name = `${receipt.merchant}, ${formatCents(receipt.amountCents)}`;
+
+  return (
+    <li>
+      <ReceiptDetails receipt={receipt} />
+      <p>Which transaction is this?</p>
+      <ul>
+        {receipt.candidateIds.map((candidateId) => {
+          const transaction = txMap.get(candidateId);
+          if (!transaction) return null;
+          const label = transaction.merchant ?? (transaction.description !== "" ? transaction.description : "No description");
+          const account = accountMap.get(transaction.accountId);
+          const accountName = account ? account.name : "Unknown account";
+          return (
+            <li key={transaction.id}>
+              <span>{`${formatDay(transaction.date)}, ${label}, ${accountName}`}</span>
+              <button
+                type="button"
+                aria-label={`This one: ${label}, ${formatDay(transaction.date)}, ${accountName}`}
+                aria-disabled={saving ? "true" : undefined}
+                onClick={saving ? undefined : () => onChange("/api/receipts/attach", { id: receipt.id, transactionId: transaction.id })}
+              >This one</button>
+            </li>
+          );
+        })}
+      </ul>
+      <button
+        type="button"
+        aria-label={`None of these: ${name}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={saving ? undefined : () => onChange("/api/receipts/unmatch", { id: receipt.id })}
+      >None of these</button>
+      <button
+        type="button"
+        aria-label={`Reject receipt ${name}`}
+        aria-disabled={saving ? "true" : undefined}
+        onClick={saving ? undefined : () => onChange("/api/receipts/reject", { id: receipt.id })}
+      >Reject</button>
+    </li>
+  );
 }
 // FACTORY:END receipt-choice
 
@@ -101,6 +255,34 @@ export function ReceiptsSection({
   transactions: OverviewTransaction[];
   accounts: Account[];
 }): ReactElement | null {
-  throw new Error("not implemented");
+  if (choices.length === 0 && suggestions.length === 0) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="receipts-heading">
+      <h2 id="receipts-heading">Receipts to review</h2>
+      <ul className="rules">
+        {choices.map((choice) => (
+          <ReceiptChoiceItem
+            key={choice.id}
+            receipt={choice}
+            transactions={transactions}
+            accounts={accounts}
+            saving={saving}
+            onChange={onChange}
+          />
+        ))}
+        {suggestions.map((suggestion) => (
+          <ReceiptSuggestionItem
+            key={suggestion.id}
+            receipt={suggestion}
+            saving={saving}
+            onChange={onChange}
+          />
+        ))}
+      </ul>
+    </section>
+  );
 }
 // FACTORY:END receipts-section

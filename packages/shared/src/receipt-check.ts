@@ -35,7 +35,23 @@ export type Occurrence = { start: number; usd: boolean; foreign: boolean; credit
  * value is not a safe integer. twoDecimals says whether it had the "." and two digits.
  */
 export function findNumbers(text: string): FoundNumber[] {
-  throw new Error("not implemented");
+  const results: FoundNumber[] = [];
+  const candidateRe = /\d+(?:[.,]\d+)*/g;
+  const validRe = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{2})?$/;
+  let match: RegExpExecArray | null;
+  while ((match = candidateRe.exec(text)) !== null) {
+    const run = match[0];
+    const start = match.index;
+    const end = start + run.length;
+    if (!validRe.test(run)) continue;
+    const hasDot = run.includes('.');
+    const clean = run.replace(/[,.]/g, '');
+    const numStr = hasDot ? clean : clean + '00';
+    const cents = Number(numStr);
+    if (!Number.isSafeInteger(cents)) continue;
+    results.push({ cents, start, end, twoDecimals: hasDot });
+  }
+  return results;
 }
 // FACTORY:END find-numbers
 
@@ -62,7 +78,69 @@ export function findNumbers(text: string): FoundNumber[] {
  * length of `text`.
  */
 export function markerBefore(text: string, start: number): { currency: Currency | null; credit: boolean } {
-  throw new Error("not implemented");
+  let credit = false;
+  let i = start;
+
+  // Step 1: check for minus before the number
+  if (i > 0 && (text.charAt(i - 1) === '-' || text.charAt(i - 1) === '\u2212')) {
+    credit = true;
+    i -= 1;
+  }
+
+  // Step 2: check for one whitespace character
+  if (i > 0 && /\s/.test(text.charAt(i - 1))) {
+    i -= 1;
+  }
+
+  // Step 3: look at what ends at index i
+  let currency: Currency | null = null;
+  let markerStart = -1;
+
+  if (i > 0 && text.charAt(i - 1) === '$') {
+    // Look back at most 4 letters touching "$" on the left
+    let j = i - 2;
+    let prefix = '';
+    while (j >= 0 && j >= i - 5 && /[A-Za-z]/.test(text.charAt(j))) {
+      prefix = text.charAt(j) + prefix;
+      j -= 1;
+    }
+    if (FOREIGN_DOLLAR_PREFIXES.includes(prefix)) {
+      currency = 'foreign';
+      markerStart = j + 1;
+    } else if (prefix === 'US') {
+      currency = 'usd';
+      markerStart = j + 1;
+    } else {
+      currency = 'dollar';
+      markerStart = i - 1;
+    }
+  } else if (i > 0 && /\p{Sc}/u.test(text.charAt(i - 1))) {
+    currency = 'foreign';
+    markerStart = i - 1;
+  } else {
+    // Look for a run of ASCII letters ending at index i
+    let j = i - 1;
+    while (j >= 0 && j >= i - 4 && /[A-Za-z]/.test(text.charAt(j))) {
+      j -= 1;
+    }
+    const code = text.slice(j + 1, i);
+    if (code === 'USD') {
+      currency = 'usd';
+      markerStart = j + 1;
+    } else if (FOREIGN_CODES.includes(code)) {
+      currency = 'foreign';
+      markerStart = j + 1;
+    }
+  }
+
+  // Step 4: if a marker was found, check for minus before the whole marker
+  if (currency !== null && markerStart > 0) {
+    if (text.charAt(markerStart - 1) === '-' || text.charAt(markerStart - 1) === '\u2212') {
+      credit = true;
+    }
+  }
+
+  return { currency, credit };
 }
 // FACTORY:END marker-before
 
@@ -81,7 +159,82 @@ export function markerBefore(text: string, start: number): { currency: Currency 
  * `end`, for example 12 characters).
  */
 export function markerAfter(text: string, end: number): "usd" | "foreign" | null {
-  throw new Error("not implemented");
+  // Slice a short piece from end (at most 12 chars) for constant-cost lookup
+  const slice = text.slice(end, end + 12);
+
+  let j = 0;
+  // Skip at most one whitespace character
+  if (j < slice.length && /\s/.test(slice.charAt(j))) {
+    j += 1;
+  }
+
+  if (j >= slice.length) return null;
+
+  const ch = slice.charAt(j);
+
+  // Check for currency symbol other than "$"
+  if (ch !== '$' && /\p{Sc}/u.test(ch)) {
+    // Check if a digit follows the marker
+    let k = j + 1;
+    // Skip one whitespace and/or one minus
+    if (k < slice.length && /\s/.test(slice.charAt(k))) k += 1;
+    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
+    if (k < slice.length && /\d/.test(slice.charAt(k))) return null;
+    return 'foreign';
+  }
+
+  // Check for "$"
+  if (ch === '$') {
+    // Plain "$" is nothing, but check if a digit follows
+    let k = j + 1;
+    if (k < slice.length && /\s/.test(slice.charAt(k))) k += 1;
+    if (k < slice.length && (slice.charAt(k) === '-' || slice.charAt(k) === '\u2212')) k += 1;
+    if (k < slice.length && /\d/.test(slice.charAt(k))) return null;
+    return null;
+  }
+
+  // Check for letters (USD or FOREIGN_CODES or FOREIGN_DOLLAR_PREFIXES + "$")
+  if (/[A-Za-z]/.test(ch)) {
+    // Look at no more than 4 letters
+    let k = j;
+    while (k < slice.length && k < j + 4 && /[A-Za-z]/.test(slice.charAt(k))) {
+      k += 1;
+    }
+    const letters = slice.slice(j, k);
+
+    // Check for FOREIGN_DOLLAR_PREFIXES followed by "$"
+    if (FOREIGN_DOLLAR_PREFIXES.includes(letters) && k < slice.length && slice.charAt(k) === '$') {
+      // Check if a digit follows the marker
+      let m = k + 1;
+      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
+      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
+      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      return 'foreign';
+    }
+
+    // Check for "USD" or FOREIGN_CODES
+    if (letters === 'USD') {
+      // Check if a digit follows the marker
+      let m = k;
+      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
+      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
+      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      return 'usd';
+    }
+    if (FOREIGN_CODES.includes(letters)) {
+      // Check if a digit follows the marker
+      let m = k;
+      if (m < slice.length && /\s/.test(slice.charAt(m))) m += 1;
+      if (m < slice.length && (slice.charAt(m) === '-' || slice.charAt(m) === '\u2212')) m += 1;
+      if (m < slice.length && /\d/.test(slice.charAt(m))) return null;
+      return 'foreign';
+    }
+
+    // Letters don't match any known code
+    return null;
+  }
+
+  return null;
 }
 // FACTORY:END marker-after
 
@@ -99,7 +252,36 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
  * Linear time: patterns such as /(?<![A-Za-z])(?:C|CA|...)\$/ with a fixed list are fine.
  */
 export function textCurrencies(text: string): TextCurrencies {
-  throw new Error("not implemented");
+  // Check for prefixDollar: "$" with a run of letters touching it on the left that is exactly one of FOREIGN_DOLLAR_PREFIXES
+  const prefixDollarRe = new RegExp(`(?<!\\p{L})(?:${FOREIGN_DOLLAR_PREFIXES.join("|")})\\$`, "u");
+  const prefixDollar = prefixDollarRe.test(text);
+
+  // Check for DOLLAR_CODES as whole words
+  const dollarCodeRe = new RegExp(`(?<!\\p{L})(?:${DOLLAR_CODES.join("|")})(?!\\p{L})`, "u");
+  const hasDollarCode = dollarCodeRe.test(text);
+
+  // Check for FOREIGN_CODES as whole words
+  const foreignCodeRe = new RegExp(`(?<!\\p{L})(?:${FOREIGN_CODES.join("|")})(?!\\p{L})`, "u");
+  const hasForeignCode = foreignCodeRe.test(text);
+
+  // Check for currency symbol other than "$"
+  // [^\$\P{Sc}] matches characters that are currency symbols but not "$"
+  const foreignSymbolRe = /[^\$\P{Sc}]/u;
+  const hasForeignSymbol = foreignSymbolRe.test(text);
+
+  // Check for "$" anywhere
+  const hasDollar = text.includes('$');
+
+  // Check for "USD" as whole word
+  const usdWordRe = /(?<!\p{L})USD(?!\p{L})/u;
+  const hasUsdWord = usdWordRe.test(text);
+
+  const hasForeign = prefixDollar || hasForeignCode || hasForeignSymbol;
+  const hasUsd = hasDollar || hasUsdWord;
+  const bareDollarIsUsd = !prefixDollar && !hasDollarCode;
+  const unmarkedIsUsd = hasUsd && !hasForeign;
+
+  return { bareDollarIsUsd, unmarkedIsUsd };
 }
 // FACTORY:END text-currencies
 
@@ -117,7 +299,45 @@ export function textCurrencies(text: string): TextCurrencies {
  * other match is one, even if it is neither usd nor foreign.
  */
 export function findOccurrences(text: string, cents: number, currencies: TextCurrencies): Occurrence[] {
-  throw new Error("not implemented");
+  const results: Occurrence[] = [];
+  const numbers = findNumbers(text);
+
+  for (const num of numbers) {
+    if (num.cents !== cents) continue;
+
+    const before = markerBefore(text, num.start);
+    const after = markerAfter(text, num.end);
+
+    // Determine foreign
+    const foreign = before.currency === 'foreign' || after === 'foreign';
+
+    // Determine usd (only when not foreign)
+    let usd = false;
+    if (!foreign) {
+      if (before.currency === 'usd' || after === 'usd') {
+        usd = true;
+      } else if (before.currency === 'dollar') {
+        usd = currencies.bareDollarIsUsd;
+      } else {
+        // No marker at all
+        if (num.twoDecimals && currencies.unmarkedIsUsd) {
+          usd = true;
+        }
+      }
+    }
+
+    // Determine credit
+    const credit = before.credit;
+
+    // Skip if no marker at all AND no two decimals
+    if (before.currency === null && after === null && !num.twoDecimals) {
+      continue;
+    }
+
+    results.push({ start: num.start, usd, foreign, credit });
+  }
+
+  return results;
 }
 // FACTORY:END find-occurrences
 
@@ -131,7 +351,19 @@ export function findOccurrences(text: string, cents: number, currencies: TextCur
  * Linear time.
  */
 export function mentionsRefund(text: string): boolean {
-  throw new Error("not implemented");
+  // First, blank out exclusion phrases (words may be separated by any whitespace)
+  let cleaned = text
+    .replace(/returns\s+&\s+refunds/i, '')
+    .replace(/returns\s+and\s+refunds/i, '')
+    .replace(/refund\s+policies/i, '')
+    .replace(/refund\s+policy/i, '');
+
+  // Search for refund words as whole words (no letter or digit touching)
+  // Words: refund(s|ed|ing)?, reversal, chargeback, money back, credited
+  // "money back" has any whitespace between words
+  const refundWordRe = /(?<![A-Za-z0-9])(?:refund(?:s|ed|ing)?|reversal|chargeback|money\s+back|credited)(?![A-Za-z0-9])/i;
+
+  return refundWordRe.test(cleaned);
 }
 // FACTORY:END mentions-refund
 
@@ -143,7 +375,35 @@ export function mentionsRefund(text: string): boolean {
  * position, so it is linear time.
  */
 export function refundMask(body: string): Uint8Array {
-  throw new Error("not implemented");
+  const mask = new Uint8Array(body.length);
+  const lines = body.split('\n');
+  let prevNonBlankHasRefund = false;
+  let pos = 0;
+
+  for (const line of lines) {
+    const lineStart = pos;
+    const lineEnd = pos + line.length;
+    pos = lineEnd + 1; // +1 for the '\n' separator
+
+    const isBlank = line.trim().length === 0;
+
+    if (isBlank) {
+      // Blank line: doesn't reset prevNonBlankHasRefund, marks nothing
+    } else {
+      const hasRefund = mentionsRefund(line);
+      const lineHasRefund = hasRefund || prevNonBlankHasRefund;
+
+      if (lineHasRefund) {
+        for (let j = lineStart; j < lineEnd; j++) {
+          mask[j] = 1;
+        }
+      }
+
+      prevNonBlankHasRefund = hasRefund;
+    }
+  }
+
+  return mask;
 }
 // FACTORY:END refund-mask
 
@@ -160,6 +420,42 @@ export function refundMask(body: string): Uint8Array {
  * Never throws; linear time.
  */
 export function checkReceiptAmount(subject: string, body: string, cents: number): AmountCheck {
-  throw new Error("not implemented");
+  const currencies = textCurrencies(subject + '\n' + body);
+
+  const subjectOccurrences = findOccurrences(subject, cents, currencies);
+  const bodyOccurrences = findOccurrences(body, cents, currencies);
+  const allOccurrences = [...subjectOccurrences, ...bodyOccurrences];
+
+  // 1. no occurrence: "missing"
+  if (allOccurrences.length === 0) {
+    return 'missing';
+  }
+
+  // 2. any occurrence is foreign, or none is usd: "not-usd"
+  const anyForeign = allOccurrences.some((o) => o.foreign);
+  const anyUsd = allOccurrences.some((o) => o.usd);
+  if (anyForeign || !anyUsd) {
+    return 'not-usd';
+  }
+
+  // 3. mentionsRefund(subject), or every occurrence is a credit, or any occurrence IN THE BODY
+  //    starts where refundMask(body) is 1: "refund"
+  if (mentionsRefund(subject)) {
+    return 'refund';
+  }
+
+  const everyCredit = allOccurrences.every((o) => o.credit);
+  if (everyCredit) {
+    return 'refund';
+  }
+
+  const mask = refundMask(body);
+  const anyBodyInMask = bodyOccurrences.some((o) => mask[o.start] === 1);
+  if (anyBodyInMask) {
+    return 'refund';
+  }
+
+  // 4. else "ok"
+  return 'ok';
 }
 // FACTORY:END check-receipt-amount

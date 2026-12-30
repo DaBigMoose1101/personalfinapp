@@ -275,7 +275,49 @@ async function applyImportChange(dir: string, path: string, data: unknown): Prom
  * applyChange handles them.
  */
 async function applyReceiptChange(dir: string, path: string, data: unknown, email: Email | undefined): Promise<ChangeReply | null> {
-  throw new Error("not implemented");
+  if (path === "/api/agent/submit-receipt") {
+    if (email === undefined) return { status: 404, body: "Not found" };
+    const result = submitReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    try {
+      const reply = await submitReceipt(dir, email, result.data);
+      return { status: 200, body: JSON.stringify(reply) };
+    } catch (err) {
+      if (err instanceof EmailError) {
+        return { status: 400, body: err.message };
+      }
+      throw err;
+    }
+  }
+  if (path === "/api/receipts/approve") {
+    const result = approveReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await approveReceipt(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/reject") {
+    const result = receiptIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await rejectReceipt(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/unmatch") {
+    const result = receiptIdInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await unmatchReceipt(dir, result.data.id);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  if (path === "/api/receipts/attach") {
+    const result = attachReceiptInput.safeParse(data);
+    if (!result.success) return invalidReply(result.error);
+    await attachReceipt(dir, result.data);
+    const overview = await readOverview(dir);
+    return { status: 200, body: JSON.stringify(overview) };
+  }
+  return null;
 }
 // FACTORY:END apply-receipt-change
 

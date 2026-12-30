@@ -93,12 +93,12 @@ describe("GET /api/overview", () => {
     expectApiHeaders(reply.headers);
     expect(JSON.parse(reply.body)).toEqual({
       accounts: [ACCOUNT],
-      transactions: [{ ...TX, category: null }],
+      transactions: [{ ...TX, category: null, receipt: null }],
       cashFlow: [{ month: "2026-02", inCents: 0, outCents: 100, netCents: -100 }],
       categories: [],
       spending: [{ month: "2026-02", total: "$1.00", groups: [{ category: null, amount: "$1.00", share: "100.0%", count: 1 }] }],
       rules: [],
-      ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [],
+      ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [], receiptSuggestions: [], receiptChoices: [],
       forecast: { asOf: "2026-02-01", recurring: [], unavailable: "short-history", forecast: null },
       spendingLimit: { asOf: "2026-02-01", limit: null },
       costCuts: expect.objectContaining({ asOf: "2026-02-01", months: [], cuts: [] }),
@@ -124,7 +124,7 @@ describe("GET /api/overview", () => {
   it("gives empty arrays when there is no data directory", async () => {
     const server = await start({ token: TOKEN, dir: join(base, "none") });
     const reply = await send(server, "/api/overview", { headers: AUTH });
-    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: expect.objectContaining({ asOf: null, debts: [], highestRate: null }), revision: expect.any(Number), charts: [], dataSet: "sample", exportsDir: join(base, "none", "exports") });
+    expect(JSON.parse(reply.body)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [], receiptSuggestions: [], receiptChoices: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: expect.objectContaining({ asOf: null, debts: [], highestRate: null }), revision: expect.any(Number), charts: [], dataSet: "sample", exportsDir: join(base, "none", "exports") });
   });
 
   it("answers HEAD with no body", async () => {

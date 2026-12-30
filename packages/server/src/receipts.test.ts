@@ -100,9 +100,9 @@ async function snapshot() {
   const files = entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name)).sort();
   return Promise.all(files.map(async (name) => [name, await readFile(name, "utf8")]));
 }
-async function refused(promise: Promise<unknown>, status: number, message: string) {
+async function refused(run: () => Promise<unknown>, status: number, message: string) {
   const before = await snapshot();
-  const error = await promise.then(() => null, (e: unknown) => e);
+  const error = await run().then(() => null, (e: unknown) => e);
   expect(error).toBeInstanceOf(ChangeError);
   expect([(error as ChangeError).status, (error as ChangeError).message]).toEqual([status, message]);
   expect(await snapshot()).toEqual(before);
@@ -235,7 +235,7 @@ describe("submitReceipt", () => {
     ["Total $22.50", { date: "2026-02-28" }, "That date is before your bank data starts."],
   ])("refuses %s %j and changes no file (AC3)", async (body, fields, message) => {
     mail("1-1", body);
-    await refused(submit("1-1", fields), 400, message);
+    await refused(() => submit("1-1", fields), 400, message);
   });
 
   it("passes on the inbox's error and writes nothing", async () => {
@@ -251,9 +251,9 @@ describe("submitReceipt", () => {
     for (const step of [async () => {}, () => approve(), async () => rejectReceipt(dir, (await one()).id)]) {
       await step();
       read.mockClear();
-      await refused(submit("1-1"), 400, known);
+      await refused(() => submit("1-1"), 400, known);
       expect(read).not.toHaveBeenCalled();
-      await refused(submit("1-1", { inboxId: INBOX2 }), 400, known);
+      await refused(() => submit("1-1", { inboxId: INBOX2 }), 400, known);
     }
     await sync([bankTx("t1", "2026-03-11", -2250)]);
     expect(await statuses()).toEqual([["1-1", "rejected", null]]);
@@ -273,7 +273,7 @@ describe("submitReceipt", () => {
       amountCents: 7, date: "2026-03-10", mentionsRefund: false, status: "open", transactionId: null, declinedIds: [],
     })));
     mail("1-1");
-    await refused(submit("1-1"), 400, "100 receipts are waiting. Ask the user to review them in the dashboard first.");
+    await refused(() => submit("1-1"), 400, "100 receipts are waiting. Ask the user to review them in the dashboard first.");
   });
 
   it("is emptied by sample data (AC16)", async () => {
@@ -308,19 +308,29 @@ describe("the user's choices", () => {
       { id: (await one()).id, merchant: "Shop", date: "2026-03-10", subject: "Your receipt" });
   });
 
+  it("moves an approved expense's label to the transaction the user picks", async () => {
+    mail("1-1");
+    await submit("1-1");
+    await approve();
+    await setUserLabel(dir, { transactionId: `email-expense-${(await one()).id}`, category: "dining" });
+    await sync([bankTx("t1", "2026-03-11", -2250), bankTx("t2", "2026-03-12", -2250)]);
+    await attachReceipt(dir, { id: (await one()).id, transactionId: "t2" });
+    expect(await readDataFile(dir, LABELS_FILE)).toEqual({ t2: { category: "dining", setBy: "user" } });
+  });
+
   it("refuses a pick that isn't a candidate or a receipt that isn't waiting", async () => {
     await bank(bankTx("t1", "2026-03-11", -2250), bankTx("t2", "2026-03-12", -2250));
     mail("1-1");
     await submit("1-1");
     const { id } = await one();
-    await refused(attachReceipt(dir, { id, transactionId: "newest" }), 404, "That transaction no longer matches. Pick again.");
-    await refused(attachReceipt(dir, { id: UNKNOWN, transactionId: "t1" }), 404, GONE);
+    await refused(() => attachReceipt(dir, { id, transactionId: "newest" }), 404, "That transaction no longer matches. Pick again.");
+    await refused(() => attachReceipt(dir, { id: UNKNOWN, transactionId: "t1" }), 404, GONE);
     await rejectReceipt(dir, id);
-    await refused(attachReceipt(dir, { id, transactionId: "t1" }), 404, GONE);
-    await refused(rejectReceipt(dir, id), 404, GONE);
-    await refused(rejectReceipt(dir, UNKNOWN), 404, GONE);
-    await refused(unmatchReceipt(dir, id), 404, GONE);
-    await refused(approve(), 404, GONE);
+    await refused(() => attachReceipt(dir, { id, transactionId: "t1" }), 404, GONE);
+    await refused(() => rejectReceipt(dir, id), 404, GONE);
+    await refused(() => rejectReceipt(dir, UNKNOWN), 404, GONE);
+    await refused(() => unmatchReceipt(dir, id), 404, GONE);
+    await refused(() => approve(), 404, GONE);
   });
 
   it("makes a choice a suggestion with None of these", async () => {
@@ -382,8 +392,8 @@ describe("the user's choices", () => {
   it("checks the dates again on approval", async () => {
     mail("1-1");
     await submit("1-1");
-    await refused(approve({ date: "2026-04-02" }), 400, "That date is in the future. Submit it once it has been paid.");
-    await refused(approve({ date: "2026-02-01" }), 400, "That date is before your bank data starts.");
+    await refused(() => approve({ date: "2026-04-02" }), 400, "That date is in the future. Submit it once it has been paid.");
+    await refused(() => approve({ date: "2026-02-01" }), 400, "That date is before your bank data starts.");
   });
 });
 

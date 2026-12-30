@@ -81,7 +81,40 @@ function CategorySelect({
  * nothing. All email text is React text.
  */
 function ReceiptNote({ transaction, saving, onChange }: { transaction: OverviewTransaction; saving: boolean; onChange: Change }): ReactElement | null {
-  throw new Error("not implemented");
+  const receipt = transaction.receipt;
+  if (receipt === null) return null;
+
+  const isEmailExpense = transaction.accountId === EMAIL_ACCOUNT_ID;
+  const { merchant, date: receiptDate, subject, id: receiptId } = receipt;
+
+  const handleClick = () => {
+    if (saving) return;
+    if (isEmailExpense) {
+      onChange("/api/receipts/reject", { id: receiptId });
+    } else {
+      onChange("/api/receipts/unmatch", { id: receiptId });
+    }
+  };
+
+  return (
+    <div className="receipt-note">
+      <p>
+        {isEmailExpense
+          ? `From the email "${subject}"`
+          : `Receipt: ${merchant}, ${formatDay(receiptDate)}, "${subject}"`}
+      </p>
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-disabled={saving ? "true" : undefined}
+        aria-label={isEmailExpense
+          ? `Remove expense: ${merchant}, ${formatDay(receiptDate)}`
+          : `Not this receipt: ${merchant}, ${formatDay(receiptDate)}`}
+      >
+        {isEmailExpense ? "Remove" : "Not this receipt"}
+      </button>
+    </div>
+  );
 }
 // FACTORY:END receipt-note
 

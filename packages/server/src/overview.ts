@@ -3,7 +3,7 @@ import { monthlyCashFlow } from "@finapp/shared/cash-flow";
 import { chartData } from "@finapp/shared/charts";
 import { costCuts } from "@finapp/shared/cost-cuts";
 import { cashForecast } from "@finapp/shared/forecast";
-import type { Overview, OverviewReceiptRef, OverviewTransaction } from "@finapp/shared/overview";
+import type { Overview, OverviewReceiptChoice, OverviewReceiptRef, OverviewReceiptSuggestion, OverviewTransaction } from "@finapp/shared/overview";
 import { candidatesFor, EMAIL_ACCOUNT_ID, EMAIL_EXPENSE_PREFIX, possibleDuplicate, receiptTransactions, withinBankDates } from "@finapp/shared/receipts";
 import { basename, join } from "node:path";
 import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/labels";
@@ -64,7 +64,10 @@ export async function readBankSources(dir: string): Promise<LabelSources & { acc
  * passed on unchanged. Writes nothing; storage errors pass through.
  */
 export async function readLabelSources(dir: string): Promise<LabelSources & { accounts: Account[] }> {
-  throw new Error("not implemented");
+  const sources = await readBankSources(dir);
+  const receipts = await readDataFile(dir, RECEIPTS_FILE);
+  const emailTransactions = receiptTransactions(receipts);
+  return { ...sources, transactions: [...sources.transactions, ...emailTransactions] };
 }
 // FACTORY:END read-label-sources
 
@@ -79,7 +82,50 @@ export async function readLabelSources(dir: string): Promise<LabelSources & { ac
  * sorted by date descending (newest first), then id ascending (plain < and >).
  */
 export function receiptLists(receipts: Receipt[], bank: Transaction[]): Pick<Overview, "receiptSuggestions" | "receiptChoices"> {
-  throw new Error("not implemented");
+  const taken = new Set<string>();
+  for (const r of receipts) {
+    if (r.status === "attached" && r.transactionId) {
+      taken.add(r.transactionId);
+    }
+  }
+
+  const suggestions: OverviewReceiptSuggestion[] = [];
+  const choices: OverviewReceiptChoice[] = [];
+
+  for (const r of receipts) {
+    if (r.status !== "open") continue;
+
+    const candidates = candidatesFor(r, bank, taken);
+    const entry: OverviewReceiptSuggestion = {
+      id: r.id,
+      merchant: r.merchant,
+      amountCents: r.amountCents,
+      date: r.date,
+      subject: r.subject,
+      receivedAt: r.receivedAt,
+      mentionsRefund: r.mentionsRefund,
+      possibleDuplicate: possibleDuplicate(r, receipts),
+    };
+
+    if (candidates.length === 0) {
+      suggestions.push(entry);
+    } else {
+      choices.push({ ...entry, candidateIds: candidates.map((c) => c.id) });
+    }
+  }
+
+  const sortFn = (a: { date: string; id: string }, b: { date: string; id: string }) => {
+    if (a.date > b.date) return -1;
+    if (a.date < b.date) return 1;
+    if (a.id < b.id) return -1;
+    if (a.id > b.id) return 1;
+    return 0;
+  };
+
+  return {
+    receiptSuggestions: suggestions.sort(sortFn),
+    receiptChoices: choices.sort(sortFn),
+  };
 }
 // FACTORY:END receipt-lists
 
@@ -90,7 +136,27 @@ export function receiptLists(receipts: Receipt[], bank: Transaction[]): Pick<Ove
  * + id. Open and rejected receipts are left out.
  */
 export function receiptRefs(receipts: Receipt[]): Map<string, OverviewReceiptRef> {
-  throw new Error("not implemented");
+  const map = new Map<string, OverviewReceiptRef>();
+
+  for (const r of receipts) {
+    if (r.status === "attached" && r.transactionId) {
+      map.set(r.transactionId, {
+        id: r.id,
+        merchant: r.merchant,
+        date: r.date,
+        subject: r.subject,
+      });
+    } else if (r.status === "approved") {
+      map.set(EMAIL_EXPENSE_PREFIX + r.id, {
+        id: r.id,
+        merchant: r.merchant,
+        date: r.date,
+        subject: r.subject,
+      });
+    }
+  }
+
+  return map;
 }
 // FACTORY:END receipt-refs
 

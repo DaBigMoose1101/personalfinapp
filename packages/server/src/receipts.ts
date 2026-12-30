@@ -49,7 +49,9 @@ export type ReceiptState = { receipts: Receipt[]; labels: Record<string, Label>;
  * uncleaned message.
  */
 export function fingerprintOf(message: MailBody): string {
-  throw new Error("not implemented");
+  const payload = JSON.stringify([message.receivedAt, message.senderAddress, message.subject, message.body]);
+  const hash = createHash("sha256").update(payload).digest("hex");
+  return hash;
 }
 // FACTORY:END fingerprint-of
 
@@ -59,7 +61,16 @@ export function fingerprintOf(message: MailBody): string {
  * `bank` is empty or date is before its earliest transaction date. Dates are YYYY-MM-DD strings.
  */
 export function checkReceiptDate(date: string, today: string, bank: Transaction[]): void {
-  throw new Error("not implemented");
+  if (date > today) {
+    throw new ChangeError(400, FUTURE_DATE);
+  }
+  if (bank.length === 0) {
+    throw new ChangeError(400, BEFORE_BANK_DATA);
+  }
+  const earliest = bank.reduce((min, t) => (t.date < min ? t.date : min), bank[0]!.date);
+  if (date < earliest) {
+    throw new ChangeError(400, BEFORE_BANK_DATA);
+  }
 }
 // FACTORY:END check-receipt-date
 
@@ -69,7 +80,9 @@ export function checkReceiptDate(date: string, today: string, bank: Transaction[
  * Writes nothing. A damaged file rejects with DataFileError.
  */
 export async function readReceiptState(dir: string): Promise<ReceiptState> {
-  throw new Error("not implemented");
+  const receipts = await readDataFile<Receipt[]>(dir, RECEIPTS_FILE);
+  const { labels, transactions } = await readBankSources(dir);
+  return { receipts, labels, bank: transactions };
 }
 // FACTORY:END read-receipt-state
 
@@ -82,7 +95,18 @@ export async function readReceiptState(dir: string): Promise<ReceiptState> {
  * isDeepStrictEqual). Resolves to settled. Must be called inside an enqueued task.
  */
 export async function commitReceipts(dir: string, before: ReceiptState, changed: Receipt[]): Promise<Receipt[]> {
-  throw new Error("not implemented");
+  const settled = settleReceipts(changed, before.bank);
+  const labels = settleLabels(before.labels, settled);
+
+  if (!isDeepStrictEqual(labels, before.labels)) {
+    await writeDataFile(dir, LABELS_FILE, labels);
+  }
+
+  if (!isDeepStrictEqual(settled, before.receipts)) {
+    await writeDataFile(dir, RECEIPTS_FILE, settled);
+  }
+
+  return settled;
 }
 // FACTORY:END commit-receipts
 
@@ -92,7 +116,10 @@ export async function commitReceipts(dir: string, before: ReceiptState, changed:
  * NOT enqueued: callers already run inside an enqueued task (calling enqueue here would deadlock).
  */
 export async function settle(dir: string): Promise<void> {
-  throw new Error("not implemented");
+  const receipts = await readDataFile(dir, RECEIPTS_FILE);
+  const { labels, transactions: bank } = await readBankSources(dir);
+  const before: ReceiptState = { receipts, labels, bank };
+  await commitReceipts(dir, before, receipts);
 }
 // FACTORY:END settle
 
@@ -122,7 +149,91 @@ export async function submitReceipt(
   input: SubmitReceiptInput,
   today: string = localDate(new Date()),
 ): Promise<SubmitResult> {
-  throw new Error("not implemented");
+  // 1. Read RECEIPTS_FILE; if one has this inboxId AND messageId: ChangeError(400, KNOWN_EMAIL)
+  const receipts = await readDataFile<Receipt[]>(dir, RECEIPTS_FILE);
+  if (receipts.some((r) => r.inboxId === input.inboxId && r.messageId === input.messageId)) {
+    throw new ChangeError(400, KNOWN_EMAIL);
+  }
+
+  // 2. Read the email (EmailError passes through)
+  const message = await email.read({ inboxId: input.inboxId, messageId: input.messageId });
+
+  // 3. Parse amount, clean subject and body, check receipt amount
+  const cents = parseDollars(input.amount)!;
+  const subject = cleanEmailLine(message.subject);
+  const body = cleanEmailText(message.body, MAX_BODY_CHARS).text;
+  const amountCheck = checkReceiptAmount(subject, body, cents);
+  if (amountCheck === "missing") throw new ChangeError(400, AMOUNT_MISSING);
+  if (amountCheck === "not-usd") throw new ChangeError(400, NOT_USD);
+  if (amountCheck === "refund") throw new ChangeError(400, IS_REFUND);
+
+  // 4. In one enqueue() task: validate, create, and commit
+  const { receipt, settled, bank } = await enqueue(async () => {
+    const state = await readReceiptState(dir);
+
+    // Check for duplicate by inboxId+messageId or fingerprint (any status)
+    const fingerprint = fingerprintOf(message);
+    if (
+      state.receipts.some(
+        (r) =>
+          (r.inboxId === input.inboxId && r.messageId === input.messageId) ||
+          r.fingerprint === fingerprint
+      )
+    ) {
+      throw new ChangeError(400, KNOWN_EMAIL);
+    }
+
+    // Validate date
+    checkReceiptDate(input.date, today, state.bank);
+
+    // Check MAX_OPEN_RECEIPTS
+    const openCount = state.receipts.filter((r) => r.status === "open").length;
+    if (openCount >= MAX_OPEN_RECEIPTS) {
+      throw new ChangeError(400, TOO_MANY_RECEIPTS);
+    }
+
+    // Build the new receipt
+    const newReceipt: Receipt = {
+      id: randomUUID(),
+      inboxId: input.inboxId,
+      messageId: input.messageId,
+      fingerprint,
+      subject,
+      receivedAt: message.receivedAt,
+      merchant: input.merchant,
+      amountCents: cents,
+      date: input.date,
+      mentionsRefund: mentionsRefund(subject + "\n" + body),
+      status: "open",
+      transactionId: null,
+      declinedIds: [],
+    };
+
+    // Commit and get settled receipts
+    const settled = await commitReceipts(dir, state, [...state.receipts, newReceipt]);
+    return { receipt: newReceipt, settled, bank: state.bank };
+  });
+
+  // 5. Resolve to SubmitResult
+  const attachedTransactionIds = new Set<string>(
+    settled.filter((r) => r.status === "attached" && r.transactionId).map((r) => r.transactionId!)
+  );
+
+  const isAttached = settled.some((r) => r.id === receipt.id && r.status === "attached");
+
+  let result: "attached" | "user-picks" | "suggested";
+  if (isAttached) {
+    result = "attached";
+  } else {
+    const candidates = candidatesFor(receipt, bank, attachedTransactionIds);
+    result = candidates.length > 0 ? "user-picks" : "suggested";
+  }
+
+  return {
+    result,
+    mentionsRefund: receipt.mentionsRefund,
+    possibleDuplicate: possibleDuplicate(receipt, settled),
+  };
 }
 // FACTORY:END submit-receipt
 
@@ -134,7 +245,24 @@ export async function submitReceipt(
  * "approved"; commitReceipts may then attach it. The amount need not be in the email.
  */
 export function approveReceipt(dir: string, input: ApproveReceiptInput, today: string = localDate(new Date())): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const state = await readReceiptState(dir);
+    const receipt = state.receipts.find((r) => r.id === input.id);
+    if (!receipt || receipt.status !== "open") {
+      throw new ChangeError(404, NOT_WAITING);
+    }
+    checkReceiptDate(input.date, today, state.bank);
+    const amountCents = parseDollars(input.amount)!;
+    const next: Receipt = {
+      ...receipt,
+      merchant: input.merchant,
+      amountCents,
+      date: input.date,
+      status: "approved",
+    };
+    const receipts = state.receipts.map((r) => (r === receipt ? next : r));
+    await commitReceipts(dir, state, receipts);
+  });
 }
 // FACTORY:END approve-receipt
 
@@ -144,7 +272,16 @@ export function approveReceipt(dir: string, input: ApproveReceiptInput, today: s
  * Unknown id or another status: ChangeError(404, NOT_WAITING).
  */
 export function rejectReceipt(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const state = await readReceiptState(dir);
+    const receipt = state.receipts.find((r) => r.id === id);
+    if (!receipt || (receipt.status !== "open" && receipt.status !== "approved")) {
+      throw new ChangeError(404, NOT_WAITING);
+    }
+    const next: Receipt = { ...receipt, status: "rejected" };
+    const receipts = state.receipts.map((r) => (r === receipt ? next : r));
+    await commitReceipts(dir, state, receipts);
+  });
 }
 // FACTORY:END reject-receipt
 
@@ -156,7 +293,34 @@ export function rejectReceipt(dir: string, id: string): Promise<void> {
  * transactionId; then commitReceipts.
  */
 export function attachReceipt(dir: string, input: AttachReceiptInput): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const state = await readReceiptState(dir);
+    const receipts = state.receipts.map(r => ({ ...r }));
+
+    const receipt = receipts.find(r => r.id === input.id);
+    if (!receipt || receipt.status !== "open") {
+      throw new ChangeError(404, NOT_WAITING);
+    }
+
+    const bank = await readBankSources(dir);
+    const attachedTransactionIds = new Set<string>(
+      receipts
+        .filter(r => r.status === "attached" && r.transactionId)
+        .map(r => r.transactionId!)
+    );
+
+    const candidates = candidatesFor(receipt, bank.transactions, attachedTransactionIds);
+    const isCandidate = candidates.some(c => c.id === input.transactionId);
+
+    if (!isCandidate) {
+      throw new ChangeError(404, NOT_CANDIDATE);
+    }
+
+    const idx = receipts.findIndex(r => r.id === input.id);
+    receipts[idx] = { ...receipt, status: "attached", transactionId: input.transactionId };
+
+    await commitReceipts(dir, state, receipts);
+  });
 }
 // FACTORY:END attach-receipt
 
@@ -170,6 +334,38 @@ export function attachReceipt(dir: string, input: AttachReceiptInput): Promise<v
  * declinedIds gets no duplicates. Then commitReceipts, which may match it elsewhere.
  */
 export function unmatchReceipt(dir: string, id: string): Promise<void> {
-  throw new Error("not implemented");
+  return enqueue(async () => {
+    const state = await readReceiptState(dir);
+    const receipts = state.receipts.map(r => ({ ...r }));
+
+    const receipt = receipts.find(r => r.id === id);
+    if (!receipt || (receipt.status !== "attached" && receipt.status !== "open")) {
+      throw new ChangeError(404, NOT_WAITING);
+    }
+
+    const bank = await readBankSources(dir);
+    const attachedTransactionIds = new Set<string>(
+      receipts
+        .filter(r => r.status === "attached" && r.transactionId)
+        .map(r => r.transactionId!)
+    );
+
+    if (receipt.status === "attached") {
+      if (receipt.transactionId && !receipt.declinedIds.includes(receipt.transactionId)) {
+        receipt.declinedIds = [...receipt.declinedIds, receipt.transactionId];
+      }
+      receipt.status = "open";
+      receipt.transactionId = null;
+    } else {
+      const candidates = candidatesFor(receipt, bank.transactions, attachedTransactionIds);
+      for (const candidate of candidates) {
+        if (!receipt.declinedIds.includes(candidate.id)) {
+          receipt.declinedIds = [...receipt.declinedIds, candidate.id];
+        }
+      }
+    }
+
+    await commitReceipts(dir, state, receipts);
+  });
 }
 // FACTORY:END unmatch-receipt

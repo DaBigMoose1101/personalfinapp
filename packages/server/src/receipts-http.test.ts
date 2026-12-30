@@ -47,7 +47,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await rm(dir, { recursive: true, force: true });
   await writeDataFile(dir, ACCOUNTS_FILE, [{ id: "a1", name: "Checking", institution: "Bank", type: "checking", balanceCents: 1, creditLimitCents: null }]);
-  await writeTransactions(dir, "2026-03", [bankTx("t1", -2250), bankTx("t2", -2250), { ...bankTx("t0", -1), date: "2026-01-01" }]);
+  await writeTransactions(dir, "2026-03", [bankTx("t1", -2250), bankTx("t2", -2250)]);
+  await writeTransactions(dir, "2026-01", [{ ...bankTx("t0", -1), date: "2026-01-01" }]);
   await writeDataFile(dir, RECEIPTS_FILE, [waiting]);
 });
 
