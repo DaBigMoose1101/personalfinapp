@@ -1,10 +1,10 @@
 // The "Ask Claude" section: the conversation and the message box.
 import type { AgentToolName } from "@finapp/shared/agent-tools";
-import { MAX_CHAT_TEXT, type ChatMessage } from "@finapp/shared/chat";
+import { CHAT_AGENTS, MAX_CHAT_TEXT, type ChatAgentId, type ChatMessage } from "@finapp/shared/chat";
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactElement } from "react";
 import { useChat } from "./chat.ts";
 
-/** The line shown when Claude used a tool. */
+/** The line shown when the agent used a tool. */
 export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_categories: "Looked at your categories",
   get_accounts: "Looked at your accounts",
@@ -32,7 +32,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
 /**
  * <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0}> holding, in order:
  * - a "user" or "agent" message: <div className="chat-message chat-<role>"> with
- *   <p className="chat-author">You</p> (or Claude) and <p className="chat-text">{text}</p>. The
+ *   <p className="chat-author">You</p> (or `label`, the agent's name) and <p className="chat-text">{text}</p>. The
  *   text is only ever a React child, never HTML; CSS keeps its line breaks.
  * - a "tool" message: <p className="chat-tool">{TOOL_PHRASES[name]}</p>.
  * The box follows new text only if it was already scrolled to the end: keep a ref `atEnd`
@@ -40,7 +40,7 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
  * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight. An empty
  * `messages` (a new chat) sets atEnd back to true.
  */
-export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement {
+export function ChatLog({ messages, label = "Claude" }: { messages: ChatMessage[]; label?: string }): ReactElement {
   const logRef = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
 
@@ -71,7 +71,7 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
           </p>
         ) : (
           <div className={`chat-message chat-${msg.role}`} key={i}>
-            <p className="chat-author">{msg.role === "user" ? "You" : "Claude"}</p>
+            <p className="chat-author">{msg.role === "user" ? "You" : label}</p>
             <p className="chat-text">{msg.text}</p>
           </div>
         )
@@ -80,14 +80,36 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
   );
 }
 
+// FACTORY:BEGIN agent-picker
+/**
+ * The agent picker: <div className="chat-agent"> holding, in order:
+ * - <label htmlFor="chat-agent">Agent</label>
+ * - <select id="chat-agent" value={agent} disabled={disabled}> with one
+ *   <option key={a.id} value={a.id}>{a.label}</option> per entry of CHAT_AGENTS, in order; onChange
+ *   calls onSelect(event.target.value as ChatAgentId); aria-describedby="chat-agent-hint" only when
+ *   `locked`.
+ * - when `locked`: <p id="chat-agent-hint" className="note">Start a new chat to change the
+ *   agent.</p> (the whole text on one line of JSX).
+ */
+export function AgentPicker({ agent, disabled, locked, onSelect }: {
+  agent: ChatAgentId;
+  disabled: boolean;
+  locked: boolean;
+  onSelect: (agent: ChatAgentId) => void;
+}): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END agent-picker
+
 /**
  * <section className="chat" aria-labelledby="chat-heading"> with, in order:
- * - <h2 id="chat-heading">Ask Claude</h2>
- * - <p className="note">Your messages, and any data Claude looks up to answer, are sent to
- *   Anthropic.</p>
- * - <ChatLog messages={chat?.messages ?? []} />
+ * - <h2 id="chat-heading">Ask {label}</h2>, label and provider being the chosen agent's (Claude's
+ *   until the chat has loaded)
+ * - <p className="note"> saying that messages and looked-up data are sent to the provider
+ * - <AgentPicker>, disabled until loaded, while working and while there are messages
+ * - <ChatLog messages={chat?.messages ?? []} label={label} />
  * - while chat.status is "working": <div className="chat-working"> with
- *   <p role="status">Claude is working...</p> and <button type="button">Stop</button> (stop()).
+ *   <p role="status">{label} is working...</p> and <button type="button">Stop</button> (stop()).
  * - <p role="alert" className="chat-error"> for chat.error, and one for `problem`, each only when
  *   not null.
  * - <form> (onSubmit: preventDefault, then submit) with <label htmlFor="chat-input">Your
@@ -108,11 +130,14 @@ export function ChatLog({ messages }: { messages: ChatMessage[] }): ReactElement
  * document.activeElement is that button when the ref is detached, focus the textarea.
  */
 export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
-  const { chat, problem, send, stop, reset } = useChat(token, onLocked);
+  const { chat, problem, send, stop, reset, select } = useChat(token, onLocked);
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const working = chat?.status === "working";
+  // Claude's until the chat has loaded.
+  const { id: agent, label, provider } = CHAT_AGENTS.find((a) => a.id === chat?.agent) ?? CHAT_AGENTS[0]!;
+  const locked = (chat?.messages.length ?? 0) > 0;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -144,12 +169,13 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
 
   return (
     <section className="chat" aria-labelledby="chat-heading">
-      <h2 id="chat-heading">Ask Claude</h2>
-      <p className="note">Your messages, and any data Claude looks up to answer, are sent to Anthropic.</p>
-      <ChatLog messages={chat?.messages ?? []} />
+      <h2 id="chat-heading">Ask {label}</h2>
+      <p className="note">Your messages, and any data {label} looks up to answer, are sent to {provider}.</p>
+      <AgentPicker agent={agent} disabled={chat === null || working || locked} locked={locked} onSelect={select} />
+      <ChatLog messages={chat?.messages ?? []} label={label} />
       {working && (
         <div className="chat-working">
-          <p role="status">Claude is working...</p>
+          <p role="status">{label} is working...</p>
           <button type="button" onClick={() => { stop(); textareaRef.current?.focus(); }} ref={stopRef}>Stop</button>
         </div>
       )}

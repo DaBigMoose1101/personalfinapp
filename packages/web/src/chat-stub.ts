@@ -5,6 +5,6 @@ type Fetch = (input: string, init: RequestInit) => Promise<Response>;
 export function withIdleChat(fetchFn: Fetch): Fetch {
   return (input, init) =>
     input === "/api/chat"
-      ? Promise.resolve(new Response(JSON.stringify({ status: "idle", messages: [], error: null })))
+      ? Promise.resolve(new Response(JSON.stringify({ agent: "claude", status: "idle", messages: [], error: null })))
       : fetchFn(input, init);
 }

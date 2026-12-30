@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGENT_SESSION_NAME, agentSessionSchema, type AgentSession } from "@finapp/shared/agent-session";
-import { startClaude } from "./agent-process.ts";
+import { startAgent } from "./agent-process.ts";
 import { createAppBanks } from "./app-banks.ts";
 import type { Banks } from "./banks.ts";
 import { createChat, type Chat } from "./chat.ts";
@@ -36,15 +36,15 @@ async function removeAgentSession(dataDir: string, token: string): Promise<void>
 }
 
 /**
- * The dashboard's chat: createChat with a start function that calls startClaude({ env:
+ * The dashboard's chat: createChat with a start function that calls startAgent(agent, { env:
  * process.env, dataDir, agentDir, ...events }), where agentDir is the repository's agent folder
  * found relative to this file: fileURLToPath(new URL("../../../agent", import.meta.url)).
  * Nothing is started until the first message.
  */
 function createAppChat(dataDir: string): Chat {
   const agentDir = fileURLToPath(new URL("../../../agent", import.meta.url));
-  return createChat(async (events) =>
-    startClaude({ env: process.env, dataDir, agentDir, ...events }),
+  return createChat(async (agent, events) =>
+    startAgent(agent, { env: process.env, dataDir, agentDir, ...events }),
   );
 }
 

@@ -484,6 +484,8 @@ rect.series-net,
 .chat-log:empty { border: 0; padding: 0; }
 .chat form, .chat-working, .chat-error { margin-top: 0.75rem; }
 .chat-working p { margin: 0; }
+.chat-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem; }
+.chat-agent .note { margin: 0; }
 
 /* The next note or card must not butt against the bank list. */
 .banks {

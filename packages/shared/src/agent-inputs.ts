@@ -2,7 +2,7 @@
 // check the tools' inputs with the same schemas.
 import { z } from "zod";
 import { cleanBankText } from "./bank-text.ts";
-import { MAX_CHAT_TEXT } from "./chat.ts";
+import { CHAT_AGENTS, MAX_CHAT_TEXT, type ChatAgentId } from "./chat.ts";
 import { EXPORT_DATA_SETS, EXPORT_FORMATS } from "./export.ts";
 import { parseDollars, parseDollarsOrZero, parsePercent } from "./money.ts";
 import { MAX_IMPORT_ROWS } from "./statement.ts";
@@ -72,6 +72,7 @@ export const removeRuleInput = z.strictObject({ merchant });
 /** What the dashboard chat's requests carry. */
 export const chatSendInput = z.strictObject({ text: z.string().trim().min(1).max(MAX_CHAT_TEXT) });
 export const chatEmptyInput = z.strictObject({});
+export const chatAgentInput = z.strictObject({ agent: z.enum(CHAT_AGENTS.map((a) => a.id) as [ChatAgentId, ...ChatAgentId[]]) });
 
 const chartId = z.uuid().describe("A chart id from list_charts");
 

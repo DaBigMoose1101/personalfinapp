@@ -1,5 +1,5 @@
 // The dashboard chat's requests and state.
-import type { ChatState } from "@finapp/shared/chat";
+import type { ChatAgentId, ChatState } from "@finapp/shared/chat";
 import { useEffect, useRef, useState } from "react";
 import { NOT_RUNNING } from "./load.ts";
 
@@ -19,6 +19,7 @@ export type ChatControls = {
   send(text: string): Promise<boolean>;
   stop(): void;
   reset(): void;
+  select(agent: ChatAgentId): void;
 };
 
 /**
@@ -213,5 +214,16 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     applyResult(result, requestNumber);
   };
 
-  return { chat, problem, send, stop, reset };
+  // FACTORY:BEGIN use-chat-select
+  /**
+   * Chooses the agent: POST "/api/chat/agent" with { agent }, applied by the same rules as reset()
+   * (no request without a token or signal; take the request number and clearTimer() before the
+   * await; after it, do nothing if the signal is aborted, else applyResult).
+   */
+  async function select(agent: ChatAgentId): Promise<void> {
+    throw new Error("not implemented");
+  }
+  // FACTORY:END use-chat-select
+
+  return { chat, problem, send, stop, reset, select };
 }

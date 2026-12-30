@@ -1,6 +1,6 @@
 // The dashboard chat: one conversation held in memory, answered by an agent process.
 import type { AgentToolName } from "@finapp/shared/agent-tools";
-import type { ChatMessage, ChatState } from "@finapp/shared/chat";
+import { CHAT_AGENTS, type ChatAgentId, type ChatMessage, type ChatState } from "@finapp/shared/chat";
 import type { StopReason } from "@agentclientprotocol/sdk";
 
 /** A refusal whose message is safe to show the user. */
@@ -13,7 +13,7 @@ export class ChatError extends Error {
   }
 }
 
-/** Claude needs the user to sign in. Thrown by an agent's start or prompt. */
+/** The agent needs the user to sign in. Thrown by an agent's start or prompt. */
 export class SignInError extends ChatError {}
 
 export type AgentProcess = {
@@ -28,22 +28,50 @@ export type ChatEvents = {
   onExit(): void;
 };
 
-export type StartAgent = (events: ChatEvents) => Promise<AgentProcess>;
+export type StartAgent = (agent: ChatAgentId, events: ChatEvents) => Promise<AgentProcess>;
 
 export type Chat = {
   state(): ChatState;
+  select(agent: ChatAgentId): ChatState;
   send(text: string): ChatState;
   stop(): ChatState;
   reset(): Promise<ChatState>;
   close(): Promise<void>;
 };
 
-export const BUSY = "Claude is still answering. Wait, or press Stop.";
 export const CLOSED = "The app is closing.";
-export const INCOMPLETE = "Claude stopped before finishing.";
-export const SIGN_IN = "Claude isn't signed in. Run claude in a terminal, sign in, then try again.";
-export const NOT_STARTED = "Claude couldn't start. Try again.";
-export const UNEXPECTED_EXIT = "Claude stopped unexpectedly. Send a message to start again.";
+/** The refusal of select() while there is a conversation. */
+export const AGENT_LOCKED = "Start a new chat to change the agent.";
+
+/** The messages that name the agent. */
+export type AgentMessages = {
+  busy: string;
+  incomplete: string;
+  signIn: string;
+  notStarted: string;
+  unexpectedExit: string;
+};
+
+// FACTORY:BEGIN chat-messages
+/**
+ * The messages for `agent`, using its label from CHAT_AGENTS:
+ * - busy: "<label> is still answering. Wait, or press Stop."
+ * - incomplete: "<label> stopped before finishing."
+ * - notStarted: "<label> couldn't start. Try again."
+ * - unexpectedExit: "<label> stopped unexpectedly. Send a message to start again."
+ * - signIn: for "claude" exactly "Claude isn't signed in. Run claude in a terminal, sign in, then
+ *   try again."; for "gemini" exactly "Gemini isn't signed in. Set GEMINI_API_KEY before npm start,
+ *   then restart the app."
+ */
+export function chatMessages(agent: ChatAgentId): AgentMessages {
+  throw new Error("not implemented");
+}
+// FACTORY:END chat-messages
+
+/** Claude's messages. */
+export const {
+  busy: BUSY, incomplete: INCOMPLETE, signIn: SIGN_IN, notStarted: NOT_STARTED, unexpectedExit: UNEXPECTED_EXIT,
+} = chatMessages("claude");
 
 export const MAX_MESSAGES = 200;
 export const MAX_MESSAGE_CHARS = 100_000;
@@ -63,6 +91,7 @@ type Turn = {
 
 class ChatSession implements Chat {
   private start: StartAgent;
+  private agent: ChatAgentId = "claude";
   private messages: ChatMessage[] = [];
   private error: string | null = null;
   private closed = false;
@@ -83,6 +112,7 @@ class ChatSession implements Chat {
    */
   state(): ChatState {
     return {
+      agent: this.agent,
       status: this.turn !== null ? "working" : "idle",
       messages: this.messages.map((m) => ({ ...m })),
       error: this.error,
@@ -138,11 +168,11 @@ class ChatSession implements Chat {
             if (this.slot !== slot) return;
             this.slot = null;
             if (this.turn !== null && this.turn.slot === slot) {
-              this.finish(this.turn, this.turn.stopped ? null : UNEXPECTED_EXIT);
+              this.finish(this.turn, this.turn.stopped ? null : chatMessages(this.agent).unexpectedExit);
             }
           },
         };
-        resolve(this.start(events));
+        resolve(this.start(this.agent, events));
       }),
     };
     slot.agent.catch(() => {});
@@ -202,7 +232,7 @@ class ChatSession implements Chat {
       if (this.slot === turn.slot) {
         this.slot = null;
       }
-      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? SIGN_IN : NOT_STARTED);
+      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? chatMessages(this.agent).signIn : chatMessages(this.agent).notStarted);
       return;
     }
 
@@ -218,13 +248,13 @@ class ChatSession implements Chat {
       // After await, if this.turn is no longer turn, return.
       if (this.turn !== turn) return;
 
-      this.finish(turn, turn.stopped || reason === "end_turn" ? null : INCOMPLETE);
+      this.finish(turn, turn.stopped || reason === "end_turn" ? null : chatMessages(this.agent).incomplete);
     } catch (error) {
       // 3. If prompt rejects (and the turn is still current):
       if (this.turn !== turn) return;
 
       void this.discard(turn.slot);
-      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? SIGN_IN : UNEXPECTED_EXIT);
+      this.finish(turn, turn.stopped ? null : error instanceof SignInError ? chatMessages(this.agent).signIn : chatMessages(this.agent).unexpectedExit);
     }
   }
 
@@ -242,7 +272,7 @@ class ChatSession implements Chat {
       throw new ChatError(CLOSED, 409);
     }
     if (this.turn !== null) {
-      throw new ChatError(BUSY, 409);
+      throw new ChatError(chatMessages(this.agent).busy, 409);
     }
     this.error = null;
     this.addMessage({ role: "user", text });
@@ -253,6 +283,22 @@ class ChatSession implements Chat {
     void this.runTurn(this.turn, text);
     return this.state();
   }
+
+  // FACTORY:BEGIN select
+  /**
+   * Chooses the agent and returns this.state(). In order:
+   * - this.closed: throw new ChatError(CLOSED, 409);
+   * - agent === this.agent: return this.state(), changing nothing (even while working);
+   * - this.turn is not null, or this.messages is not empty: throw new ChatError(AGENT_LOCKED, 409),
+   *   changing nothing;
+   * - else: this.agent = agent, this.error = null, and if this.slot is not null
+   *   void this.discard(this.slot). Nothing is started until send().
+   * reset() keeps the chosen agent.
+   */
+  select(agent: ChatAgentId): ChatState {
+    throw new Error("not implemented");
+  }
+  // FACTORY:END select
 
   /**
    * Stops the current turn and returns this.state(). Does nothing if there is no turn or it is

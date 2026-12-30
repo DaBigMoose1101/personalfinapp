@@ -1,38 +1,25 @@
-// Starts Claude over the Agent Client Protocol, with nothing but the app's own MCP tools.
+// Starts an agent over the Agent Client Protocol, with nothing but the app's own MCP tools.
 import { spawn, type ChildProcess } from "node:child_process";
-import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Readable, Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import * as acp from "@agentclientprotocol/sdk";
 import type { PermissionOption, RequestPermissionOutcome } from "@agentclientprotocol/sdk";
 import { AGENT_TOOL_NAMES, type AgentToolName } from "@finapp/shared/agent-tools";
-import { ChatError, SignInError, NOT_STARTED, SIGN_IN, type AgentProcess } from "./chat.ts";
+import type { ChatAgentId } from "@finapp/shared/chat";
+import { ChatError, SignInError, chatMessages, type AgentProcess } from "./chat.ts";
+import { AGENT_PROFILES, SERVER_NAME, toolNameFromMeta, type AgentProfile, type PrivateFile } from "./agent-profiles.ts";
 
 export type { AgentProcess };
+export { toolNameFromMeta };
 
-/** The only variables the agent process gets from the app's environment. */
-const ENV_ALLOWED = [
-  "HOME", "PATH", "USER", "LOGNAME", "LANG", "LC_ALL", "TMPDIR",
-  "CLAUDE_CONFIG_DIR", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "CLAUDE_CODE_OAUTH_TOKEN",
-] as const;
-
-const ENV_FIXED = {
-  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-  CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
-  ENABLE_TOOL_SEARCH: "false",
-};
-
-const SERVER_NAME = "personalfinapp";
-const TOOL_PREFIX = `mcp__${SERVER_NAME}__`;
 const MCP_MAIN = fileURLToPath(new URL("../../mcp/src/main.ts", import.meta.url));
 
 export const STARTUP_TIMEOUT_MS = 30_000;
 /** How long close() waits after SIGTERM before SIGKILL. */
 export const KILL_AFTER_MS = 2000;
-/** The JSON-RPC error code ACP uses for "sign in first". */
-const AUTH_REQUIRED = -32000;
 
 export type StartOptions = {
   env: NodeJS.ProcessEnv;
@@ -43,65 +30,49 @@ export type StartOptions = {
   onExit(): void;
 };
 
+// FACTORY:BEGIN agent-env
 /**
- * The agent process's whole environment: each name in ENV_ALLOWED whose value in `source` is a
- * non-empty string, plus every entry of ENV_FIXED (ENV_FIXED wins). Nothing else passes.
- * Does not change `source`.
+ * The agent process's whole environment, from AGENT_PROFILES[id]:
+ * 1. each name of profile.envAllowed whose value in `source` is a non-empty string;
+ * 2. then, if profile.privateEnv exists, every entry of profile.privateEnv(privateDir);
+ * 3. then every entry of profile.envFixed.
+ * Later steps win. Nothing else passes. Does not change `source`.
+ * Throws an Error if profile.privateEnv exists and privateDir is undefined or "", so such an agent
+ * can never run with the user's own folders.
  */
-export function agentEnv(source: NodeJS.ProcessEnv): Record<string, string> {
-  const result: Record<string, string> = {};
-  for (const key of ENV_ALLOWED) {
-    const value = source[key];
-    if (typeof value === "string" && value !== "") {
-      result[key] = value;
-    }
-  }
-  for (const [key, value] of Object.entries(ENV_FIXED)) {
-    result[key] = value;
-  }
-  return result;
+export function agentEnv(id: ChatAgentId, source: NodeJS.ProcessEnv, privateDir?: string): Record<string, string> {
+  throw new Error("not implemented");
 }
+// FACTORY:END agent-env
 
+// FACTORY:BEGIN our-tool-name
 /**
- * The app's tool named by `toolName`: if it is exactly TOOL_PREFIX followed by one of
- * AGENT_TOOL_NAMES (case-sensitive, nothing before or after), that name; else undefined.
+ * The app's tool named by `toolName`: if it is exactly `prefix` followed by one of
+ * AGENT_TOOL_NAMES (case-sensitive, nothing before or after), that name; else undefined (also for
+ * anything that is not a string). `prefix` defaults to Claude's.
  */
-export function ourToolName(toolName: string | undefined): AgentToolName | undefined {
-  if (typeof toolName !== "string") return undefined;
-  if (!toolName.startsWith(TOOL_PREFIX)) return undefined;
-  const suffix = toolName.slice(TOOL_PREFIX.length);
-  if ((AGENT_TOOL_NAMES as readonly string[]).includes(suffix)) {
-    return suffix as AgentToolName;
-  }
-  return undefined;
+export function ourToolName(toolName: string | undefined, prefix: string = AGENT_PROFILES.claude.toolPrefix): AgentToolName | undefined {
+  throw new Error("not implemented");
 }
+// FACTORY:END our-tool-name
 
+// FACTORY:BEGIN decide-permission
 /**
- * Answers a permission request. The wanted kind is "allow_once" if ourToolName(toolName) is
- * defined, else "reject_once". Returns { outcome: "selected", optionId } of the first option
- * with exactly that kind, or { outcome: "cancelled" } if there is none. So an "allow_always" or
- * "reject_always" option is never selected.
+ * Answers a permission request for an agent. The wanted kind is "allow_once" only if
+ * profile.preApproved is false AND ourToolName(toolName, profile.toolPrefix) is defined; else
+ * "reject_once" (a pre-approving agent never needs to ask, so every request is refused).
+ * Returns { outcome: "selected", optionId } of the first option with exactly that kind, or
+ * { outcome: "cancelled" } if there is none. So an "allow_always" or "reject_always" option is
+ * never selected. `profile` defaults to Claude's.
  */
-export function decidePermission(toolName: string | undefined, options: PermissionOption[]): RequestPermissionOutcome {
-  const kind = ourToolName(toolName) !== undefined ? "allow_once" : "reject_once";
-  const found = options.find((o) => o.kind === kind);
-  if (found) return { outcome: "selected", optionId: found.optionId };
-  return { outcome: "cancelled" };
+export function decidePermission(
+  toolName: string | undefined,
+  options: PermissionOption[],
+  profile: AgentProfile = AGENT_PROFILES.claude,
+): RequestPermissionOutcome {
+  throw new Error("not implemented");
 }
-
-/**
- * The adapter's structured tool name: meta.claudeCode.toolName when `meta` is an object,
- * meta.claudeCode is an object and toolName is a string; else undefined. `meta` is untrusted
- * JSON of any shape (null, a string, an array...). Never throws.
- */
-export function toolNameFromMeta(meta: unknown): string | undefined {
-  if (meta === null || typeof meta !== "object") return undefined;
-  const cc = (meta as Record<string, unknown>)["claudeCode"];
-  if (cc === null || typeof cc !== "object") return undefined;
-  const tn = (cc as Record<string, unknown>)["toolName"];
-  if (typeof tn === "string") return tn;
-  return undefined;
-}
+// FACTORY:END decide-permission
 
 /**
  * The user's text as it is safe to give Claude, which otherwise acts on some of it itself:
@@ -122,30 +93,6 @@ export function guardInput(text: string): string {
 }
 
 /**
- * What session/new sends as _meta. `instructions` is the text of agent/AGENTS.md.
- * - tools: [] leaves no built-in tools; settingSources ignores the user's settings, hooks and
- *   plugins; strictMcpConfig ignores every other MCP server.
- * - CLAUDE.md files of every parent folder (the user's ~/.claude/CLAUDE.md among them) are
- *   turned off, so AGENTS.md goes in through the system prompt instead.
- * - Remote Control could let another device drive the session, so it is off.
- */
-function sessionMeta(instructions: string): Record<string, unknown> {
-  return {
-    systemPrompt: { append: instructions },
-    claudeCode: {
-      options: {
-        tools: [],
-        settingSources: ["project"],
-        strictMcpConfig: true,
-        persistSession: false,
-        env: { CLAUDE_CODE_DISABLE_CLAUDE_MDS: "1" },
-        settings: { disableRemoteControl: true, remoteControlAtStartup: false },
-      },
-    },
-  };
-}
-
-/**
  * Settles as `promise` does, but rejects with new Error("timed out") if it has not settled
  * within `ms` milliseconds. The timer is cleared when the promise settles first. A later
  * rejection of `promise` is never unhandled.
@@ -162,47 +109,55 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+// FACTORY:BEGIN to-chat-error
 /**
- * The error startClaude or prompt() rejects with, given any thrown value: if it is an object
- * whose `code` is AUTH_REQUIRED, new SignInError(SIGN_IN); else new ChatError(NOT_STARTED).
- * Nothing of the original error (message, data, cause) is kept. Never throws.
+ * The error startAgent or prompt() rejects with, for agent `id` (default "claude"), given any thrown
+ * value: if AGENT_PROFILES[id].isSignInError(error), new SignInError(chatMessages(id).signIn); else
+ * new ChatError(chatMessages(id).notStarted). Nothing of the original error (message, data, cause)
+ * is kept. Never throws.
  */
-export function toChatError(error: unknown): ChatError {
-  if (
-    error !== null &&
-    typeof error === "object" &&
-    (error as Record<string, unknown>)["code"] === AUTH_REQUIRED
-  ) {
-    return new SignInError(SIGN_IN);
-  }
-  return new ChatError(NOT_STARTED);
+export function toChatError(error: unknown, id: ChatAgentId = "claude"): ChatError {
+  throw new Error("not implemented");
 }
+// FACTORY:END to-chat-error
 
+// FACTORY:BEGIN make-private-folder
 /**
- * Starts the installed adapter as a child process, never through npx, PATH or a shell:
- * spawn(process.execPath, [bin], { cwd: agentDir, env: agentEnv(env), detached: true,
- * stdio: ["pipe", "pipe", "ignore"] }). `bin` is join(dirname(require.resolve(
- * "@agentclientprotocol/claude-agent-acp/package.json")), "dist", "index.js") with
- * require = createRequire(import.meta.url). Adds listeners that ignore "error" on the child and
- * on child.stdin, so a failed spawn or a closed pipe never crashes the app.
+ * Makes an agent's private folder and resolves to its path:
+ * - dir = await mkdtemp(join(tmpdir(), "finapp-agent-")), then chmod(dir, 0o700);
+ * - mkdir "home", "tmp" and "work" in it, mode 0o700;
+ * - for each file of `files`: mkdir(dirname(join(dir, file.path)), { recursive: true, mode: 0o700 }),
+ *   then writeFile(join(dir, file.path), file.content, { mode: 0o600 }).
+ * If anything after mkdtemp fails, removes dir (await removePrivateFolder(dir)) and rethrows.
  */
-function spawnAdapter(env: NodeJS.ProcessEnv, agentDir: string): ChildProcess {
-  const require = createRequire(import.meta.url);
-  const bin = join(
-    dirname(require.resolve("@agentclientprotocol/claude-agent-acp/package.json")),
-    "dist",
-    "index.js",
-  );
-  const child = spawn(process.execPath, [bin], {
-    cwd: agentDir,
-    env: agentEnv(env),
-    detached: true,
-    stdio: ["pipe", "pipe", "ignore"] as const,
-  });
-  child.on("error", () => {});
-  child.stdin?.on("error", () => {});
-  return child;
+export async function makePrivateFolder(files: PrivateFile[]): Promise<string> {
+  throw new Error("not implemented");
 }
+// FACTORY:END make-private-folder
+
+// FACTORY:BEGIN remove-private-folder
+/**
+ * Deletes a private folder and all in it: rm(dir, { recursive: true, force: true, maxRetries: 3 }).
+ * Does nothing if dir is undefined. Never rejects: a failed deletion is ignored.
+ */
+export async function removePrivateFolder(dir: string | undefined): Promise<void> {
+  throw new Error("not implemented");
+}
+// FACTORY:END remove-private-folder
+
+// FACTORY:BEGIN spawn-agent
+/**
+ * Starts the agent's installed program as a child process, never through npx, PATH or a shell:
+ * spawn(process.execPath, [profile.bin(), ...profile.args(privateDir ?? "")], { cwd, env:
+ * agentEnv(id, source, privateDir), detached: true, stdio: ["pipe", "pipe", "ignore"] }), where
+ * profile = AGENT_PROFILES[id] and cwd is join(privateDir, "work") when privateDir is defined, else
+ * agentDir. Adds listeners that ignore "error" on the child and on child.stdin, so a failed spawn or
+ * a closed pipe never crashes the app.
+ */
+function spawnAgent(id: ChatAgentId, source: NodeJS.ProcessEnv, agentDir: string, privateDir: string | undefined): ChildProcess {
+  throw new Error("not implemented");
+}
+// FACTORY:END spawn-agent
 
 /**
  * Ends the child and everything it started (it leads its own process group). Never rejects.
@@ -262,6 +217,7 @@ export function killGroup(child: ChildProcess): Promise<void> {
   });
 }
 
+// FACTORY:BEGIN connect-client
 /**
  * The ACP connection to the child:
  * app.connect(acp.ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as
@@ -269,192 +225,81 @@ export function killGroup(child: ChildProcess): Promise<void> {
  * for files or terminals, so those get "method not found"):
  * - .onNotification(acp.methods.client.session.update, ({ params }) => ...), on params.update:
  *   - sessionUpdate "agent_message_chunk" with content.type "text": events.onText(content.text);
- *   - sessionUpdate "tool_call" or "tool_call_update": name = toolNameFromMeta(update._meta).
- *     If name is a string, remember it in a Map by update.toolCallId. If ourToolName(name) is
- *     defined and this id has not been reported before (a Set), events.onTool(thatName).
+ *   - sessionUpdate "tool_call" or "tool_call_update": name = profile.toolName(update).
+ *     If name is a string, remember it in a Map by update.toolCallId. If
+ *     ourToolName(name, profile.toolPrefix) is defined and this id has not been reported before
+ *     (a Set), events.onTool(thatName).
  *   - anything else (thoughts, plans, user chunks...): ignored.
  * - .onRequest(acp.methods.client.session.requestPermission, ({ params }) => ({ outcome:
- *   decidePermission(toolNameFromMeta(params.toolCall._meta) ??
- *   names.get(params.toolCall.toolCallId), params.options) })). The title is never used.
+ *   decidePermission(profile.toolName(params.toolCall) ?? names.get(params.toolCall.toolCallId),
+ *   params.options, profile) })). The title is never used.
+ * `profile` defaults to Claude's.
  */
-export function connectClient(child: ChildProcess, events: Pick<StartOptions, "onText" | "onTool">): acp.ClientConnection {
-  const names = new Map<string, string>();
-  const reported = new Set<string>();
-
-  const app = acp
-    .client()
-    .onNotification(acp.methods.client.session.update, ({ params }) => {
-      const update = params.update;
-      if (update.sessionUpdate === "agent_message_chunk") {
-        const content = update.content;
-        if (content !== null && typeof content === "object" && "type" in content) {
-          if ((content as Record<string, unknown>).type === "text") {
-            const text = (content as Record<string, unknown>).text;
-            if (typeof text === "string") {
-              events.onText(text);
-            }
-          }
-        }
-      } else if (
-        update.sessionUpdate === "tool_call" ||
-        update.sessionUpdate === "tool_call_update"
-      ) {
-        const name = toolNameFromMeta(update._meta);
-        if (typeof name === "string") {
-          names.set(update.toolCallId, name);
-          const thatName = ourToolName(name);
-          if (thatName !== undefined && !reported.has(update.toolCallId)) {
-            reported.add(update.toolCallId);
-            events.onTool(thatName);
-          }
-        }
-      }
-    })
-    .onRequest(acp.methods.client.session.requestPermission, ({ params }) => ({
-      outcome: decidePermission(
-        toolNameFromMeta(params.toolCall._meta) ?? names.get(params.toolCall.toolCallId),
-        params.options,
-      ),
-    }));
-
-  return app.connect(
-    acp.ndJsonStream(
-      Writable.toWeb(child.stdin!),
-      Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>,
-    ),
-  );
+export function connectClient(
+  child: ChildProcess,
+  events: Pick<StartOptions, "onText" | "onTool">,
+  profile: AgentProfile = AGENT_PROFILES.claude,
+): acp.ClientConnection {
+  throw new Error("not implemented");
 }
+// FACTORY:END connect-client
 
+// FACTORY:BEGIN open-session
 /**
  * Sets up the one session and resolves to its id. In order, with connection.agent.request:
  * - acp.methods.agent.initialize, { protocolVersion: acp.PROTOCOL_VERSION,
  *   clientCapabilities: {} } (no file system, no terminal);
- * - acp.methods.agent.session.new, { cwd: agentDir, mcpServers: [{ name: SERVER_NAME,
- *   command: process.execPath, args: [MCP_MAIN], env: [{ name: "FINAPP_DATA_DIR", value:
- *   dataDir }] }], _meta: sessionMeta(await readFile(join(agentDir, "AGENTS.md"), "utf8")) };
- * - acp.methods.agent.session.setMode, { sessionId, modeId: "default" } — the adapter would
- *   otherwise start in the user's own default mode.
+ * - acp.methods.agent.session.new, { cwd, mcpServers: [{ name: SERVER_NAME, command:
+ *   process.execPath, args: [MCP_MAIN], env: [{ name: "FINAPP_DATA_DIR", value: dataDir }] }] }, plus
+ *   _meta: profile.sessionMeta(instructions) only if profile.sessionMeta exists;
+ * - acp.methods.agent.session.setMode, { sessionId, modeId: profile.mode }.
  * Rejects if any step does.
  */
-async function openSession(connection: acp.ClientConnection, agentDir: string, dataDir: string): Promise<string> {
-  await connection.agent.request(acp.methods.agent.initialize, {
-    protocolVersion: acp.PROTOCOL_VERSION,
-    clientCapabilities: {},
-  });
-  const { sessionId } = await connection.agent.request(acp.methods.agent.session.new, {
-    cwd: agentDir,
-    mcpServers: [
-      {
-        name: SERVER_NAME,
-        command: process.execPath,
-        args: [MCP_MAIN],
-        env: [{ name: "FINAPP_DATA_DIR", value: dataDir }],
-      },
-    ],
-    _meta: sessionMeta(await readFile(join(agentDir, "AGENTS.md"), "utf8")),
-  });
-  await connection.agent.request(acp.methods.agent.session.setMode, {
-    sessionId,
-    modeId: "default",
-  });
-  return sessionId;
+async function openSession(
+  profile: AgentProfile,
+  connection: acp.ClientConnection,
+  cwd: string,
+  dataDir: string,
+  instructions: string,
+): Promise<string> {
+  throw new Error("not implemented");
 }
+// FACTORY:END open-session
 
+// FACTORY:BEGIN start-agent
 /**
- * Starts the adapter and one session, and resolves to the AgentProcess.
- * Startup: child = spawnAdapter(options.env, options.agentDir); connection =
- * connectClient(child, options); sessionId = await withDeadline(Promise.race([openSession(
- * connection, options.agentDir, options.dataDir), exited]), STARTUP_TIMEOUT_MS), where `exited`
- * is a promise that rejects when the child emits "exit" or "error" (give it a .catch so it is
- * never unhandled). On any failure (also a synchronous throw of spawnAdapter or connectClient):
- * await killGroup(child) if there is a child, and reject with toChatError(error).
- * After startup, if the child exits and close() has not been called: call options.onExit() once
- * and void killGroup(child) to end what it left behind. If the child has already exited by the
- * time startup finishes, treat it as a startup failure.
+ * Starts agent `id` and one session, and resolves to the AgentProcess. profile = AGENT_PROFILES[id].
+ *
+ * First, before any folder or process: if profile.keyVariable is set and
+ * options.env[profile.keyVariable] is unset or "", reject with
+ * new SignInError(chatMessages(id).signIn).
+ *
+ * Startup, all inside try: instructions = await readFile(join(options.agentDir, "AGENTS.md"),
+ * "utf8"); privateDir = profile.keyVariable ? await makePrivateFolder(profile.files?.(instructions)
+ * ?? []) : undefined; child = spawnAgent(id, options.env, options.agentDir, privateDir); make
+ * `exited`, a promise that rejects when the child emits "exit" or "error" (give it a .catch so it is
+ * never unhandled, and attach the listeners right after spawning); connection = connectClient(child,
+ * options, profile); sessionId = await withDeadline(Promise.race([openSession(profile, connection,
+ * cwd, options.dataDir, instructions), exited]), STARTUP_TIMEOUT_MS), where cwd is
+ * join(privateDir, "work") when privateDir is defined, else options.agentDir. If the child has
+ * already exited by then, that is a startup failure.
+ * On any failure: await killGroup(child) if there is a child, THEN await
+ * removePrivateFolder(privateDir), and reject with toChatError(error, id).
+ *
+ * One function ends the agent, and keeps its promise so the work is done once:
+ * end() => ending ??= killGroup(child).then(() => removePrivateFolder(privateDir)).
+ * After startup, if the child emits "exit" or "error" and close() has not been called: call
+ * options.onExit() once and void end().
+ *
  * The AgentProcess:
  * - prompt(text): request acp.methods.agent.session.prompt, { sessionId, prompt: [{ type:
  *   "text", text: guardInput(text) }] } and resolve to the reply's stopReason. A rejection
- *   becomes toChatError(error). (The request also rejects when the child dies.)
+ *   becomes toChatError(error, id). (The request also rejects when the child dies.)
  * - cancel(): connection.agent.notify(acp.methods.agent.session.cancel, { sessionId }); failures
  *   are ignored.
- * - close(): the first call marks it closed and keeps the promise of killGroup(child); every call
- *   returns that promise. Never rejects.
+ * - close(): marks it closed and returns end(). Never rejects.
  */
-export async function startClaude(options: StartOptions): Promise<AgentProcess> {
-  let child: ChildProcess | undefined;
-  let closed = false;
-  let closePromise: Promise<void> | undefined;
-  let exitedResolved = false;
-  let onExitCalled = false;
-
-  try {
-    child = spawnAdapter(options.env, options.agentDir);
-
-    const exited = new Promise<never>((_resolve, reject) => {
-      const handler = () => {
-        exitedResolved = true;
-        reject(new Error("child exited"));
-      };
-      child!.on("exit", handler);
-      child!.on("error", handler);
-    });
-    exited.catch(() => {});
-
-    const connection = connectClient(child, options);
-
-    const sessionId = await withDeadline(
-      Promise.race([openSession(connection, options.agentDir, options.dataDir), exited]),
-      STARTUP_TIMEOUT_MS,
-    );
-
-    if (exitedResolved) {
-      await killGroup(child!);
-      throw toChatError(new Error("child exited during startup"));
-    }
-
-    const agentProcess: AgentProcess = {
-      prompt: async (text: string) => {
-        try {
-          const result = await connection.agent.request(acp.methods.agent.session.prompt, {
-            sessionId,
-            prompt: [{ type: "text", text: guardInput(text) }],
-          });
-          return result.stopReason;
-        } catch (error) {
-          throw toChatError(error);
-        }
-      },
-      cancel: async () => {
-        try {
-          await connection.agent.notify(acp.methods.agent.session.cancel, { sessionId });
-        } catch {
-          // failures are ignored
-        }
-      },
-      close: () => {
-        if (closed) return closePromise!;
-        closed = true;
-        closePromise = killGroup(child!);
-        return closePromise;
-      },
-    };
-
-    const onExitHandler = () => {
-      if (closed) return;
-      if (onExitCalled) return;
-      onExitCalled = true;
-      options.onExit();
-      void killGroup(child!);
-    };
-
-    child.on("exit", onExitHandler);
-    child.on("error", onExitHandler);
-
-    return agentProcess;
-  } catch (error) {
-    if (child) {
-      await killGroup(child);
-    }
-    throw toChatError(error);
-  }
+export async function startAgent(id: ChatAgentId, options: StartOptions): Promise<AgentProcess> {
+  throw new Error("not implemented");
 }
+// FACTORY:END start-agent

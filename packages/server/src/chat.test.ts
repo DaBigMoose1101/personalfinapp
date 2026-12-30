@@ -2,7 +2,7 @@
 import type { StopReason } from "@agentclientprotocol/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  BUSY, ChatError, createChat, INCOMPLETE, MAX_MESSAGE_CHARS, MAX_MESSAGES, NOT_STARTED, SIGN_IN,
+  AGENT_LOCKED, BUSY, chatMessages, ChatError, CLOSED, createChat, INCOMPLETE, MAX_MESSAGE_CHARS, MAX_MESSAGES, NOT_STARTED, SIGN_IN,
   SignInError, STOP_TIMEOUT_MS, UNEXPECTED_EXIT, type AgentProcess, type ChatEvents,
 } from "./chat.ts";
 
@@ -31,7 +31,9 @@ function fakeAgent() {
 /** Each start is held until the test settles it. */
 function setup() {
   const starts: { events: ChatEvents; started: ReturnType<typeof deferred<AgentProcess>>; agent: ReturnType<typeof fakeAgent> }[] = [];
-  const chat = createChat((events) => {
+  const ids: string[] = [];
+  const chat = createChat((id, events) => {
+    ids.push(id);
     const started = deferred<AgentProcess>();
     starts.push({ events, started, agent: fakeAgent() });
     return started.promise;
@@ -41,10 +43,10 @@ function setup() {
     await flush();
     return starts[n]!;
   };
-  return { chat, starts, ready };
+  return { chat, starts, ready, ids };
 }
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
-const IDLE = { status: "idle", messages: [], error: null };
+const IDLE = { agent: "claude", status: "idle", messages: [], error: null };
 const user = (text: string) => ({ role: "user", text });
 const agentSays = (text: string) => ({ role: "agent", text });
 
@@ -55,7 +57,7 @@ describe("send", () => {
     const { chat, starts, ready } = setup();
     expect(chat.state()).toEqual(IDLE);
     expect(starts).toHaveLength(0);
-    expect(chat.send("one")).toEqual({ status: "working", messages: [user("one")], error: null });
+    expect(chat.send("one")).toEqual({ agent: "claude", status: "working", messages: [user("one")], error: null });
     const first = await ready();
     expect(first.agent.prompts.map((p) => p.text)).toEqual(["one"]);
     first.events.onText("Hel");
@@ -65,7 +67,7 @@ describe("send", () => {
     first.agent.prompts[0]!.done.resolve("end_turn");
     await flush();
     expect(chat.state()).toEqual({
-      status: "idle", error: null,
+      agent: "claude", status: "idle", error: null,
       messages: [user("one"), agentSays("Hello"), { role: "tool", name: "get_accounts" }, agentSays("Done")],
     });
     chat.send("two");
@@ -117,7 +119,7 @@ describe("how a turn ends", () => {
     const { chat, done, first, starts } = await turn();
     done.reject(failure);
     await flush();
-    expect(chat.state()).toEqual({ status: "idle", messages: [user("q")], error: message });
+    expect(chat.state()).toEqual({ agent: "claude", status: "idle", messages: [user("q")], error: message });
     expect(first.agent.close).toHaveBeenCalled();
     chat.send("again");
     expect(chat.state().error).toBeNull();
@@ -132,7 +134,7 @@ describe("how a turn ends", () => {
     chat.send("q");
     starts[0]!.started.reject(failure);
     await flush();
-    expect(chat.state()).toEqual({ status: "idle", messages: [user("q")], error: message });
+    expect(chat.state()).toEqual({ agent: "claude", status: "idle", messages: [user("q")], error: message });
     chat.send("again");
     expect(starts).toHaveLength(2);
   });
@@ -337,5 +339,149 @@ describe("limits", () => {
     first.events.onText("more");
     expect(MAX_MESSAGE_CHARS).toBe(100_000);
     expect((chat.state().messages[1] as { text: string }).text).toBe("a".repeat(100_000));
+  });
+});
+
+describe("chatMessages (020 AC10)", () => {
+  it("keeps Claude's messages word for word", () => {
+    expect(chatMessages("claude")).toEqual({
+      busy: "Claude is still answering. Wait, or press Stop.",
+      incomplete: "Claude stopped before finishing.",
+      signIn: "Claude isn't signed in. Run claude in a terminal, sign in, then try again.",
+      notStarted: "Claude couldn't start. Try again.",
+      unexpectedExit: "Claude stopped unexpectedly. Send a message to start again.",
+    });
+  });
+
+  it("names Gemini", () => {
+    expect(chatMessages("gemini")).toEqual({
+      busy: "Gemini is still answering. Wait, or press Stop.",
+      incomplete: "Gemini stopped before finishing.",
+      signIn: "Gemini isn't signed in. Set GEMINI_API_KEY before npm start, then restart the app.",
+      notStarted: "Gemini couldn't start. Try again.",
+      unexpectedExit: "Gemini stopped unexpectedly. Send a message to start again.",
+    });
+  });
+});
+
+describe("select (020 AC10)", () => {
+  const thrown = (run: () => unknown) => {
+    try { run(); } catch (error) { return error; }
+    return undefined;
+  };
+
+  it("starts with Claude, changes the agent without starting it, and starts the chosen one", () => {
+    const { chat, starts, ids } = setup();
+    expect(chat.state().agent).toBe("claude");
+    expect(chat.select("gemini")).toEqual({ ...IDLE, agent: "gemini" });
+    expect(starts).toHaveLength(0);
+    chat.send("q");
+    expect(ids).toEqual(["gemini"]);
+    expect(AGENT_LOCKED).toBe("Start a new chat to change the agent.");
+  });
+
+  it("returns the state for the current agent, even while working", () => {
+    const { chat, starts } = setup();
+    chat.send("q");
+    expect(chat.select("claude")).toEqual({ agent: "claude", status: "working", messages: [user("q")], error: null });
+    expect(starts).toHaveLength(1);
+  });
+
+  it("refuses another agent while working, or while there are messages, changing nothing", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const locked = { status: 409, message: AGENT_LOCKED };
+    expect(thrown(() => chat.select("gemini"))).toMatchObject(locked);
+    const first = await ready();
+    first.agent.prompts[0]!.done.resolve("max_tokens");
+    await flush();
+    const before = chat.state();
+    expect(thrown(() => chat.select("gemini"))).toMatchObject(locked);
+    expect(chat.state()).toEqual(before);
+    expect(first.agent.close).not.toHaveBeenCalled();
+  });
+
+  it("refuses after close", async () => {
+    const { chat } = setup();
+    await chat.close();
+    expect(thrown(() => chat.select("gemini"))).toMatchObject({ status: 409, message: CLOSED });
+  });
+
+  it("can change after New chat, which keeps the agent and closes the old one", async () => {
+    const { chat, starts, ready, ids } = setup();
+    chat.send("q");
+    const first = await ready();
+    await chat.reset();
+    expect(first.agent.close).toHaveBeenCalled();
+    chat.select("gemini");
+    chat.send("q2");
+    await chat.reset();
+    expect(chat.state()).toEqual({ ...IDLE, agent: "gemini" });
+    chat.send("q3");
+    expect(ids).toEqual(["claude", "gemini", "gemini"]);
+    expect(starts).toHaveLength(3);
+  });
+
+  it("ignores late events of a discarded agent", async () => {
+    const { chat, ready } = setup();
+    chat.send("q");
+    const first = await ready();
+    await chat.reset();
+    chat.select("gemini");
+    chat.send("new");
+    first.events.onText("old");
+    first.events.onTool("get_accounts");
+    first.events.onExit();
+    first.agent.prompts[0]!.done.resolve("end_turn");
+    await flush();
+    expect(chat.state()).toEqual({ agent: "gemini", status: "working", messages: [user("new")], error: null });
+  });
+});
+
+describe("Gemini's messages in the chat (020 AC10)", () => {
+  const gemini = chatMessages("gemini");
+  function chosen() {
+    const set = setup();
+    set.chat.select("gemini");
+    set.chat.send("q");
+    return set;
+  }
+
+  it("busy", () => {
+    const { chat } = chosen();
+    expect(() => chat.send("two")).toThrow(gemini.busy);
+  });
+
+  it.each([
+    ["sign in at startup", new SignInError("x"), gemini.signIn],
+    ["did not start", new Error("secret detail"), gemini.notStarted],
+  ])("%s", async (_name, failure, message) => {
+    const { chat, starts } = chosen();
+    starts[0]!.started.reject(failure);
+    await flush();
+    expect(chat.state().error).toBe(message);
+  });
+
+  it.each([
+    ["sign in during a turn", new SignInError("x"), gemini.signIn],
+    ["failed during a turn", new Error("secret detail"), gemini.unexpectedExit],
+  ])("%s", async (_name, failure, message) => {
+    const { chat, ready } = chosen();
+    const first = await ready();
+    first.agent.prompts[0]!.done.reject(failure);
+    await flush();
+    expect(chat.state().error).toBe(message);
+  });
+
+  it("incomplete, and exited by itself", async () => {
+    const { chat, ready } = chosen();
+    const first = await ready();
+    first.agent.prompts[0]!.done.resolve("refusal");
+    await flush();
+    expect(chat.state().error).toBe(gemini.incomplete);
+    chat.send("again");
+    await flush();
+    first.events.onExit();
+    expect(chat.state().error).toBe(gemini.unexpectedExit);
   });
 });

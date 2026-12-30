@@ -11,7 +11,7 @@ import { ChatLog, ChatSection, TOOL_PHRASES } from "./ChatSection.tsx";
 import { NOT_RUNNING } from "./load.ts";
 
 const TOKEN = "ab".repeat(32);
-const state = (fields: Partial<ChatState> = {}): ChatState => ({ status: "idle", messages: [], error: null, ...fields });
+const state = (fields: Partial<ChatState> = {}): ChatState => ({ agent: "claude", status: "idle", messages: [], error: null, ...fields });
 const working = state({ status: "working", messages: [{ role: "user", text: "q" }] });
 const json = (value: unknown) => new Response(JSON.stringify(value));
 
@@ -482,5 +482,72 @@ describe("App", () => {
     await pass();
     await pass();
     expect(screen.getByRole("heading", { name: "Open the link from your terminal" })).toBeTruthy();
+  });
+});
+
+describe("the agent picker (020 AC12)", () => {
+  const picker = () => screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement;
+  const hint = "Start a new chat to change the agent.";
+  const talking = state({ messages: [{ role: "user", text: "q" }] });
+
+  it("lists the agents in order and starts on Claude", async () => {
+    await open();
+    expect([...picker().options].map((o) => [o.value, o.textContent])).toEqual([["claude", "Claude"], ["gemini", "Gemini"]]);
+    expect(picker().value).toBe("claude");
+    expect(picker().disabled).toBe(false);
+    expect(picker().getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(picker().compareDocumentPosition(screen.getByRole("log")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is disabled, showing Claude's texts, until the chat has loaded", async () => {
+    replies["/api/chat"] = () => new Promise<Response>(() => {});
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(screen.getByRole("heading").textContent).toBe("Ask Claude");
+    expect(screen.getByText("Your messages, and any data Claude looks up to answer, are sent to Anthropic.")).toBeTruthy();
+  });
+
+  it("sends one request for a change, and uses the new label and provider", async () => {
+    replies["/api/chat/agent"] = () => json(state({ agent: "gemini" }));
+    await open();
+    fireEvent.change(picker(), { target: { value: "gemini" } });
+    await pass(10_000);
+    expect(calls("/api/chat/agent")).toHaveLength(1);
+    expect(calls("/api/chat/agent")[0]![1]).toMatchObject({ method: "POST", body: '{"agent":"gemini"}' });
+    expect(picker().value).toBe("gemini");
+    expect(screen.getByRole("heading").textContent).toBe("Ask Gemini");
+    expect(screen.getByText("Your messages, and any data Gemini looks up to answer, are sent to Google.")).toBeTruthy();
+  });
+
+  it("is disabled while there are messages, with a linked hint", async () => {
+    replies["/api/chat"] = () => json(talking);
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(document.getElementById(picker().getAttribute("aria-describedby")!)!.textContent).toBe(hint);
+  });
+
+  it("is disabled while working, and names the agent on the working line and its answers", async () => {
+    replies["/api/chat"] = () => json(state({ agent: "gemini", status: "working", messages: [{ role: "agent", text: "a" }] }));
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("Gemini is working...");
+    expect(screen.getByRole("log").querySelector(".chat-author")!.textContent).toBe("Gemini");
+  });
+
+  it("shows a refusal", async () => {
+    replies["/api/chat/agent"] = () => new Response(hint, { status: 409 });
+    await open();
+    fireEvent.change(picker(), { target: { value: "gemini" } });
+    await pass();
+    expect(screen.getByRole("alert").textContent).toBe(hint);
+    expect(picker().value).toBe("claude");
+  });
+
+  it("sends nothing without a token", async () => {
+    const hook = renderHook(() => useChat(null, () => {}));
+    await act(async () => { await hook.result.current.select("gemini"); });
+    await pass();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
