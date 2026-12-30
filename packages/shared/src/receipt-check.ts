@@ -5,13 +5,31 @@
 export const FOREIGN_CODES: readonly string[] = [
   "EUR", "GBP", "CAD", "AUD", "NZD", "JPY", "CNY", "INR", "CHF", "SEK", "NOK", "DKK", "PLN", "CZK",
   "HUF", "MXN", "BRL", "SGD", "HKD", "TWD", "KRW", "THB", "ILS", "ZAR", "AED", "TRY", "PHP",
+  "ARS", "BBD", "BMD", "BND", "BSD", "BZD", "CLP", "COP", "CVE", "DOP", "FJD", "GYD", "JMD",
+  "KYD", "LRD", "NAD", "SBD", "SRD", "TTD", "UYU", "XCD",
 ];
 /** Letters that, run onto "$", make it another country's dollar. */
 export const FOREIGN_DOLLAR_PREFIXES: readonly string[] = [
   "C", "CA", "CAD", "A", "AU", "AUD", "NZ", "NZD", "HK", "HKD", "S", "SG", "SGD", "R", "MX", "MXN", "NT",
 ];
 /** Codes of other dollars: any of them in the text makes a bare "$" unclear. */
-export const DOLLAR_CODES: readonly string[] = ["CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN"];
+export const DOLLAR_CODES: readonly string[] = [
+  "CAD", "AUD", "NZD", "HKD", "SGD", "TWD", "MXN",
+  "ARS", "BBD", "BMD", "BND", "BSD", "BZD", "CLP", "COP", "CVE", "DOP", "FJD", "GYD", "JMD",
+  "KYD", "LRD", "NAD", "SBD", "SRD", "TTD", "UYU", "XCD",
+];
+/**
+ * Prefixes that still make a "$" foreign with one space between ("AU $5"), for that amount only.
+ * "A", "S" and "R" are left out: "Plan A $5" is ordinary text.
+ */
+const SPACED_DOLLAR_PREFIXES: readonly string[] = FOREIGN_DOLLAR_PREFIXES.filter((p) => !["A", "S", "R"].includes(p));
+/**
+ * A foreign currency's name at the start of a string, any letter case. "pound" and "real" are left
+ * out, so that "$5.00 pound cake" and "$5.00 real value" pass.
+ */
+const FOREIGN_WORD = /^(?:pesos?|euros?|pounds|yen|yuan|rupees?|reais|krona|kronor|krone|kroner|francs?|(?:canadian|australian|singapore|hong[^\S\r\n]+kong)[^\S\r\n]+dollars?)(?!\p{L})/iu;
+/** A lower-case currency code at the start of a string. Upper-case codes have their own rules. */
+const FOREIGN_LOWER_CODE = /^(?:cad|aud|eur|gbp|mxn)(?!\p{L})/u;
 
 export type AmountCheck = "ok" | "missing" | "not-usd" | "refund";
 /** A number found in text. `start` and `end` are string indexes, `end` exclusive. */
@@ -115,11 +133,14 @@ export function findNumbers(text: string): FoundNumber[] {
  * 4. If a marker was found, and the character just before the whole marker (before the "$" and
  *    before its prefix letters "US", "CA"..., or before the code) is a minus: credit = true.
  *    When the "$" has other, ignored letters before it, check the character just before "$".
- * 5. If the marker is "usd" or "dollar", the whitespace character of step 2 was "\n" or "\r", and
- *    the whole marker trails a number on its own line (the text just before the marker is a digit,
- *    or a digit and one whitespace character other than "\n" or "\r"), then the marker belongs to
- *    that number: currency is null. "1.00 USD\n45.00" and "1.00 $\n45.00" give null;
- *    "Total USD\n45.00" gives "usd". A "foreign" marker is kept.
+ * 5. Spaced prefix: when the marker is a "$" with no letters touching it, one whitespace character
+ *    other than "\n" or "\r" is just before the "$", and the whole word (no \p{L} before it) before
+ *    that space is exactly one of SPACED_DOLLAR_PREFIXES, the currency is "foreign" and the whole
+ *    marker starts at that word (for the minus check of step 4). "AU $5", "C $5" are "foreign";
+ *    "Plan A $5" and "US $5" stay "dollar". Look back at most 4 letters.
+ * 6. If the whitespace character of step 2 was "\n" or "\r" and the currency is "usd" or "dollar",
+ *    currency is null: a USD marker on another line never belongs to the number ("Total USD\n45.00"
+ *    and "$\n45.00" give null). A "foreign" marker is kept.
  * credit from step 1 stays true even when no marker is found. Cost does not depend on the
  * length of `text`.
  */
@@ -190,18 +211,27 @@ export function markerBefore(text: string, start: number): { currency: Currency 
     }
   }
 
-  // Step 5: if marker is "usd" or "dollar" and a line break was skipped,
-  // check if it trails a number on its own line
-  if (
-    (currency === 'usd' || currency === 'dollar') &&
-    lineBreakSkipped &&
-    markerStart >= 0
-  ) {
-    const checkStart = Math.max(0, markerStart - 2);
-    const slice = text.slice(checkStart, markerStart);
-    if (/\d[^\S\r\n]?$/.test(slice)) {
-      currency = null;
+  // Step 5: spaced prefix (only when prefix run touching "$" is empty, i.e. currency is "dollar")
+  if (currency === 'dollar' && !lineBreakSkipped && i > 1 && text.charAt(i - 1) === '$') {
+    // Check if one whitespace (not \n or \r) is just before the "$"
+    if (text.charAt(i - 2) !== '\n' && text.charAt(i - 2) !== '\r' && /\s/.test(text.charAt(i - 2))) {
+      // Look back at most 4 letters from before the space
+      let k = i - 3;
+      let word = '';
+      while (k >= 0 && /[A-Za-z]/.test(text.charAt(k))) {
+        word = text.charAt(k) + word;
+        k -= 1;
+      }
+      if (SPACED_DOLLAR_PREFIXES.includes(word)) {
+        currency = 'foreign';
+        markerStart = k + 1;
+      }
     }
+  }
+
+  // Step 6: if line break was skipped and currency is "usd" or "dollar", set to null
+  if (lineBreakSkipped && (currency === 'usd' || currency === 'dollar')) {
+    currency = null;
   }
 
   return { currency, credit };
@@ -211,30 +241,42 @@ export function markerBefore(text: string, start: number): { currency: Currency 
 // FACTORY:BEGIN marker-after
 /**
  * The currency marker just after the number that ends at `end` (exclusive): "usd", "foreign" or
- * null. The marker may touch the number or be one whitespace character (/\s/) away. It is:
+ * null.
+ * First: after at most one whitespace character other than "\n" or "\r", if the text matches
+ * FOREIGN_WORD or FOREIGN_LOWER_CODE (both already exist), return "foreign", whatever follows.
+ * Else the marker may touch the number or be one whitespace character (/\s/) away. It is:
  * - the whole run of ASCII letters "USD": "usd"; one of FOREIGN_CODES: "foreign" (look at no more
- *   than 4 letters; "EUROS" is nothing);
+ *   than 4 letters; as a code, "EURX" is nothing);
  * - a currency symbol (/\p{Sc}/u) other than "$": "foreign";
  * - letters that are one of FOREIGN_DOLLAR_PREFIXES followed at once by "$" (as in "5.00 C$"):
  *   "foreign".
  * A plain "$" after a number is nothing. But if a digit follows the marker ON THE SAME LINE
  * (touching, or after one whitespace character other than "\n" or "\r" and/or one minus "-" or
  * "\u2212"), the marker belongs to that next number: return null. A line break between the marker
- * and the digit keeps the marker with this number ("22.50 EUR\n1 item" is "foreign"). Cost does not depend on the length of `text` (slice a short piece from
- * `end`, for example 12 characters).
+ * and the digit keeps the marker with this number ("22.50 EUR\n1 item" is "foreign").
+ * A USD marker on another line never belongs to the number: if the whitespace before "USD" is "\n"
+ * or "\r", return null instead of "usd" ("22.50\nUSD" is null; "22.50\nEUR" stays "foreign"). Cost does not depend on the length of `text` (slice a short piece from
+ * `end`, for example 32 characters).
  */
 export function markerAfter(text: string, end: number): "usd" | "foreign" | null {
-  // Slice a short piece from end (at most 12 chars) for constant-cost lookup
-  const slice = text.slice(end, end + 12);
+  // Slice 32 characters from end for constant-cost lookup
+  const slice = text.slice(end, end + 32);
 
   let j = 0;
-  // Skip at most one whitespace character (between number and marker)
-  if (j < slice.length && /\s/.test(slice.charAt(j))) {
+  // Skip at most one same-line whitespace character
+  if (j < slice.length && slice.charAt(j) !== '\n' && slice.charAt(j) !== '\r' && /\s/.test(slice.charAt(j))) {
     j += 1;
   }
 
-  if (j >= slice.length) return null;
+  // Test FOREIGN_WORD and FOREIGN_LOWER_CODE on the rest of the slice
+  if (j < slice.length) {
+    const rest = slice.slice(j);
+    if (FOREIGN_WORD.test(rest) || FOREIGN_LOWER_CODE.test(rest)) {
+      return 'foreign';
+    }
+  }
 
+  // If we skipped whitespace, check what's at the new position
   const ch = slice.charAt(j);
 
   // Helper to check if a digit follows the marker on the same line
@@ -278,6 +320,10 @@ export function markerAfter(text: string, end: number): "usd" | "foreign" | null
 
     // Check for "USD" or FOREIGN_CODES
     if (letters === 'USD') {
+      // Check if the whitespace before USD is a line break
+      if (j > 0 && (slice.charAt(j - 1) === '\n' || slice.charAt(j - 1) === '\r')) {
+        return null;
+      }
       if (hasDigitAfter(k)) return null;
       return 'usd';
     }

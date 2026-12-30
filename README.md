@@ -238,8 +238,10 @@ Its limits:
   line items. Attachments can't be read.
 - Refunds are recognized by their wording, and an unclear currency is refused even if it was in US
   dollars.
-- The `$` or `USD` must be written directly with the amount, as in `$45.00` or `45.00 USD`.
-  `Total 45.00`, `45.00 $` and `USD: 45.00` are refused.
+- The `$` or `USD` must be written directly with the amount, on the same line, as in `$45.00` or
+  `45.00 USD`. `Total 45.00`, `45.00 $`, `USD: 45.00` and `USD` on the line above are refused.
+- A bare `$` in an email that names no other currency is taken as US dollars. Unlisted currency
+  words and unusual line separators can be missed, so check the currency before you approve.
 - Grouped thousands can be misread: `1 234.56 USD` and `1'234.56 USD` are read as 234.56, and
   `$1'234.56` as 1.
 - A forecast, spending limit, cost cuts and debt payoff ignore an approved expense dated outside
