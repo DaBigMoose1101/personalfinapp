@@ -134,7 +134,7 @@ export function decidePermission(
  */
 export function guardInput(text: string, commandPrefixes: readonly string[]): string {
   let result = text.replace(/(?<![A-Za-z0-9])@/g, "@ ");
-  if (result.trimStart().startsWith("/")) {
+  if (commandPrefixes.some(prefix => result.trimStart().startsWith(prefix))) {
     result = "Message: " + result;
   }
   return result;

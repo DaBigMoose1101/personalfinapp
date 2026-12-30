@@ -175,7 +175,7 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
 
       const requestNumber = ++requestNumberRef.current;
       clearTimer();
-      const result = await requestChat(token, "/api/chat/send", { text }, signal);
+      const result = await requestChat(token, "/api/chat/send", { text, agent }, signal);
 
       if (signal.aborted) {
         sendInFlightRef.current = false;

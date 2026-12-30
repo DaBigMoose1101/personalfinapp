@@ -363,8 +363,10 @@ agent stops unexpectedly, the messages stay on screen, but the new one doesn't r
 Claude Code still keeps small files of its own in your home folder, such as `~/.claude.json` and
 connection logs.
 
-For either agent, a message that starts with "/" is sent as ordinary text rather than run as a command, and
-`@file` doesn't attach a file.
+For either agent, a message that starts with "/" (for Gemini, also "$") is sent as ordinary text
+rather than run as a command, and `@file` doesn't attach a file. A message only goes to the agent
+your tab shows: if another tab has changed the agent, it isn't sent, and you can send it again once
+the new name appears.
 
 ### Ask an agent about your finances
 

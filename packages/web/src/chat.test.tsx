@@ -61,7 +61,7 @@ describe("requestChat", () => {
     expect(calls("/api/chat")[0]![1]).toMatchObject({ headers: { Authorization: `Bearer ${TOKEN}` }, signal });
     expect(calls("/api/chat")[0]![1].method ?? "GET").toBe("GET");
     expect(calls("/api/chat/send")[0]![1]).toMatchObject({
-      method: "POST", body: '{"text":"hi"}',
+      method: "POST", body: '{"text":"hi","agent":"claude"}',
       headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
     });
   });

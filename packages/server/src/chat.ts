@@ -287,6 +287,9 @@ class ChatSession implements Chat {
     if (this.closed) {
       throw new ChatError(CLOSED, 409);
     }
+    if (agent !== this.agent) {
+      throw new ChatError(AGENT_CHANGED, 409);
+    }
     if (this.turn !== null) {
       throw new ChatError(chatMessages(this.agent).busy, 409);
     }

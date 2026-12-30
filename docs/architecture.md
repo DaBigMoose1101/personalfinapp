@@ -174,7 +174,7 @@ the dashboard's token, and each replies with the conversation:
 | Route | Body |
 |---|---|
 | `GET /api/chat` | none |
-| `POST /api/chat/send` | `{ text }`, 1 to 4000 characters |
+| `POST /api/chat/send` | `{ text, agent }`: 1 to 4000 characters, and the agent the sender's tab shows; 409, nothing sent, if it isn't the chosen one |
 | `POST /api/chat/stop` | `{}` |
 | `POST /api/chat/new` | `{}` |
 | `POST /api/chat/agent` | `{ agent: "claude" \| "gemini" }`, only with no conversation |
@@ -186,8 +186,9 @@ The restrictions of each agent are tested against its real program in
 `agent-restrictions.test.ts`. For both: the process runs in its own process group, which closing the
 chat or the app ends; it gets an allowlisted environment (no `PLAID_*`, `FINAPP_*`, `NODE_OPTIONS`
 or another provider's key); the client offers no file or terminal methods; a space is added after
-`@` (except after a letter or digit) and `Message: ` put before text starting with `/`; and the only
-MCP server is ours.
+`@` (except after a letter or digit) and `Message: ` put before text starting, after any
+whitespace, with `/` (for Gemini `/` or `$`, both of which it runs as commands); and the only MCP
+server is ours.
 
 Claude:
 
