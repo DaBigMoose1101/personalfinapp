@@ -29,6 +29,7 @@ export const REFUSED_MESSAGE = "The email provider refused the sign-in. Check th
 export const UNREACHABLE_MESSAGE = "Couldn't reach the email provider. Try again.";
 export const TOO_SLOW_MESSAGE = "The inbox took too long to answer. Try again.";
 export const GONE_MESSAGE = "That email is no longer there. Search again.";
+export const REMOVED_MESSAGE = "That inbox was removed while it was connecting";
 export const UNKNOWN_INBOX_MESSAGE = "That inbox isn't connected.";
 export const TOO_MANY_INBOXES_MESSAGE = "You can connect up to 5 inboxes.";
 export const SAMPLE_MODE_MESSAGE =

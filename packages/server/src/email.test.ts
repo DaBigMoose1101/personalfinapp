@@ -7,7 +7,7 @@ import { createEmail, type Email } from "./email.ts";
 import { startFakeImap, type FakeImap } from "./fake-imap.ts";
 import { createImapSource } from "./imap-source.ts";
 import {
-  EmailError, REFUSED_MESSAGE, SAMPLE_MODE_MESSAGE, TOO_MANY_INBOXES_MESSAGE, UNKNOWN_INBOX_MESSAGE, UNREACHABLE_MESSAGE,
+  EmailError, REFUSED_MESSAGE, SAMPLE_MODE_MESSAGE, TOO_MANY_INBOXES_MESSAGE, UNKNOWN_INBOX_MESSAGE, UNREACHABLE_MESSAGE, REMOVED_MESSAGE,
   type MailSource,
 } from "./mail-source.ts";
 import { currentRevision } from "./queue.ts";
@@ -142,6 +142,56 @@ describe("remove", () => {
     await search;
     await expect.poll(() => fake.open()).toBe(0);
     expect(email.state().inboxes).toEqual([]);
+  });
+});
+
+describe("removing during a sign-in", () => {
+  /** A source whose sign-ins wait until released, one `release` per waiting check. */
+  async function gated() {
+    const waiting: (() => void)[] = [];
+    const source: MailSource = {
+      ...createImapSource(fake.endpoints),
+      check: () => new Promise<void>((done) => waiting.push(done)),
+    };
+    const email = await open(source);
+    const release = () => waiting.shift()!();
+    const connect = async (value = input()) => {
+      const done = email.connect(value);
+      release();
+      return done;
+    };
+    return { email, release, connect };
+  }
+
+  it("does not save a reconnect of the removed inbox, or its password", async () => {
+    const { email, release, connect } = await gated();
+    const id = (await connect()).inboxes[0]!.id;
+    const again = email.connect(input("ME@example.com", "MARKsecondpassword"));
+    await email.remove(id);
+    release();
+    await fails(again, REMOVED_MESSAGE, 409);
+    expect(await stored()).toEqual([]);
+    expect(await file()).not.toContain("MARK");
+    expect(email.state().inboxes).toEqual([]);
+    expect((await connect()).inboxes).toHaveLength(1);
+  });
+  it("also holds for a second first-time sign-in of the same address", async () => {
+    const { email, release } = await gated();
+    const first = email.connect(input());
+    const second = email.connect(input());
+    release();
+    await email.remove((await first).inboxes[0]!.id);
+    release();
+    await fails(second, REMOVED_MESSAGE, 409);
+    expect(await stored()).toEqual([]);
+  });
+  it("leaves a sign-in of another address alone", async () => {
+    const { email, release, connect } = await gated();
+    const id = (await connect()).inboxes[0]!.id;
+    const other = email.connect(input("other@example.com"));
+    await email.remove(id);
+    release();
+    expect((await other).inboxes.map((i) => i.address)).toEqual(["other@example.com"]);
   });
 });
 

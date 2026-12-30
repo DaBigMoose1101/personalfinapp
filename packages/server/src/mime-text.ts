@@ -146,7 +146,7 @@ export function planBody(root: MimeNode): { parts: PlannedPart[]; attachments: n
         if (firstHtmlPart) firstHtmlPart.fallback = fallback;
       }
 
-      return { parts: chosen.parts, attachments: chosen.attachments, cut: chosen.cut };
+      return { parts: chosen.parts, attachments: branches.reduce((s, b) => s + b.attachments, 0), cut: chosen.cut };
     }
 
     // other multipart – concatenate children

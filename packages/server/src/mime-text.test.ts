@@ -69,6 +69,14 @@ describe("planBody", () => {
     const result = planBody(multi("alternative", [plain("1"), multi("mixed", [plain("2.1"), html("2.2")], "2")]));
     expect(result.parts.map((p) => [p.section, p.fallback?.section ?? null])).toEqual([["2.1", null], ["2.2", "1"]]);
   });
+  it("counts attachments in the alternative branches it doesn't use", () => {
+    const invite: MimeNode = { part: "3", type: "text/calendar", parameters: { name: "invite.ics" } };
+    expect(planBody(multi("alternative", [plain("1"), html("2"), invite]))).toMatchObject({ attachments: 1, cut: false });
+    const pdf: MimeNode = { part: "1.2", type: "application/pdf", disposition: "attachment" };
+    const result = planBody(multi("alternative", [multi("mixed", [plain("1.1"), pdf], "1"), html("2")]));
+    expect(result.parts.map((p) => p.section)).toEqual(["2"]);
+    expect(result).toMatchObject({ attachments: 1, cut: false });
+  });
   it("goes at most 20 levels deep", () => {
     const wrap = (levels: number) => {
       let node: MimeNode = plain("1");

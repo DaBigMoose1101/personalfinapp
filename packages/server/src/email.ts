@@ -7,6 +7,7 @@ import {
   EmailError,
   MAX_INBOXES,
   REFUSED_MESSAGE,
+  REMOVED_MESSAGE,
   SAMPLE_MODE_MESSAGE,
   TOO_MANY_INBOXES_MESSAGE,
   UNKNOWN_INBOX_MESSAGE,
@@ -53,6 +54,8 @@ export class EmailManager implements Email {
   private closing = new AbortController();
   /** Operations on the source that have not settled. */
   private running = new Set<Promise<unknown>>();
+  /** Provider and lowercased address to how often such an inbox has been removed. */
+  private removals = new Map<string, number>();
 
   constructor(options: EmailOptions, accounts: MailAccount[], setup: string | null) {
     this.options = options;
@@ -174,11 +177,15 @@ export class EmailManager implements Email {
    * - "existing" = the account with the same provider and the same address ignoring case. No
    *   existing one and already MAX_INBOXES: EmailError(TOO_MANY_INBOXES_MESSAGE, 409), before
    *   contacting the source.
+   * - before contacting the source, note this.removals.get(key) ?? 0, where key is
+   *   `${provider} ${address.toLowerCase()}`.
    * - account = { id: existing id or randomUUID(), provider, address, password };
    *   await this.options.source.check(account, this.closing.signal), tracked in this.running.
    *   Do not record a status yet and save nothing on failure: reject with its EmailError (any
    *   other error: EmailError(UNREACHABLE_MESSAGE, 502)).
    * - then await enqueue(async () => ...): if closed, throw EmailError(UNREACHABLE_MESSAGE, 502).
+   *   If this.removals.get(key) ?? 0 differs from the noted number, the user removed this inbox
+   *   while it was signing in: throw EmailError(REMOVED_MESSAGE, 409) and save nothing.
    *   Look up the existing one AGAIN (by provider and address); if found, use its id and replace
    *   it in place; else if already MAX_INBOXES throw TOO_MANY (409); else append. Write the new
    *   list with writeDataFile(configDir, emailInboxesFile(fileName), list), and only after the
@@ -192,6 +199,9 @@ export class EmailManager implements Email {
     if (this.setup) {
       throw new EmailError(this.setup, 409);
     }
+
+    const key = `${input.provider} ${input.address.toLowerCase()}`;
+    const removed = this.removals.get(key) ?? 0;
 
     const existing = this.accounts.find(
       (a) =>
@@ -229,6 +239,10 @@ export class EmailManager implements Email {
     return await enqueue(async () => {
       if (this.closed) {
         throw new EmailError(UNREACHABLE_MESSAGE, 502);
+      }
+
+      if ((this.removals.get(key) ?? 0) !== removed) {
+        throw new EmailError(REMOVED_MESSAGE, 409);
       }
 
       const existing2 = this.accounts.find(
@@ -302,7 +316,7 @@ export class EmailManager implements Email {
    * Sample mode: EmailError(SAMPLE_MODE_MESSAGE, 409); setup not null: EmailError(setup, 409).
    * Then inside await enqueue(async () => ...): unknown id: EmailError(UNKNOWN_INBOX_MESSAGE,
    * 404); write the list without it (writeDataFile as in connect); only after that assign
-   * this.accounts, abort and delete its controller in this.aborts, and delete its status.
+   * this.accounts, add 1 to this.removals for the removed account's key (as in connect), abort and delete its controller in this.aborts, and delete its status.
    * Returns this.state().
    */
   async remove(inboxId: string): Promise<EmailState> {
@@ -314,7 +328,8 @@ export class EmailManager implements Email {
     }
 
     return await enqueue(async () => {
-      if (!this.accounts.some((a) => a.id === inboxId)) {
+      const removedAccount = this.accounts.find((a) => a.id === inboxId);
+      if (!removedAccount) {
         throw new EmailError(UNKNOWN_INBOX_MESSAGE, 404);
       }
 
@@ -327,6 +342,9 @@ export class EmailManager implements Email {
       );
 
       this.accounts = newAccounts;
+
+      const removedKey = `${removedAccount.provider} ${removedAccount.address.toLowerCase()}`;
+      this.removals.set(removedKey, (this.removals.get(removedKey) ?? 0) + 1);
 
       const controller = this.aborts.get(inboxId);
       controller?.abort();
