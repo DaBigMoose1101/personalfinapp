@@ -21,7 +21,7 @@ Plaid ◄──► local server ◄──► data directory (JSON files)
 | Storage | JSON and JSONL files, no database |
 | Agent interface | MCP tools over stdio. Any MCP-capable agent can use them |
 | Chat | The app starts a CLI agent using the Agent Client Protocol (ACP). Terminal use works too |
-| Agents | Claude first. Then Codex, Gemini and Grok; local models later |
+| Agents | Claude and Gemini. Codex and Grok are left out until they can be restricted to our tools; local models later |
 | Math | Always done by code, never by the model |
 | Charts | Tools save chart specs as JSON; React draws them. Agents never write UI code |
 | Agent changes | Labels and charts apply directly. Budgets, goals and metrics are proposals the user approves |
@@ -38,8 +38,8 @@ Plaid ◄──► local server ◄──► data directory (JSON files)
 - **`packages/web`**: the React dashboard.
 - **`agent/`**: the agent's working folder. `AGENTS.md` has the instructions and
   `CLAUDE.md` imports it, so every agent gets the same ones. `.claude/settings.json` denies the
-  built-in shell, file, web and subagent tools and turns off hooks, also for a terminal agent
-  started there.
+  built-in shell, file, web and subagent tools and turns off hooks, also for Claude started there
+  in a terminal. It doesn't restrict other agents.
 
 One command starts everything.
 
@@ -165,27 +165,35 @@ executable code.
 
 ## Chat
 
-The server holds one conversation in memory and runs Claude with
-`@agentclientprotocol/claude-agent-acp` over ACP, started on the first message. These routes need
+The server holds one conversation in memory and runs the chosen agent over ACP, started on the
+first message: Claude with `@agentclientprotocol/claude-agent-acp`, or Gemini with
+`@google/gemini-cli --acp`. Both are exact-version dependencies of `packages/server`. What differs
+between agents is in `agent-profiles.ts`. These routes need
 the dashboard's token, and each replies with the conversation:
 
 | Route | Body |
 |---|---|
 | `GET /api/chat` | none |
-| `POST /api/chat/send` | `{ text }`, 1 to 4000 characters |
+| `POST /api/chat/send` | `{ text, agent }`: 1 to 4000 characters, and the agent the sender's tab shows; 409, nothing sent, if it isn't the chosen one |
 | `POST /api/chat/stop` | `{}` |
 | `POST /api/chat/new` | `{}` |
+| `POST /api/chat/agent` | `{ agent: "claude" \| "gemini" }`, only with no conversation |
 
-The dashboard polls 500 ms after each reply while Claude is working. The server keeps the newest
+The dashboard polls 500 ms after each reply while the agent is working. The server keeps the newest
 200 messages, at most 100,000 characters each. Agent error details are never shown or logged.
 
-The restrictions, tested against the real adapter in `agent-restrictions.test.ts`:
+The restrictions of each agent are tested against its real program in
+`agent-restrictions.test.ts`. For both: the process runs in its own process group, which closing the
+chat or the app ends; it gets an allowlisted environment (no `PLAID_*`, `FINAPP_*`, `NODE_OPTIONS`
+or another provider's key); the client offers no file or terminal methods; a space is added after
+`@` (except after a letter or digit) and `Message: ` put before text starting, after any
+whitespace, with `/` (for Gemini `/` or `$`, both of which it runs as commands); and the only MCP
+server is ours.
 
-- The process is `node` running the installed adapter, in `agent/`, in its own process group,
-  with an allowlisted environment (no `PLAID_*`, `FINAPP_*` or `NODE_OPTIONS`). Closing the
-  chat or the app ends the group.
-- The client offers no file or terminal methods. The session has no built-in tools, project
-  settings only, one MCP server, and no saved transcript. The permission mode is set to
+Claude:
+
+- The process is `node` running the installed adapter, in `agent/`.
+- The session has no built-in tools, project settings only, one MCP server, and no saved transcript. The permission mode is set to
   `default`, because the adapter would otherwise take the user's.
 - Permission requests are allowed only once each, and only for the twenty-one tool names (`get_categories`, `get_accounts`,
   `list_transactions`, `get_cash_flow`, `get_money_flow`, `label_transactions`,
@@ -194,16 +202,37 @@ The restrictions, tested against the real adapter in `agent-restrictions.test.ts
   the adapter's metadata and never from the title.
 - All `CLAUDE.md` loading is off, since Claude would also read those in parent folders, the
   user's `~/.claude/CLAUDE.md` among them. `agent/AGENTS.md` goes into the system prompt.
-- Claude Code attaches files for `@path` and runs `/commands` in user messages, so the server
-  adds a space after `@` (except after a letter or digit) and puts `Message: ` before text
-  starting with `/`.
+- Claude Code attaches files for `@path` and runs `/commands` in user messages, hence the changes
+  to the text above.
 - Remote Control is turned off.
 - Claude Code writes a large tool result to a file under the home folder, even with no saved
   transcript. Each tool declares `anthropic/maxResultSizeChars: 500000`, so results stay in memory
   and the model gets all of them.
 
-There is no operating system sandbox: the process runs as the user, so a flaw in Claude Code
-itself isn't covered.
+Gemini (CLI 0.74.1, `GEMINI_API_KEY` only):
+
+- It doesn't run in `agent/`, because it reads files in parent folders. Each process gets a new
+  folder in the temporary directory, mode 0700, with `home/`, `tmp/` and `work/`; `HOME`,
+  `GEMINI_CLI_HOME` and `TMPDIR` point there. It is deleted after the process group ends. A SIGKILL
+  of the app can leave it behind.
+- A policy file denies every tool and allows ours by exact name, so the built-in tools aren't
+  offered and ours need no permission. The client refuses every permission request.
+- Settings turn off parent-folder context lookup, updates, usage statistics, telemetry, hooks,
+  skills, subagents and the shortening of large results, and redirect the system settings paths.
+  An empty `work/.gemini/.env` is needed too: Gemini otherwise loads a `.gemini/.env` from any
+  folder above, which could redirect the API address.
+- `agent/AGENTS.md` is the private home's context file.
+- Tool names are read from the call id, never from the title.
+- The conversation, tool results included, is saved in `home/.gemini/tmp/work/chats/` while the
+  process runs; there is no setting to stop it.
+
+**Left out.** Codex (`codex-acp` 2.18.0 with Codex 0.180.0) offers `list_mcp_resources`,
+`list_mcp_resource_templates` and `read_mcp_resource` whenever an MCP server is configured, and no
+setting removes them. Grok (CLI 1.0.122) never offers MCP tools to the model directly, only through
+its `search_tool` and `use_tool`.
+
+There is no operating system sandbox: the processes run as the user, so a flaw in Claude Code or
+Gemini CLI itself isn't covered.
 
 ## Import
 
@@ -380,8 +409,9 @@ how this and the rules below were checked.
    the server reads either. Nothing secret appears in logs, errors, or tool results.
 2. **Masking:** tools never return account numbers, tokens, or the account holder's identity.
 3. **No money movement:** never request Plaid's Transfer or Auth products.
-4. **Agent process:** started with a minimal environment without Plaid keys, in `agent/`,
-   with no shell, file or web tools (see Chat). The bridge also
+4. **Agent process:** started with a minimal environment without Plaid keys, with no shell, file
+   or web tools, in `agent/` (Claude) or a new private folder (Gemini, which reads parent folders
+   and gets `agent/AGENTS.md`) (see Chat). The bridge also
    rejects permission requests for anything but our MCP tools. ACP does not require agents to
    ask, so each supported agent needs a test proving it can't read the keys or data
    directory; if one can't be restricted, sandbox it.

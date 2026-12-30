@@ -33,7 +33,7 @@ const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === p
 beforeEach(() => {
   vi.useFakeTimers();
   fetchMock.mockReset();
-  replies = { "/api/banks": () => json(state()), "/api/chat": () => json({ status: "idle", messages: [], error: null }) };
+  replies = { "/api/banks": () => json(state()), "/api/chat": () => json({ agent: "claude", status: "idle", messages: [], error: null }) };
   fetchMock.mockImplementation(async (url) => {
     const reply = replies[url];
     if (!reply) throw new TypeError("no route");

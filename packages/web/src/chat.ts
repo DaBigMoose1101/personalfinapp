@@ -1,5 +1,5 @@
 // The dashboard chat's requests and state.
-import type { ChatState } from "@finapp/shared/chat";
+import type { ChatAgentId, ChatState } from "@finapp/shared/chat";
 import { useEffect, useRef, useState } from "react";
 import { NOT_RUNNING } from "./load.ts";
 
@@ -16,9 +16,10 @@ export type ChatResult =
 export type ChatControls = {
   chat: ChatState | null;
   problem: string | null;
-  send(text: string): Promise<boolean>;
+  send(text: string, agent: ChatAgentId): Promise<boolean>;
   stop(): void;
   reset(): void;
+  select(agent: ChatAgentId): void;
 };
 
 /**
@@ -67,7 +68,7 @@ export async function requestChat(token: string, path: string, body: unknown, si
  * or reset is an "error" reply like any other: problem is set and the GET retry is scheduled.
  * After every await, if that request's signal is aborted, nothing at all is done (no state, no
  * timer, no onLocked): an aborted fetch looks like a failure and must not start a retry.
- * send(text): POST "/api/chat/send" with { text }; resolves true if that reply was "ok", else
+ * send(text, agent): POST "/api/chat/send" with { text, agent }; resolves true if that reply was "ok", else
  * false (also after unmounting). While one send is in flight, another resolves false without a
  * request. stop(): POST "/api/chat/stop" with {}. reset(): POST "/api/chat/new" with {}. Their
  * replies are applied by the same rules.
@@ -153,7 +154,12 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     };
   }, [token]);
 
-  const send = async (text: string): Promise<boolean> => {
+  /**
+   * Sends a message for `agent`, the one the screen names: POST "/api/chat/send" with
+   * { text, agent }. Resolves true if that reply was "ok", else false (no token or signal, another
+   * send in flight, or aborted). The reply is applied as described on useChat.
+   */
+  async function send(text: string, agent: ChatAgentId): Promise<boolean> {
     if (!token) return false;
     if (sendInFlightRef.current) return false;
 
@@ -168,7 +174,7 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
 
       const requestNumber = ++requestNumberRef.current;
       clearTimer();
-      const result = await requestChat(token, "/api/chat/send", { text }, signal);
+      const result = await requestChat(token, "/api/chat/send", { text, agent }, signal);
 
       if (signal.aborted) {
         sendInFlightRef.current = false;
@@ -183,7 +189,7 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
       sendInFlightRef.current = false;
       return false;
     }
-  };
+  }
 
   const stop = async () => {
     if (!token) return;
@@ -213,5 +219,24 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     applyResult(result, requestNumber);
   };
 
-  return { chat, problem, send, stop, reset };
+  /**
+   * Chooses the agent: POST "/api/chat/agent" with { agent }, applied by the same rules as reset()
+   * (no request without a token or signal; take the request number and clearTimer() before the
+   * await; after it, do nothing if the signal is aborted, else applyResult).
+   */
+  async function select(agent: ChatAgentId): Promise<void> {
+    if (!token) return;
+    const signal = abortControllerRef.current?.signal;
+    if (!signal) return;
+
+    const requestNumber = ++requestNumberRef.current;
+    clearTimer();
+    const result = await requestChat(token, "/api/chat/agent", { agent }, signal);
+
+    if (signal.aborted) return;
+
+    applyResult(result, requestNumber);
+  }
+
+  return { chat, problem, send, stop, reset, select };
 }

@@ -7,6 +7,7 @@
     "@agentclientprotocol/claude-agent-acp": "0.119.2",
     "@agentclientprotocol/sdk": "2.15.0",
     "@finapp/shared": "*",
+    "@google/gemini-cli": "0.74.1",
     "unpdf": "3.1.0",
     "zod": "^4.6.7"
   }

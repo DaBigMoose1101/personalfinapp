@@ -11,7 +11,7 @@ import { ChatLog, ChatSection, TOOL_PHRASES } from "./ChatSection.tsx";
 import { NOT_RUNNING } from "./load.ts";
 
 const TOKEN = "ab".repeat(32);
-const state = (fields: Partial<ChatState> = {}): ChatState => ({ status: "idle", messages: [], error: null, ...fields });
+const state = (fields: Partial<ChatState> = {}): ChatState => ({ agent: "claude", status: "idle", messages: [], error: null, ...fields });
 const working = state({ status: "working", messages: [{ role: "user", text: "q" }] });
 const json = (value: unknown) => new Response(JSON.stringify(value));
 
@@ -57,11 +57,11 @@ describe("requestChat", () => {
   it("GETs with the token, and POSTs JSON", async () => {
     replies["/api/chat/send"] = () => json(state());
     await expect(requestChat(TOKEN, "/api/chat", undefined, signal)).resolves.toEqual({ status: "ok", chat: state() });
-    await requestChat(TOKEN, "/api/chat/send", { text: "hi" }, signal);
+    await requestChat(TOKEN, "/api/chat/send", { text: "hi", agent: "claude" }, signal);
     expect(calls("/api/chat")[0]![1]).toMatchObject({ headers: { Authorization: `Bearer ${TOKEN}` }, signal });
     expect(calls("/api/chat")[0]![1].method ?? "GET").toBe("GET");
     expect(calls("/api/chat/send")[0]![1]).toMatchObject({
-      method: "POST", body: '{"text":"hi"}',
+      method: "POST", body: '{"text":"hi","agent":"claude"}',
       headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
     });
   });
@@ -79,7 +79,7 @@ describe("useChat", () => {
   it("makes no request without a token", async () => {
     const hook = renderHook(() => useChat(null, () => {}));
     await pass(10_000);
-    await expect(hook.result.current.send("x")).resolves.toBe(false);
+    await expect(hook.result.current.send("x", "claude")).resolves.toBe(false);
     act(() => { hook.result.current.stop(); hook.result.current.reset(); });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -138,7 +138,7 @@ describe("useChat", () => {
     replies["/api/chat/send"] = () => json(working);
     const hook = renderHook(() => useChat(TOKEN, () => {}));
     await pass();
-    await act(async () => { await hook.result.current.send("q"); });
+    await act(async () => { await hook.result.current.send("q", "claude"); });
     await act(async () => { late(json(state())); });
     await pass();
     expect(hook.result.current.chat).toEqual(working);
@@ -148,8 +148,8 @@ describe("useChat", () => {
     replies["/api/chat/send"] = () => new Promise<Response>(() => {});
     const hook = renderHook(() => useChat(TOKEN, () => {}));
     await pass();
-    act(() => { void hook.result.current.send("a"); });
-    await expect(hook.result.current.send("b")).resolves.toBe(false);
+    act(() => { void hook.result.current.send("a", "claude"); });
+    await expect(hook.result.current.send("b", "claude")).resolves.toBe(false);
     expect(calls("/api/chat/send")).toHaveLength(1);
   });
 
@@ -184,7 +184,7 @@ describe("useChat: replies and timers", () => {
     if (what !== "load") {
       fetchMock.mockImplementation((_url, init) => pending(init));
       act(() => {
-        if (what === "send") void hook.result.current.send("q");
+        if (what === "send") void hook.result.current.send("q", "claude");
         else hook.result.current[what]();
       });
     }
@@ -218,7 +218,7 @@ describe("useChat: replies and timers", () => {
     replies[path] = () => post.promise;
     let sent: Promise<boolean> | undefined;
     act(() => {
-      if (what === "send") sent = hook.result.current.send("q");
+      if (what === "send") sent = hook.result.current.send("q", "claude");
       else hook.result.current[what]();
     });
     const newest = state({ messages: [{ role: "agent", text: "newest" }] });
@@ -236,7 +236,7 @@ describe("useChat: replies and timers", () => {
     replies["/api/chat/send"] = () => new Response("busy", { status: 409 });
     const hook = renderHook(() => useChat(TOKEN, () => {}));
     await pass();
-    await act(async () => { await expect(hook.result.current.send("q")).resolves.toBe(false); });
+    await act(async () => { await expect(hook.result.current.send("q", "claude")).resolves.toBe(false); });
     expect(hook.result.current.problem).toBe("busy");
     await pass(CHAT_RETRY_MS - 1);
     expect(calls("/api/chat")).toHaveLength(1);
@@ -252,7 +252,7 @@ describe("useChat: replies and timers", () => {
     replies["/api/chat/stop"] = () => json(state());
     const hook = renderHook(() => useChat(TOKEN, () => {}));
     await pass();
-    await act(async () => { await hook.result.current.send("q"); });
+    await act(async () => { await hook.result.current.send("q", "claude"); });
     act(() => { hook.result.current.stop(); });
     await pass();
     expect(vi.getTimerCount()).toBe(0);
@@ -395,7 +395,7 @@ describe("ChatSection", () => {
     fireEvent.click(sendButton());
     await pass();
     expect(box().value).toBe("");
-    expect(JSON.parse(calls("/api/chat/send")[0]![1].body as string)).toEqual({ text: "q" });
+    expect(JSON.parse(calls("/api/chat/send")[0]![1].body as string)).toEqual({ text: "q", agent: "claude" });
     expect(screen.getByRole("status").textContent).toBe("Claude is working...");
     expect(sendButton().getAttribute("aria-disabled")).toBe("true");
     replies["/api/chat"] = () => json(state({ status: "working", messages: [...working.messages, { role: "agent", text: "Hal" }] }));
@@ -482,5 +482,101 @@ describe("App", () => {
     await pass();
     await pass();
     expect(screen.getByRole("heading", { name: "Open the link from your terminal" })).toBeTruthy();
+  });
+});
+
+describe("the agent picker (020 AC12)", () => {
+  const picker = () => screen.getByRole("combobox", { name: "Agent" }) as HTMLSelectElement;
+  const hint = "Start a new chat to change the agent.";
+  const talking = state({ messages: [{ role: "user", text: "q" }] });
+
+  it("lists the agents in order and starts on Claude", async () => {
+    await open();
+    expect([...picker().options].map((o) => [o.value, o.textContent])).toEqual([["claude", "Claude"], ["gemini", "Gemini"]]);
+    expect(picker().value).toBe("claude");
+    expect(picker().disabled).toBe(false);
+    expect(picker().getAttribute("aria-describedby")).toBeNull();
+    expect(screen.queryByText(hint)).toBeNull();
+    expect(picker().compareDocumentPosition(screen.getByRole("log")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("is disabled, showing Claude's texts, until the chat has loaded", async () => {
+    replies["/api/chat"] = () => new Promise<Response>(() => {});
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(screen.getByRole("heading").textContent).toBe("Ask Claude");
+    expect(screen.getByText("Your messages, and any data Claude looks up to answer, are sent to Anthropic.")).toBeTruthy();
+  });
+
+  it("sends one request for a change, and uses the new label and provider", async () => {
+    replies["/api/chat/agent"] = () => json(state({ agent: "gemini" }));
+    await open();
+    fireEvent.change(picker(), { target: { value: "gemini" } });
+    await pass(10_000);
+    expect(calls("/api/chat/agent")).toHaveLength(1);
+    expect(calls("/api/chat/agent")[0]![1]).toMatchObject({ method: "POST", body: '{"agent":"gemini"}' });
+    expect(picker().value).toBe("gemini");
+    expect(screen.getByRole("heading").textContent).toBe("Ask Gemini");
+    expect(screen.getByText("Your messages, and any data Gemini looks up to answer, are sent to Google.")).toBeTruthy();
+  });
+
+  it("is disabled while there are messages, with a linked hint", async () => {
+    replies["/api/chat"] = () => json(talking);
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(document.getElementById(picker().getAttribute("aria-describedby")!)!.textContent).toBe(hint);
+  });
+
+  it("is disabled while working, and names the agent on the working line and its answers", async () => {
+    replies["/api/chat"] = () => json(state({ agent: "gemini", status: "working", messages: [{ role: "agent", text: "a" }] }));
+    await open();
+    expect(picker().disabled).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("Gemini is working...");
+    expect(screen.getByRole("log").querySelector(".chat-author")!.textContent).toBe("Gemini");
+  });
+
+  it("shows a refusal", async () => {
+    replies["/api/chat/agent"] = () => new Response(hint, { status: 409 });
+    await open();
+    fireEvent.change(picker(), { target: { value: "gemini" } });
+    await pass();
+    expect(screen.getByRole("alert").textContent).toBe(hint);
+    expect(picker().value).toBe("claude");
+  });
+
+  it("sends nothing without a token", async () => {
+    const hook = renderHook(() => useChat(null, () => {}));
+    await act(async () => { await hook.result.current.select("gemini"); });
+    await pass();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("two tabs (020)", () => {
+  it("never sends to an agent other than the one shown", async () => {
+    // The server: another tab picks Gemini after this one has loaded.
+    let server: "claude" | "gemini" = "claude";
+    const delivered: string[] = [];
+    fetchMock.mockImplementation(async (url, init) => {
+      if (url !== "/api/chat/send") return json(state({ agent: server }));
+      const body = JSON.parse(init!.body as string) as { agent?: string };
+      if (body.agent !== server) return new Response("Not sent: the agent was changed elsewhere.", { status: 409 });
+      delivered.push(body.agent);
+      return json(state({ agent: server }));
+    });
+    await open();
+    server = "gemini";
+
+    type("my salary");
+    await press();
+    expect(delivered).toEqual([]);
+    expect(screen.getByRole("alert").textContent).toContain("Not sent");
+    expect(box().value).toBe("my salary");
+
+    await pass(2000);
+    expect(screen.getByRole("heading").textContent).toBe("Ask Gemini");
+    expect(delivered).toEqual([]);
+    await press();
+    expect(delivered).toEqual(["gemini"]);
   });
 });
