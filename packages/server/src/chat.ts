@@ -54,7 +54,6 @@ export type AgentMessages = {
   unexpectedExit: string;
 };
 
-// FACTORY:BEGIN chat-messages
 /**
  * The messages for `agent`, using its label from CHAT_AGENTS:
  * - busy: "<label> is still answering. Wait, or press Stop."
@@ -79,7 +78,6 @@ export function chatMessages(agent: ChatAgentId): AgentMessages {
         : "Gemini isn't signed in. Set GEMINI_API_KEY before npm start, then restart the app.",
   };
 }
-// FACTORY:END chat-messages
 
 /** Claude's messages. */
 export const {
@@ -271,7 +269,6 @@ class ChatSession implements Chat {
     }
   }
 
-  // FACTORY:BEGIN chat-send
   /**
    * Takes a message for `agent`, the one the sender was shown, and returns at once with
    * this.state(). In order:
@@ -302,9 +299,7 @@ class ChatSession implements Chat {
     void this.runTurn(this.turn, text);
     return this.state();
   }
-  // FACTORY:END chat-send
 
-  // FACTORY:BEGIN select
   /**
    * Chooses the agent and returns this.state(). In order:
    * - this.closed: throw new ChatError(CLOSED, 409);
@@ -332,7 +327,6 @@ class ChatSession implements Chat {
     }
     return this.state();
   }
-  // FACTORY:END select
 
   /**
    * Stops the current turn and returns this.state(). Does nothing if there is no turn or it is

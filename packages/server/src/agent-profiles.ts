@@ -112,7 +112,6 @@ const GEMINI_SETTINGS = {
   advanced: { ignoreLocalEnv: true },
 };
 
-// FACTORY:BEGIN gemini-policy
 /**
  * The text of Gemini CLI's policy file (TOML). Two rules, in this order:
  *
@@ -143,9 +142,7 @@ decision = "allow"
 priority = 950
 `;
 }
-// FACTORY:END gemini-policy
 
-// FACTORY:BEGIN gemini-files
 /**
  * The files of Gemini's private folder, exactly these four:
  * - "home/.gemini/settings.json": JSON.stringify(GEMINI_SETTINGS)
@@ -163,9 +160,7 @@ function geminiFiles(instructions: string): PrivateFile[] {
     { path: "work/.gemini/.env", content: "" },
   ];
 }
-// FACTORY:END gemini-files
 
-// FACTORY:BEGIN gemini-tool-name
 /**
  * Gemini's structured tool name: its toolCallId is "<registry name>__<call id>". Returns the text
  * before the first "__" of call.toolCallId; undefined if there is no "__", that text is empty, or
@@ -179,9 +174,7 @@ export function geminiToolName(call: ToolCallInfo): string | undefined {
   if (name === "") return undefined;
   return name;
 }
-// FACTORY:END gemini-tool-name
 
-// FACTORY:BEGIN gemini-sign-in
 /**
  * Whether a Gemini failure means the API key is missing or refused. Gemini CLI puts the HTTP status
  * in the ACP error's `code` and the API's JSON error in `message`. True if `error` is an object and
@@ -203,7 +196,6 @@ export function isGeminiSignInError(error: unknown): boolean {
 
   return false;
 }
-// FACTORY:END gemini-sign-in
 
 export const AGENT_PROFILES: Readonly<Record<ChatAgentId, AgentProfile>> = {
   claude: {

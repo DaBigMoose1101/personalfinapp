@@ -13,7 +13,6 @@ export const CHAT_ROUTES: ReadonlyMap<string, "GET" | "POST"> = new Map([
   ["/api/chat/agent", "POST"],
 ]);
 
-// FACTORY:BEGIN apply-chat-request
 /**
  * Answers one chat route whose method and token have been checked. A 200 body is
  * JSON.stringify of the ChatState.
@@ -78,4 +77,3 @@ export async function applyChatRequest(chat: Chat, path: string, text: string): 
 
   return { status: 404, body: "Not found" };
 }
-// FACTORY:END apply-chat-request

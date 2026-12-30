@@ -80,7 +80,6 @@ export function ChatLog({ messages, label = "Claude" }: { messages: ChatMessage[
   );
 }
 
-// FACTORY:BEGIN agent-picker
 /**
  * The agent picker: <div className="chat-agent"> holding, in order:
  * - <label htmlFor="chat-agent">Agent</label>
@@ -117,7 +116,6 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
     </div>
   );
 }
-// FACTORY:END agent-picker
 
 /**
  * <section className="chat" aria-labelledby="chat-heading"> with, in order:

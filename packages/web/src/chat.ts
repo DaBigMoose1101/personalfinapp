@@ -154,7 +154,6 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     };
   }, [token]);
 
-  // FACTORY:BEGIN use-chat-send
   /**
    * Sends a message for `agent`, the one the screen names: POST "/api/chat/send" with
    * { text, agent }. Resolves true if that reply was "ok", else false (no token or signal, another
@@ -191,7 +190,6 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
       return false;
     }
   }
-  // FACTORY:END use-chat-send
 
   const stop = async () => {
     if (!token) return;
@@ -221,7 +219,6 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
     applyResult(result, requestNumber);
   };
 
-  // FACTORY:BEGIN use-chat-select
   /**
    * Chooses the agent: POST "/api/chat/agent" with { agent }, applied by the same rules as reset()
    * (no request without a token or signal; take the request number and clearTimer() before the
@@ -240,7 +237,6 @@ export function useChat(token: string | null, onLocked: () => void): ChatControl
 
     applyResult(result, requestNumber);
   }
-  // FACTORY:END use-chat-select
 
   return { chat, problem, send, stop, reset, select };
 }

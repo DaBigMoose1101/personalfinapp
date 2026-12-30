@@ -30,7 +30,6 @@ export type StartOptions = {
   onExit(): void;
 };
 
-// FACTORY:BEGIN agent-env
 /**
  * The agent process's whole environment, from AGENT_PROFILES[id]:
  * 1. each name of profile.envAllowed whose value in `source` is a non-empty string;
@@ -70,9 +69,7 @@ export function agentEnv(id: ChatAgentId, source: NodeJS.ProcessEnv, privateDir?
 
   return env;
 }
-// FACTORY:END agent-env
 
-// FACTORY:BEGIN our-tool-name
 /**
  * The app's tool named by `toolName`: if it is exactly `prefix` followed by one of
  * AGENT_TOOL_NAMES (case-sensitive, nothing before or after), that name; else undefined (also for
@@ -91,9 +88,7 @@ export function ourToolName(toolName: string | undefined, prefix: string = AGENT
   }
   return undefined;
 }
-// FACTORY:END our-tool-name
 
-// FACTORY:BEGIN decide-permission
 /**
  * Answers a permission request for an agent. The wanted kind is "allow_once" only if
  * profile.preApproved is false AND ourToolName(toolName, profile.toolPrefix) is defined; else
@@ -119,9 +114,7 @@ export function decidePermission(
 
   return { outcome: "cancelled" };
 }
-// FACTORY:END decide-permission
 
-// FACTORY:BEGIN guard-input
 /**
  * The user's text as it is safe to give an agent, which otherwise acts on some of it itself:
  * 1. A program may attach a file for "@<path>". So a space is inserted after every "@" that is not
@@ -139,7 +132,6 @@ export function guardInput(text: string, commandPrefixes: readonly string[]): st
   }
   return result;
 }
-// FACTORY:END guard-input
 
 /**
  * Settles as `promise` does, but rejects with new Error("timed out") if it has not settled
@@ -158,7 +150,6 @@ export function withDeadline<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-// FACTORY:BEGIN to-chat-error
 /**
  * The error startAgent or prompt() rejects with, for agent `id` (default "claude"), given any thrown
  * value: if AGENT_PROFILES[id].isSignInError(error), new SignInError(chatMessages(id).signIn); else
@@ -175,9 +166,7 @@ export function toChatError(error: unknown, id: ChatAgentId = "claude"): ChatErr
     return new ChatError(chatMessages(id).notStarted);
   }
 }
-// FACTORY:END to-chat-error
 
-// FACTORY:BEGIN make-private-folder
 /**
  * Makes an agent's private folder and resolves to its path:
  * - dir = await mkdtemp(join(tmpdir(), "finapp-agent-")), then chmod(dir, 0o700);
@@ -204,9 +193,7 @@ export async function makePrivateFolder(files: PrivateFile[]): Promise<string> {
     throw err;
   }
 }
-// FACTORY:END make-private-folder
 
-// FACTORY:BEGIN remove-private-folder
 /**
  * Deletes a private folder and all in it: rm(dir, { recursive: true, force: true, maxRetries: 3 }).
  * Does nothing if dir is undefined. Never rejects: a failed deletion is ignored.
@@ -219,9 +206,7 @@ export async function removePrivateFolder(dir: string | undefined): Promise<void
     // ignore
   }
 }
-// FACTORY:END remove-private-folder
 
-// FACTORY:BEGIN spawn-agent
 /**
  * Starts the agent's installed program as a child process, never through npx, PATH or a shell:
  * spawn(process.execPath, [profile.bin(), ...profile.args(privateDir ?? "")], { cwd, env:
@@ -243,7 +228,6 @@ function spawnAgent(id: ChatAgentId, source: NodeJS.ProcessEnv, agentDir: string
   child.stdin?.on("error", () => {});
   return child;
 }
-// FACTORY:END spawn-agent
 
 /**
  * Ends the child and everything it started (it leads its own process group). Never rejects.
@@ -303,7 +287,6 @@ export function killGroup(child: ChildProcess): Promise<void> {
   });
 }
 
-// FACTORY:BEGIN connect-client
 /**
  * The ACP connection to the child:
  * app.connect(acp.ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as
@@ -357,9 +340,7 @@ export function connectClient(
 
   return app.connect(acp.ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as ReadableStream<Uint8Array>));
 }
-// FACTORY:END connect-client
 
-// FACTORY:BEGIN open-session
 /**
  * Sets up the one session and resolves to its id. In order, with connection.agent.request:
  * - acp.methods.agent.initialize, { protocolVersion: acp.PROTOCOL_VERSION,
@@ -408,9 +389,7 @@ async function openSession(
 
   return sessionId;
 }
-// FACTORY:END open-session
 
-// FACTORY:BEGIN start-agent
 /**
  * Starts agent `id` and one session, and resolves to the AgentProcess. profile = AGENT_PROFILES[id].
  *
@@ -541,4 +520,3 @@ export async function startAgent(id: ChatAgentId, options: StartOptions): Promis
     throw toChatError(error, id);
   }
 }
-// FACTORY:END start-agent
