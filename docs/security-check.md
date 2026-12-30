@@ -31,6 +31,7 @@ All tests named here use a fake IMAP server on 127.0.0.1. **No real email provid
 | 7. Email is untrusted: marked, shown as text, parsed within limits | `packages/mcp/src/email-tools.test.ts`, `agent-restrictions.test.ts` (instructions in a message arrive as marked data), `mime-text.test.ts`, `packages/web/src/email.test.tsx` | Pass. Marking is not a guarantee (below) |
 | 8. Never a real inbox in development | By process; the hosts are fixed, and tests pass their own server to `createImapSource` | Pass for this job |
 | Read-only mail: `EXAMINE` and `BODY.PEEK` only, nothing sent or changed, TLS before anything | `packages/server/src/imap-source.test.ts` | Pass, for the app's code. The password itself is not read-only |
+| Receipts (job 022): a hostile email can at most get a receipt attached to a transaction of that exact amount and nearby date, or suggested for approval; it stores merchant, amount, date, subject and arrival time, not the body | `packages/shared/src/receipt-check.test.ts`, `receipts.test.ts`, `packages/server/src/receipts.test.ts`, `receipts-http.test.ts` (401 for the agent's token), `agent-restrictions.test.ts` (scripted approve and reject fail), `packages/web/src/receipts.test.tsx` | Pass. A wrong attachment is possible and is undone with "Not this receipt" |
 
 Accepted risks:
 
