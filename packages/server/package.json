@@ -8,7 +8,12 @@
     "@agentclientprotocol/sdk": "2.15.0",
     "@finapp/shared": "*",
     "@google/gemini-cli": "0.74.1",
+    "html-to-text": "10.0.1",
+    "imapflow": "2.15.3",
     "unpdf": "3.1.0",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/html-to-text": "9.0.4"
   }
 }

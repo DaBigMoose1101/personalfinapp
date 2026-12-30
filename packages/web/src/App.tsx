@@ -11,6 +11,7 @@ import { ChartsSection } from "./ChartsSection.tsx";
 import { ChatSection } from "./ChatSection.tsx";
 import { CostCutsSection } from "./CostCutsSection.tsx";
 import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
+import { EmailSection } from "./EmailSection.tsx";
 import { ExportSection } from "./ExportSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
 import { ImportSection } from "./ImportSection.tsx";
@@ -76,8 +77,9 @@ function dataNote(overview: Overview): string {
 }
 
 /**
- * The loaded data, as a fragment with three children, always in these three places so that
- * BanksSection and ImportSection keep their state when the first accounts arrive (the third is
+ * The loaded data, as a fragment with four children, always in these four places so that
+ * BanksSection, EmailSection and ImportSection keep their state when the first accounts arrive
+ * (the second is <EmailSection token onLocked revision>, for every data set; the last is
  * <ImportSection token overview saving onChange onLocked>):
  * 1. usesPlaid(overview.dataSet) ? <BanksSection token onLocked revision={overview.revision} />
  *    : null
@@ -121,6 +123,7 @@ function Dashboard({
   return (
     <>
       {usesPlaid(overview.dataSet) ? <BanksSection token={token} onLocked={onLocked} revision={overview.revision} /> : null}
+      <EmailSection token={token} onLocked={onLocked} revision={overview.revision} />
       {hasData ? (
         <>
           <p className="note">{dataNote(overview)}</p>

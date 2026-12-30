@@ -72,9 +72,9 @@ const failed = (result: Result, message: string) => {
 };
 
 describe("the bank tool", () => {
-  it("is one of twenty-one, and no tool signs in", async () => {
+  it("is one of twenty-four, and no tool signs in", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(21);
+    expect(tools).toHaveLength(24);
     expect(tools.map((t) => t.name)).not.toContain("request_bank_sign_in");
     const get = tools.find((t) => t.name === "get_bank_connections")!;
     expect(get.annotations).toStrictEqual({ readOnlyHint: true });
@@ -135,7 +135,7 @@ describe("no tool reaches the bank", () => {
     expect(Object.keys(config).sort()).toEqual([PLAID_ITEMS_FILE.name, SLOTS_FILE.name]);
 
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(21);
+    expect(tools).toHaveLength(24);
     for (const tool of tools) {
       const result = await run(tool.name, args[tool.name]);
       // The chart to remove doesn't exist; every other call is valid and succeeds.

@@ -585,3 +585,21 @@ rect.series-net,
 .bank-confirm .bank-actions {
   margin: 0.75rem 0 0;
 }
+
+.email-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: flex-end;
+}
+
+.email-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.email {
+  margin-bottom: 2rem;
+  overflow-wrap: anywhere;
+}

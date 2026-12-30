@@ -27,6 +27,9 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   get_metrics: "Looked at your metrics",
   export_data: "Exported data",
   get_bank_connections: "Checked your bank connections",
+  get_email_inboxes: "Listed your inboxes",
+  search_email: "Searched your email",
+  read_email: "Read an email",
 };
 
 /**
