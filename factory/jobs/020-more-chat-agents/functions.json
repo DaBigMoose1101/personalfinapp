@@ -1,0 +1,136 @@
+{
+  "functions": [
+    {
+      "id": "chat-messages",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "select",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "gemini-policy",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "gemini-files",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "gemini-tool-name",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "gemini-sign-in",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "agent-env",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "our-tool-name",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "decide-permission",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "to-chat-error",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "make-private-folder",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "remove-private-folder",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "spawn-agent",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "connect-client",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "open-session",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "start-agent",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "apply-chat-request",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 2
+    },
+    {
+      "id": "use-chat-select",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "agent-picker",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 0
+    },
+    {
+      "id": "guard-input",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "chat-send",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    },
+    {
+      "id": "use-chat-send",
+      "owner": "qwen",
+      "status": "pass",
+      "patches": 1
+    }
+  ]
+}

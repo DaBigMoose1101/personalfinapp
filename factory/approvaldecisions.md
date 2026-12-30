@@ -74,3 +74,23 @@ Each entry says who decided, what was decided, why, and which risks were accepte
   - Known minor issues: a connection that fails at the token exchange doesn't say a slot
     may be used or to check `my.plaid.com`; a damaged items or slots file gives no next
     step (don't delete either).
+
+## 020-more-chat-agents
+
+- **Approved after round 2 (2026-12-29), decided by the orchestrator under the user's
+  delegation.** All reviews and the approver's checks passed, and no rework was
+  recommended. The approver escalated because Google becomes a possible recipient of
+  financial data, and because only Gemini was added.
+  - Why: the user asked for these agents, and merging sends nothing. Claude stays the
+    default; Gemini needs the user's own key and their choice in the picker.
+  - Codex and Grok were left out because they couldn't be limited to the app's tools. The
+    spec says to leave out such an agent rather than weaken a test.
+  - Covers the merge only. **Left for the user before using Gemini:** Google's terms say
+    content sent on unpaid use may improve its products and be read by human reviewers,
+    and advise against sending sensitive information. Paid use isn't used that way. The
+    README doesn't say this.
+  - Untested at merge: a real Gemini key, the picker in a browser, and network traffic
+    with the shipped Gemini settings.
+  - Known minor issues: closing the app just after Gemini crashes may leave its saved chat
+    in the temp folder (from reading the code); the "Not sent" alert clears after about
+    2 s; a Gemini key without permission is reported as a missing key.
