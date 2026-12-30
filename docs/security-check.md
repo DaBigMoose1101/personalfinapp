@@ -2,7 +2,7 @@
 
 A one-time check for job 019, before the first real bank is connected. It covers the eight rules of
 the Security section of [architecture.md](architecture.md) and the rule that the agent has no access
-to the bank account. All tests named here are in `npm test`, which passed (2658 tests) with the type
+to the bank account. All tests named here are in `npm test`, which passed (2660 tests) with the type
 check. They use temporary directories and a fake Plaid: **nothing was run against real Plaid**,
 production or sandbox, and no real bank was connected.
 

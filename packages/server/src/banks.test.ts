@@ -957,6 +957,40 @@ describe("connection slots", () => {
     expect(client.accounts).toHaveBeenCalled();
   });
 
+  // The config directory can be read but not written, so the read succeeds and the write fails.
+  it.skipIf(process.getuid?.() === 0)("counts a slot once when only its write fails, and stores it once later", async () => {
+    await mkdir(configDir, { recursive: true });
+    const banks = await open({ production: true });
+    client.exchange.mockRejectedValue(new PlaidError(null));
+    await chmod(configDir, 0o500);
+    try {
+      await connectProduction(banks);
+    } finally {
+      await chmod(configDir, 0o700);
+    }
+    expect(used(banks)).toBe(1);
+    expect(await snapshot(configDir)).toEqual({});
+    await connectProduction(banks);
+    expect(used(banks)).toBe(2);
+    expect(await storedSlots()).toHaveLength(2);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("still connects and counts one slot when the write fails after a good read", async () => {
+    await mkdir(configDir, { recursive: true });
+    const banks = await open({ production: true });
+    client.exchange.mockImplementation(async () => {
+      await chmod(configDir, 0o700);
+      return { itemId: "item-1", accessToken: "access-MARK-1" };
+    });
+    await chmod(configDir, 0o500);
+    try {
+      await connectProduction(banks);
+    } finally {
+      await chmod(configDir, 0o700);
+    }
+    expect(banks.state()).toMatchObject({ error: SLOT_LOST, banks: [{ name: "Platypus" }], slots: { used: 1 } });
+  });
+
   it("never overwrites a slots file damaged while running, and keeps counting", async () => {
     const banks = await open({ production: true });
     await mkdir(configDir, { recursive: true });

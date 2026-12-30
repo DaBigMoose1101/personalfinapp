@@ -228,14 +228,27 @@ class BankManager implements Banks {
       return true;
     }
     const slot = { usedAt: this.now().toISOString(), institution };
+    let base = this.slots;
+    let readFailed = false;
     try {
       const stored = await readDataFile(this.configDir, this.slotsFile);
-      const base = stored.length >= this.slots.length ? stored : this.slots;
-      this.slots = [...base, slot];
+      if (stored.length >= base.length) {
+        base = stored;
+      }
+    } catch {
+      readFailed = true;
+    }
+
+    this.slots = [...base, slot];
+
+    if (readFailed) {
+      return false;
+    }
+
+    try {
       await writeDataFile(this.configDir, this.slotsFile, this.slots);
       return true;
     } catch {
-      this.slots = [...this.slots, slot];
       return false;
     }
   }
