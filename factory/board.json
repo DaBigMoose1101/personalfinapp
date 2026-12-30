@@ -287,6 +287,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "019-production-plaid",
+      "title": "Production Plaid",
+      "branch": "factory/019-production-plaid",
+      "builder": "ab74cf62cdfc91010",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }

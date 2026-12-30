@@ -54,3 +54,23 @@ Each entry says who decided, what was decided, why, and which risks were accepte
   - Known minor issues: a CSV row dated before 1990 fails the whole save with "Invalid
     input" unless unticked; choosing the same file again after a failed PDF read may do
     nothing; a typed balance stays when the account is changed.
+
+## 019-production-plaid
+
+- **Approved after round 2 (2026-12-29), decided by the orchestrator under the user's
+  delegation.** All reviews and the approver's checks passed, and no rework was
+  recommended. The approver escalated because the job makes real bank data possible.
+  - Why: merging connects nothing. The default stays `sample`, and production needs the
+    setting, a production secret and the user's click.
+  - Covers the merge only. **Left for the user to accept before connecting a real bank:**
+    the chat sends what Claude looks up to Anthropic, with no OS sandbox or spending limit
+    (job 007 said to revisit both before production, and this job only documents them);
+    tokens and financial data in plain text in user-only files; and a duplicate bank may
+    use up a permanent connection slot.
+  - User requirement added during the job: the AI has no access to the bank account, only
+    to data the server has pulled from Plaid. Job 018's sign-in link tool was removed.
+  - Untested at merge: real Plaid, sandbox or production, including a sign-in renewal; and
+    the dashboard in a browser. Try the sandbox first.
+  - Known minor issues: a connection that fails at the token exchange doesn't say a slot
+    may be used or to check `my.plaid.com`; a damaged items or slots file gives no next
+    step (don't delete either).
