@@ -320,7 +320,6 @@ async function applyReceiptChange(dir: string, path: string, data: unknown, emai
   return null;
 }
 
-// FACTORY:BEGIN apply-chart-save
 /**
  * The dashboard's POST /api/charts/save. `data` is the parsed JSON body. saveChartInput
  * safeParse fails: return invalidReply(result.error). Else saveChart(dir, result.data), and
@@ -335,7 +334,6 @@ async function applyChartSave(dir: string, data: unknown): Promise<ChangeReply> 
   const overview = await readOverview(dir);
   return { status: 200, body: JSON.stringify(overview) };
 }
-// FACTORY:END apply-chart-save
 
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {

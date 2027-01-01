@@ -162,7 +162,6 @@ export function GroupTable({ spec, data }: OverviewChart): ReactElement {
   );
 }
 
-// FACTORY:BEGIN chart-body
 /**
  * A chart's drawing and numbers, shared by saved charts and the preview, as a fragment:
  * if data.points is empty: <p>Nothing to show for this period.</p>
@@ -201,9 +200,7 @@ export function ChartBody({ spec, data }: { spec: ChartSpec; data: ChartData }):
 
   return <GroupTable id="" spec={spec} data={data} />;
 }
-// FACTORY:END chart-body
 
-// FACTORY:BEGIN chart-remove
 /**
  * The Remove button of one chart and its confirmation. At first:
  * <button type="button" aria-label={`Remove chart ${title}`}>Remove</button>. A click (also while
@@ -282,9 +279,7 @@ export function ChartRemove({
     </>
   );
 }
-// FACTORY:END chart-remove
 
-// FACTORY:BEGIN chart-figure
 /**
  * <figure className="chart-card">. While not editing, in order:
  *   <figcaption><strong>{spec.title}</strong>
@@ -371,9 +366,7 @@ export function ChartFigure({
     </figure>
   );
 }
-// FACTORY:END chart-figure
 
-// FACTORY:BEGIN charts-section
 /**
  * <section aria-labelledby="charts-heading">
  *   <h2 id="charts-heading" tabIndex={-1}>Charts</h2>
@@ -471,4 +464,3 @@ export function ChartsSection({ charts, accounts, transactions, categories, savi
     </section>
   );
 }
-// FACTORY:END charts-section

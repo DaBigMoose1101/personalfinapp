@@ -6,7 +6,6 @@ import { useState, type ReactElement } from "react";
 import { Chart, SERIES_NAMES, SHOW_NAMES } from "./Chart.tsx";
 import { formatMonth } from "./format.ts";
 
-// FACTORY:BEGIN cash-flow-points
 /**
  * The chart's points from `cashFlow` (newest month first, as given): the newest `months` entries
  * (all of them when `months` is null or there are fewer), returned oldest first, each
@@ -24,9 +23,7 @@ export function cashFlowPoints(
     cents: shownCents(show, item.inCents, item.outCents),
   }));
 }
-// FACTORY:END cash-flow-points
 
-// FACTORY:BEGIN cash-flow-chart
 /**
  * The adjustable chart, as a fragment. `cashFlow` is not empty. In order:
  * - <div className="chart-controls"> with
@@ -117,7 +114,6 @@ export function CashFlowChart({ cashFlow }: { cashFlow: MonthlyCashFlow[] }): Re
     </>
   );
 }
-// FACTORY:END cash-flow-chart
 
 /**
  * Money in and out per month, one row per item of `cashFlow`, in the given order:

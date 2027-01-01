@@ -35,7 +35,6 @@ export const DUPLICATE_CHART = "You already have this exact chart.";
 /** What stops the form from being sent; a missing key means no problem of that kind. */
 export type ChartProblems = { title?: string; months?: string; merchant?: string; duplicate?: string };
 
-// FACTORY:BEGIN draft-of
 /**
  * A saved spec as the form's values: title, type, show and groupBy as they are (the order of
  * `show` is kept), category and merchant "" when the spec has none, months as String(months).
@@ -51,9 +50,7 @@ export function draftOf(spec: ChartSpec): ChartDraft {
     months: String(spec.months),
   };
 }
-// FACTORY:END draft-of
 
-// FACTORY:BEGIN with-group-by
 /**
  * A new draft with this groupBy. `type` is kept if it is in allowedChartTypes(groupBy), else
  * "bar". `show` is kept (the same values in the same order) if showKey(draft.show) is the showKey
@@ -75,9 +72,7 @@ export function withGroupBy(draft: ChartDraft, groupBy: ChartSpec["groupBy"]): C
     groupBy,
   };
 }
-// FACTORY:END with-group-by
 
-// FACTORY:BEGIN read-draft
 /**
  * Checks the typed fields. title and months are trimmed first.
  * - titleBad: the trimmed title is empty, longer than 80 (.length), or cleanBankText(title) is
@@ -123,9 +118,7 @@ export function readDraft(draft: ChartDraft): { spec: ChartSpec | null; titleBad
 
   return { spec, titleBad, monthsBad: false };
 }
-// FACTORY:END read-draft
 
-// FACTORY:BEGIN merchant-options
 /**
  * The merchants the form offers: the distinct non-null cleanMerchant(tx.merchant) of
  * `transactions`, without "__proto__", sorted with plain sort().
@@ -146,9 +139,7 @@ export function merchantOptions(transactions: OverviewTransaction[]): string[] {
   result.sort();
   return result;
 }
-// FACTORY:END merchant-options
 
-// FACTORY:BEGIN chart-problems
 /**
  * What is wrong with a submitted draft, each key set only when it applies:
  * - title: BAD_TITLE when readDraft(draft).titleBad;
@@ -188,4 +179,3 @@ export function chartProblems(
 
   return problems;
 }
-// FACTORY:END chart-problems

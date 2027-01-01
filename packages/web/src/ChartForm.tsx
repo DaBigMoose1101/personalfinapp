@@ -21,7 +21,6 @@ import { categoryLabel } from "./format.ts";
 /** Categories a chart can't be filtered by: moves between the user's own accounts. */
 const NOT_CHARTED: readonly string[] = ["transfer", "card_payment", "loan_payment"];
 
-// FACTORY:BEGIN chart-preview
 /**
  * <div role="group" aria-label="Preview" className="chart-preview">, holding in order:
  * - <strong>: draft.title trimmed, or "Untitled chart" when that is empty;
@@ -73,9 +72,7 @@ export function ChartPreview({
     </div>
   );
 }
-// FACTORY:END chart-preview
 
-// FACTORY:BEGIN chart-fields
 /**
  * The form's controls and error lines, as a fragment. Each control is inside its <label>, the
  * label's text first, in this order (all controlled by `draft`; every change calls
@@ -251,7 +248,6 @@ export function ChartFields({
     </>
   );
 }
-// FACTORY:END chart-fields
 
 export type ChartFormProps = {
   /** The values the form opens with. Only the first one given is used. */
@@ -267,7 +263,6 @@ export type ChartFormProps = {
   onClose: () => void;
 };
 
-// FACTORY:BEGIN chart-form
 /**
  * A fragment of <form className="plan-form" noValidate aria-label={name}> and then
  * <ChartPreview draft accounts transactions />. name is "New chart" when chartId is undefined,
@@ -407,4 +402,3 @@ export function ChartForm({
     </>
   );
 }
-// FACTORY:END chart-form

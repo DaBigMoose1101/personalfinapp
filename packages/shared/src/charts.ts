@@ -207,7 +207,6 @@ export function chartData(data: DataSet, spec: ChartSpec): ChartData {
 type Show = ChartSpec["show"];
 type GroupBy = ChartSpec["groupBy"];
 
-// FACTORY:BEGIN allowed-shows
 /**
  * The `show` values a chart grouped this way may have, as a new array of new arrays:
  * - "month": ["in"], ["out"], ["net"], ["in","out"], ["in","net"], ["out","net"],
@@ -233,9 +232,7 @@ export function allowedShows(groupBy: GroupBy): Show[] {
   // merchant
   return [["in"], ["out"]];
 }
-// FACTORY:END allowed-shows
 
-// FACTORY:BEGIN allowed-chart-types
 /** The chart types for this grouping, as a new array: "month" gives ["bar","line"]; the others ["bar"]. */
 export function allowedChartTypes(groupBy: GroupBy): ChartSpec["type"][] {
   if (groupBy === "month") {
@@ -243,9 +240,7 @@ export function allowedChartTypes(groupBy: GroupBy): ChartSpec["type"][] {
   }
   return ["bar"];
 }
-// FACTORY:END allowed-chart-types
 
-// FACTORY:BEGIN show-key
 /**
  * The values of `show` in the order in, out, net (whatever order they are given in), joined with
  * ",": ["net","in"] gives "in,net". Does not change `show`.
@@ -255,7 +250,6 @@ export function showKey(show: Show): string {
   const sorted = order.filter((s) => show.includes(s));
   return sorted.join(",");
 }
-// FACTORY:END show-key
 
 /**
  * Whether two specs are identical: the same title, type, groupBy, months, category and
@@ -282,7 +276,6 @@ export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
   );
 }
 
-// FACTORY:BEGIN chart-data-set
 /**
  * What chartData needs, built from the overview's data, which already holds each transaction's
  * effective category. Returns { accounts, transactions, labels }: accounts and transactions are
@@ -302,4 +295,3 @@ export function chartDataSet(accounts: Account[], transactions: OverviewTransact
     labels: Object.fromEntries(labelsEntries),
   };
 }
-// FACTORY:END chart-data-set
