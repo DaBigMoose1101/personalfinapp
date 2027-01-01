@@ -19,7 +19,56 @@ import { formatDay, formatMonth } from "./format.ts";
  * No inline styles. Throws nothing.
  */
 function GlanceTable({ week }: { week: WeeklyBudget }): ReactElement {
-  throw new Error("not implemented");
+  const { budget, spentCents } = week;
+
+  const rows: { label: string; value: string }[] = [
+    {
+      label: "Budget this week",
+      value: budget ? formatCents(budget.budgetCents) : "None",
+    },
+    {
+      label: "Spent so far",
+      value: formatCents(spentCents),
+    },
+  ];
+
+  if (budget) {
+    const { remainingCents, shortfallCents } = budget;
+    rows.push({
+      label: remainingCents < 0 ? "Over budget" : "Left this week",
+      value: formatCents(Math.abs(remainingCents)),
+    });
+
+    if (shortfallCents > 0) {
+      rows.push({
+        label: `Short for ${formatMonth(week.month)}`,
+        value: formatCents(shortfallCents),
+      });
+    }
+  }
+
+  return (
+    <div className="table-scroll" tabIndex={0}>
+      <table aria-label="At a glance">
+        <thead>
+          <tr>
+            <th scope="col">Item</th>
+            <th scope="col" className="amount">
+              Amount
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              <th scope="row">{row.label}</th>
+              <td className="amount">{row.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 // FACTORY:END glance-table
 
@@ -40,6 +89,47 @@ function GlanceTable({ week }: { week: WeeklyBudget }): ReactElement {
  * No inline styles. Throws nothing.
  */
 export function GlanceSection({ week }: { week: WeeklyBudget }): ReactElement {
-  throw new Error("not implemented");
+  const { firstDate, lastDate, month, newestDate, budget } = week;
+
+  // Calculate number of days covered (both inclusive, UTC)
+  const firstDay = Date.parse(firstDate);
+  const lastDay = Date.parse(lastDate);
+  const dayCount = Math.round((lastDay - firstDay) / (1000 * 60 * 60 * 24)) + 1;
+
+  // Paragraph 1: week date range
+  let weekText: string;
+  if (firstDate === lastDate) {
+    weekText = `This week: ${formatDay(firstDate)}.`;
+  } else {
+    weekText = `This week: ${formatDay(firstDate)} to ${formatDay(lastDate)}.`;
+  }
+  if (dayCount < 7) {
+    weekText += ` Only the days in ${formatMonth(month)} count.`;
+  }
+
+  // Paragraph 4: newest bank data
+  let noteText: string;
+  if (newestDate === null) {
+    noteText = "No transactions yet.";
+  } else {
+    noteText = `Newest bank data: ${formatDay(newestDate)}.`;
+    if (newestDate < firstDate) {
+      noteText += " Nothing from this week has arrived yet, so the amount spent may be too low.";
+    }
+  }
+
+  return (
+    <section aria-labelledby="glance-heading">
+      <h2 id="glance-heading">At a glance</h2>
+      <p>{weekText}</p>
+      <GlanceTable week={week} />
+      {budget === null && newestDate !== null && (
+        <p>
+          There is no weekly budget, because it needs income that repeats, such as a paycheck.
+        </p>
+      )}
+      <p className="note">{noteText}</p>
+    </section>
+  );
 }
 // FACTORY:END glance-section

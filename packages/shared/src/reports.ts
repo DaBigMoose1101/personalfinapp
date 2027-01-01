@@ -694,7 +694,25 @@ export type WeeklyBudgetReport = {
  * bank text. Changes none of its inputs; throws nothing.
  */
 export function weeklyBudgetReport(data: DataSet, today: string): WeeklyBudgetReport {
-  throw new Error("not implemented");
+  const wb = weeklyBudget(data, today);
+
+  return {
+    month: wb.month,
+    firstDate: wb.firstDate,
+    lastDate: wb.lastDate,
+    newestDate: wb.newestDate,
+    spent: formatCents(wb.spentCents),
+    budget: wb.budget === null
+      ? null
+      : {
+          leftAtStart: formatCents(wb.budget.leftAtStartCents),
+          daysLeft: wb.budget.daysLeft,
+          days: wb.budget.days,
+          amount: formatCents(wb.budget.budgetCents),
+          remaining: formatCents(wb.budget.remainingCents),
+          shortfall: formatCents(wb.budget.shortfallCents),
+        },
+  };
 }
 // FACTORY:END weekly-budget-report
 

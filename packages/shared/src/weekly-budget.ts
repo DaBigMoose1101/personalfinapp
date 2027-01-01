@@ -44,7 +44,13 @@ export type WeeklyBudget = {
  * "2026-03-01" (a Sunday) gives "2026-03-01" for both. Never reads the clock; throws nothing.
  */
 export function weekDates(today: string): { firstDate: string; lastDate: string } {
-  throw new Error("not implemented");
+  const { first, last } = monthBounds(today);
+  const n = dayNumber(today);
+  const monday = n - ((n + 3) % 7);
+  const sunday = monday + 6;
+  const firstDate = dayDate(Math.max(dayNumber(first), monday));
+  const lastDate = dayDate(Math.min(dayNumber(last), sunday));
+  return { firstDate, lastDate };
 }
 // FACTORY:END week-dates
 
@@ -76,6 +82,99 @@ export function weekDates(today: string): { firstDate: string; lastDate: string 
  * 7. shortfallCents = Math.max(0, -(committed - otherSpending(data, ids, first, last))).
  */
 export function weeklyBudget(data: DataSet, today: string): WeeklyBudget {
-  throw new Error("not implemented");
+  // Step 1
+  const { firstDate, lastDate } = weekDates(today);
+  const { first, last } = monthBounds(today);
+  const month = today.slice(0, 7);
+
+  // Step 2: newestDate is the newest transaction date
+  const newestDate = data.transactions.length === 0
+    ? null
+    : data.transactions.reduce((max, tx) => (tx.date > max ? tx.date : max), data.transactions[0]!.date);
+
+  if (newestDate === null) {
+    return {
+      month,
+      firstDate,
+      lastDate,
+      newestDate: null,
+      spentCents: 0,
+      budget: null,
+    };
+  }
+
+  // Step 3
+  const found = detectItems(data, newestDate);
+  const ids = new Set<string>();
+  for (const item of found) {
+    for (const id of item.ids) {
+      ids.add(id);
+    }
+  }
+  const spentCents = otherSpending(data, ids, firstDate, lastDate);
+
+  // No item of found with direction "in": budget is null
+  const hasIncome = found.some(item => item.direction === "in");
+  if (!hasIncome) {
+    return {
+      month,
+      firstDate,
+      lastDate,
+      newestDate,
+      spentCents,
+      budget: null,
+    };
+  }
+
+  // Step 4
+  const saved = detectItems(savingsData(data), newestDate);
+  let items = limitItems(data, found, saved, first, newestDate, last);
+
+  // Keep ONLY the items with date >= first and date <= last
+  items = items.filter(item => item.date >= first && item.date <= last);
+
+  // committed = sum of income - sum of bills - sum of debt - sum of savings
+  let committed = 0;
+  for (const item of items) {
+    if (item.kind === "income") {
+      committed += item.amountCents;
+    } else if (item.kind === "bill" || item.kind === "debt" || item.kind === "savings") {
+      committed -= item.amountCents;
+    }
+  }
+
+  // Step 5
+  const dayBeforeFirst = dayDate(dayNumber(firstDate) - 1);
+  const leftAtStartCents = committed - (firstDate === first
+    ? 0
+    : otherSpending(data, ids, first, dayBeforeFirst));
+
+  // Step 6
+  const days = dayNumber(lastDate) - dayNumber(firstDate) + 1;
+  const daysLeft = dayNumber(last) - dayNumber(firstDate) + 1;
+  const budgetCents = Math.floor(Math.max(0, leftAtStartCents) / daysLeft) * days;
+  const remainingCents = budgetCents - spentCents;
+
+  // Step 7
+  const shortfallCents = Math.max(0, -(committed - otherSpending(data, ids, first, last)));
+
+  // Ensure no -0
+  const noNegZero = (n: number) => n === 0 ? 0 : n;
+
+  return {
+    month,
+    firstDate,
+    lastDate,
+    newestDate,
+    spentCents: noNegZero(spentCents),
+    budget: {
+      leftAtStartCents: noNegZero(leftAtStartCents),
+      daysLeft: noNegZero(daysLeft),
+      days: noNegZero(days),
+      budgetCents: noNegZero(budgetCents),
+      remainingCents: noNegZero(remainingCents),
+      shortfallCents: noNegZero(shortfallCents),
+    },
+  };
 }
 // FACTORY:END weekly-budget
