@@ -26,6 +26,10 @@ const onChange = vi.fn();
 beforeEach(() => {
   onChange.mockReset();
 });
+beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
+});
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -288,6 +292,7 @@ describe("in the dashboard", () => {
       return url === "/api/revision" ? json({ revision: current.revision }) : json(current);
     });
     vi.stubGlobal("fetch", withIdleChat(fetchMock));
+    window.history.replaceState(null, "", "/analysis");
     render(<App token={TOKEN} />);
     await wait(0);
   }

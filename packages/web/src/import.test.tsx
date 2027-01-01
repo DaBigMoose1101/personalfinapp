@@ -37,6 +37,8 @@ const posts = () => fetchMock.mock.calls.filter(([, init]) => init.method === "P
 const sent = () => JSON.parse(posts().at(-1)![1].body as string);
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 2, 15, 12));
   fetchMock.mockReset();
@@ -55,6 +57,7 @@ async function open(overview: Overview = EMPTY, reply: Reply = async () => json(
   fetchMock.mockImplementation(async (url, init) =>
     init.method === "POST" ? reply(url, init) : json(url === "/api/banks" ? banks : overview),
   );
+  window.history.replaceState(null, "", "/account");
   const view = render(<App token={TOKEN} />);
   await screen.findByRole("heading", { level: 2, name: "Import" });
   return view;
@@ -189,7 +192,7 @@ describe("the empty dashboard", () => {
       saved = { ...EMPTY, revision: 2, accounts: [imported], transactions: [tx(`import-${body.importId}-0`, imported.id, "2026-01-05", -500)] };
       return json(saved);
     });
-    expect(screen.getByRole("heading", { name: "No accounts yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No accounts yet", hidden: true })).toBeTruthy();
     expect([...select("Account").options].map((o) => [o.value, o.textContent])).toEqual([["new", "New account"]]);
     expect([...select("Type").options].map((o) => o.textContent)).toEqual(["Checking", "Savings", "Credit card", "Loan"]);
     expect(box("Statement file").accept).toBe(".csv,.pdf");

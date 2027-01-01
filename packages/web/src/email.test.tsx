@@ -24,6 +24,8 @@ let replies: Record<string, () => Response | Promise<Response>>;
 const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === path);
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers();
   fetchMock.mockReset();
   replies = { "/api/email": () => json(state()) };
@@ -327,10 +329,11 @@ describe("the dashboard", () => {
   };
   it("shows Email even with no accounts", async () => {
     replies["/api/overview"] = () => json(EMPTY);
+    window.history.replaceState(null, "", "/account");
     render(<App token={TOKEN} />);
     await pass();
     await pass();
-    screen.getByText("No accounts yet");
+    screen.getByRole("heading", { name: "No accounts yet", hidden: true });
     screen.getByRole("heading", { name: "Email" });
   });
 });

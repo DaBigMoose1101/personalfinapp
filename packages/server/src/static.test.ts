@@ -63,3 +63,31 @@ describe("contentTypeFor", () => {
     expect(contentTypeFor(file)).toBe(type);
   });
 });
+
+describe("resolveStaticPath: page addresses", () => {
+  const INDEX = join(ROOT, "index.html");
+
+  it.each(["/", "/analysis", "/account", "/%61nalysis", "/%61%63count"])("maps %s to index.html", (urlPath) => {
+    expect(resolveStaticPath(ROOT, urlPath)).toBe(INDEX);
+  });
+
+  it.each([
+    ["/analysis/", "analysis"],
+    ["/account/", "account"],
+    ["/Analysis", "Analysis"],
+    ["/analysis/x", "analysis/x"],
+    ["/nope", "nope"],
+    ["/analysis%2F", "analysis"],
+    ["/%2561nalysis", "%61nalysis"],
+    ["//analysis", "analysis"],
+  ])("does not treat %s as a page", (urlPath, file) => {
+    expect(resolveStaticPath(ROOT, urlPath)).toBe(join(ROOT, file));
+  });
+
+  it.each([
+    "analysis", "/analysis%00", "/analysis\\", "/analysis%5c", "/x/../analysis", "/%2e%2e/account", "/./account", "/account/..",
+    "/account%zz",
+  ])("still returns null for %j", (urlPath) => {
+    expect(resolveStaticPath(ROOT, urlPath)).toBeNull();
+  });
+});

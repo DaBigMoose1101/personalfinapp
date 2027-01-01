@@ -55,6 +55,8 @@ function serve(overview: Overview, reply: () => Promise<Response>) {
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init.method === "POST");
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   fetchMock.mockReset();
@@ -68,6 +70,7 @@ afterEach(() => {
 
 async function open(overview = BEFORE, reply: () => Promise<Response> = async () => json(AFTER)) {
   serve(overview, reply);
+  window.history.replaceState(null, "", "/analysis");
   const view = render(<App token={TOKEN} />);
   await screen.findByRole("heading", { level: 2, name: "Transactions" });
   return view;

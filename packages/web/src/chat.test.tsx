@@ -21,6 +21,8 @@ let replies: Record<string, () => Response | Promise<Response>>;
 const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === path);
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers();
   fetchMock.mockReset();
   replies = { "/api/chat": () => json(state()) };
@@ -467,12 +469,15 @@ describe("App", () => {
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   };
 
-  it("puts the chat right after the sample-data note", async () => {
+  it("puts the chat first on Analysis, under the sample-data note", async () => {
+    window.history.replaceState(null, "", "/analysis");
     replies["/api/overview"] = () => json(overview);
     const { container } = render(<App token={TOKEN} />);
     await pass();
     const note = screen.getByText(/Showing sample data/);
-    expect(note.nextElementSibling).toBe(container.querySelector("section.chat"));
+    const analysis = container.querySelector('[data-page="analysis"]')!;
+    expect(analysis.firstElementChild).toBe(container.querySelector("section.chat"));
+    expect(note.nextElementSibling).toBe(container.querySelector('[data-page="home"]'));
   });
 
   it("locks the page when the chat gets 401", async () => {
@@ -578,5 +583,58 @@ describe("two tabs (020)", () => {
     expect(delivered).toEqual([]);
     await press();
     expect(delivered).toEqual(["gemini"]);
+  });
+});
+
+describe("ChatLog while its page is hidden (023 AC8)", () => {
+  const message = (text: string) => [{ role: "agent" as const, text }];
+  /** A log whose scrollTop writes are counted, with sizes that are zero while hidden. */
+  function setup() {
+    const view = render(<ChatLog messages={message("a")} />);
+    const log = screen.getByRole("log");
+    const size = { height: 500, client: 100, top: 400, writes: 0 };
+    Object.defineProperty(log, "scrollHeight", { get: () => size.height });
+    Object.defineProperty(log, "clientHeight", { get: () => size.client });
+    Object.defineProperty(log, "scrollTop", { get: () => size.top, set: (v: number) => { size.top = v; size.writes++; } });
+    const show = (text: string, visible: boolean) => view.rerender(<ChatLog messages={message(text)} visible={visible} />);
+    return { log, size, show };
+  }
+
+  it("does not scroll while hidden, and goes to the end on return if it was there", () => {
+    const { log, size, show } = setup();
+    fireEvent.scroll(log);
+    show("a", false);
+    size.height = 900;
+    show("ab", false);
+    // A hidden box reports no sizes; such a scroll says nothing about where the user was.
+    size.height = 900;
+    size.top = 0;
+    size.client = -1000;
+    fireEvent.scroll(log);
+    show("abc", false);
+    expect(size.writes).toBe(0);
+    size.client = 100;
+    show("abc", true);
+    expect(size.top).toBe(900);
+  });
+
+  it("does not move on return if the user had scrolled up", () => {
+    const { log, size, show } = setup();
+    size.top = 100;
+    fireEvent.scroll(log);
+    show("a", false);
+    size.height = 900;
+    show("ab", false);
+    // Zeros, as a hidden box gives, would look like "at the end".
+    size.height = 0;
+    size.client = 0;
+    size.top = 0;
+    fireEvent.scroll(log);
+    size.height = 900;
+    size.client = 100;
+    size.top = 100;
+    show("ab", true);
+    expect(size.writes).toBe(0);
+    expect(size.top).toBe(100);
   });
 });
