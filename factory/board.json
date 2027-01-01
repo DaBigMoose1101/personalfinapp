@@ -383,6 +383,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "025-chart-editor",
+      "title": "Make and adjust charts",
+      "branch": "factory/025-chart-editor",
+      "builder": "a86dd4e8377245a74",
+      "stage": "merged",
+      "round": 2,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
