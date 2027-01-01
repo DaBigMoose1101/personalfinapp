@@ -634,3 +634,39 @@ rect.series-net,
   padding: 0.25rem 0.5rem;
   margin-right: 0.5rem;
 }
+
+/* Page navigation. The page divs get no display rule, which would defeat `hidden`. */
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  color: var(--text);
+  border-bottom: 3px solid transparent;
+}
+
+nav a[aria-current="page"] {
+  font-weight: 700;
+  border-bottom-color: currentColor;
+}
+
+nav a:focus-visible,
+.empty-state a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The link under an empty page's text is as easy to hit as a button. */
+.empty-state a {
+  display: inline-block;
+  padding: 0.625rem 0;
+}

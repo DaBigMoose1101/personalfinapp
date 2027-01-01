@@ -54,6 +54,8 @@ const fetchMock = vi.fn<(input: string, init: RequestInit) => Promise<Response>>
 const json = (value: unknown) => new Response(JSON.stringify(value));
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   fetchMock.mockReset();
@@ -66,10 +68,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function loaded(overview: Overview = OVERVIEW) {
+async function loaded(overview: Overview = OVERVIEW, path = "/analysis") {
+  window.history.replaceState(null, "", path);
   fetchMock.mockImplementation(async () => json(overview));
   const view = render(<App token={TOKEN} />);
-  await screen.findByRole("heading", { level: 2, name: "Transactions" });
+  await screen.findByRole("heading", { level: 2, name: "Transactions", hidden: true });
   return view;
 }
 
@@ -171,13 +174,13 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Email", "Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions", "Export", "Import",
+      "Ask Claude", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions", "Export",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 
   it("lists the accounts", async () => {
-    await loaded();
+    await loaded(OVERVIEW, "/");
     expect(rows("Accounts")).toEqual([
       ["Everyday", "Everyday Bank", "Checking", "$1,234.56"],
       ["Rainy", "Rainy Bank", "Savings", "$6,000.00"],

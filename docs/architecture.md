@@ -38,7 +38,12 @@ Email provider ◄── local server (IMAP over TLS, read-only)
   bridge.
 - **`packages/mcp`**: a thin stdio MCP server that calls the local server. It holds no
   bank credentials. If the app isn't running, tools say so clearly.
-- **`packages/web`**: the React dashboard.
+- **`packages/web`**: the React dashboard, three pages: Home (`/`), Analysis (`/analysis`) and
+  Account (`/account`). The addresses are paths, not `#` addresses, because the hash carries the
+  launch token. The list is `shared/src/pages.ts`; the server answers each with `index.html`, and
+  anything else that isn't a file is a 404. All three pages are always mounted, and the ones not
+  shown are `hidden`: unmounting would lose the chat, half-typed forms, the search and a chosen
+  statement, and would stop polling.
 - **`agent/`**: the agent's working folder. `AGENTS.md` has the instructions and
   `CLAUDE.md` imports it, so every agent gets the same ones. `.claude/settings.json` denies the
   built-in shell, file, web and subagent tools and turns off hooks, also for Claude started there
@@ -359,7 +364,7 @@ Both implement the interface in `mail-source.ts`, whose results are raw and are 
 | `server/src/email-files.ts` | `~/.config/personalfinapp/email-inboxes.<sandbox\|production>.json`, mode 0600: `[{ id, provider, address, password }]`, at most 5 |
 | `server/src/imap-source.ts`, `mime-text.ts` | IMAP; choosing, decoding and converting a message's text parts |
 | `server/src/email.ts`, `app-email.ts`, `email-api.ts` | the inboxes, their statuses, and the routes |
-| `web/src/email.ts`, `EmailSection.tsx` | the "Email" section |
+| `web/src/email.ts`, `EmailSection.tsx` | the "Email" section, on the Account page |
 
 | Route | Token | Body or query | Reply |
 |---|---|---|---|
@@ -377,7 +382,7 @@ Both implement the interface in `mail-source.ts`, whose results are raw and are 
 
 Each `search_email` message says `submitted`. `shared/src/receipt-check.ts` checks amount,
 currency and refund wording on the cleaned text; `shared/src/receipts.ts` matches and settles;
-`server/src/receipts.ts` makes the changes; `web/src/ReceiptsSection.tsx` is "Receipts to review".
+`server/src/receipts.ts` makes the changes; `web/src/ReceiptsSection.tsx` is "Receipts to review", on the Home page.
 
 The hosts are fixed (`imap.gmail.com`, `imap.mail.me.com`, `imap.mail.yahoo.com`,
 `imap.fastmail.com`, port 993, TLS from the first byte, certificate checked); no request or

@@ -24,6 +24,11 @@ it("builds a page whose script and stylesheet the server serves", { timeout: 60_
       const refs = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1] ?? "");
       expect(refs.some((ref) => ref.endsWith(".js"))).toBe(true);
       expect(refs.some((ref) => ref.endsWith(".css"))).toBe(true);
+      for (const path of ["/analysis", "/account"]) {
+        const other = await fetch(server.url + path);
+        expect(other.status, path).toBe(200);
+        expect(await other.text()).toBe(html);
+      }
       for (const ref of refs) {
         expect(ref.startsWith("/"), `${ref} must be local`).toBe(true);
         expect((await fetch(server.url + ref)).status).toBe(200);

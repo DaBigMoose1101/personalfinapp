@@ -1,12 +1,15 @@
+import { PAGES } from "@finapp/shared/pages";
 import { extname, resolve, sep } from "node:path";
 
 /**
  * Maps a URL path (no query string) to a file path under `root`, an absolute folder.
- * Pure: never touches the disk. Percent-decodes `urlPath` exactly once. "/" maps to
- * <root>/index.html; other paths map to the file of the same name under `root`.
+ * Pure: never touches the disk. Percent-decodes `urlPath` exactly once. A decoded path exactly
+ * equal to the `path` of one of PAGES ("/", "/analysis", "/account") maps to <root>/index.html;
+ * other paths map to the file of the same name under `root` (so "/analysis/", "/Analysis",
+ * "/analysis/x" and "/nope" are ordinary file names).
  * Returns null (never throws) if decoding fails, or if the decoded path does not start
  * with "/", contains a NUL character or a backslash, has any "/"-separated segment
- * starting with ".", or would resolve outside `root`.
+ * starting with ".", or would resolve outside `root`. These checks come before the page mapping.
  */
 export function resolveStaticPath(root: string, urlPath: string): string | null {
   let decoded: string;
@@ -26,8 +29,9 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
     if (seg.startsWith(".")) return null;
   }
 
-  // "/" maps to index.html
-  const filePath = decoded === "/" ? "/index.html" : decoded;
+  // A decoded path exactly equal to one of PAGES maps to index.html
+  const isPage = PAGES.some(p => p.path === decoded);
+  const filePath = isPage ? "/index.html" : decoded;
   const resolved = resolve(root, "." + filePath);
 
   // Ensure it stays within root

@@ -41,14 +41,18 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
  * - a "tool" message: <p className="chat-tool">{TOOL_PHRASES[name]}</p>.
  * The box follows new text only if it was already scrolled to the end: keep a ref `atEnd`
  * (initially true), set in onScroll to scrollHeight - scrollTop - clientHeight <= 4; in a
- * useLayoutEffect on [messages], if atEnd is true set scrollTop = scrollHeight. An empty
- * `messages` (a new chat) sets atEnd back to true.
+ * useLayoutEffect on [messages, visible], set scrollTop = scrollHeight only if `visible` and atEnd
+ * is true. An empty `messages` (a new chat) sets atEnd back to true, also while not visible.
+ * `visible` (default true) is false while the log's page is hidden: a hidden box has no height, so
+ * onScroll does nothing then (atEnd keeps its value) and scrollTop is never set. On becoming
+ * visible again the effect goes to the end if the log was at its end before.
  */
-export function ChatLog({ messages, label = "Claude" }: { messages: ChatMessage[]; label?: string }): ReactElement {
+export function ChatLog({ messages, label = "Claude", visible = true }: { messages: ChatMessage[]; label?: string; visible?: boolean }): ReactElement {
   const logRef = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
 
   const handleScroll = () => {
+    if (!visible) return;
     const el = logRef.current;
     if (!el) return;
     atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 4;
@@ -58,13 +62,13 @@ export function ChatLog({ messages, label = "Claude" }: { messages: ChatMessage[
     if (messages.length === 0) {
       atEnd.current = true;
     }
-    if (atEnd.current) {
+    if (visible && atEnd.current) {
       const el = logRef.current;
       if (el) {
         el.scrollTop = el.scrollHeight;
       }
     }
-  }, [messages]);
+  }, [messages, visible]);
 
   return (
     <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0} onScroll={handleScroll} ref={logRef}>
@@ -127,7 +131,8 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
  *   until the chat has loaded)
  * - <p className="note"> saying that messages and looked-up data are sent to the provider
  * - <AgentPicker>, disabled until loaded, while working and while there are messages
- * - <ChatLog messages={chat?.messages ?? []} label={label} />
+ * - <ChatLog messages={chat?.messages ?? []} label={label} visible={visible} /> (`visible`, a prop
+ *   with default true, is false while the chat's page is hidden; nothing else depends on it)
  * - while chat.status is "working": <div className="chat-working"> with
  *   <p role="status">{label} is working...</p> and <button type="button">Stop</button> (stop()).
  * - <p role="alert" className="chat-error"> for chat.error, and one for `problem`, each only when
@@ -149,7 +154,7 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
  * callback ref (useCallback with [] deps, never inline) that returns a cleanup: if
  * document.activeElement is that button when the ref is detached, focus the textarea.
  */
-export function ChatSection({ token, onLocked }: { token: string | null; onLocked: () => void }): ReactElement {
+export function ChatSection({ token, onLocked, visible = true }: { token: string | null; onLocked: () => void; visible?: boolean }): ReactElement {
   const { chat, problem, send, stop, reset, select } = useChat(token, onLocked);
   const [text, setText] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -192,7 +197,7 @@ export function ChatSection({ token, onLocked }: { token: string | null; onLocke
       <h2 id="chat-heading">Ask {label}</h2>
       <p className="note">Your messages, and any data {label} looks up to answer, are sent to {provider}.</p>
       <AgentPicker agent={agent} disabled={chat === null || working || locked} locked={locked} onSelect={select} />
-      <ChatLog messages={chat?.messages ?? []} label={label} />
+      <ChatLog messages={chat?.messages ?? []} label={label} visible={visible} />
       {working && (
         <div className="chat-working">
           <p role="status">{label} is working...</p>

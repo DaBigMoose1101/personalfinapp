@@ -31,6 +31,8 @@ let replies: Record<string, () => Response | Promise<Response>>;
 const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === path);
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers();
   fetchMock.mockReset();
   replies = { "/api/banks": () => json(state()), "/api/chat": () => json({ agent: "claude", status: "idle", messages: [], error: null }) };
@@ -290,6 +292,7 @@ describe("the sandbox dashboard", () => {
     replies["/api/revision"] = () => json({ revision });
   });
   async function app() {
+    window.history.replaceState(null, "", "/account");
     const view = render(<App token={TOKEN} />);
     await pass();
     return view;
@@ -297,16 +300,17 @@ describe("the sandbox dashboard", () => {
 
   it("shows Banks on an empty page, and keeps it when the first accounts arrive", async () => {
     const view = await app();
-    expect(screen.getByRole("heading", { name: "No accounts yet" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "No accounts yet", hidden: true })).toBeTruthy();
     expect(screen.getByText("Connect a bank to see its accounts and transactions.")).toBeTruthy();
     const section = view.container.querySelector("section.banks");
-    expect(view.container.querySelector("main")!.firstElementChild).toBe(section);
+    const page = view.container.querySelector('[data-page="account"]')!;
+    expect(page.firstElementChild).toBe(section);
     overview = FULL;
     revision = 2;
     await pass(2000);
     expect(screen.getByText("Showing Plaid sandbox data. These banks and transactions are made up.")).toBeTruthy();
     expect(view.container.querySelector("section.banks")).toBe(section);
-    expect(view.container.querySelector("main")!.firstElementChild).toBe(section);
+    expect(page.firstElementChild).toBe(section);
     // The first load, and one for the new revision.
     expect(calls("/api/banks")).toHaveLength(2);
   });
@@ -597,6 +601,7 @@ describe("the production dashboard", () => {
     replies["/api/revision"] = () => json({ revision: 1 });
   });
   async function app() {
+    window.history.replaceState(null, "", "/account");
     const view = render(<App token={TOKEN} />);
     await pass();
     return view;

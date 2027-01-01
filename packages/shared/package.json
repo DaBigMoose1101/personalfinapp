@@ -32,7 +32,8 @@
     "./email": "./src/email.ts",
     "./email-text": "./src/email-text.ts",
     "./receipt-check": "./src/receipt-check.ts",
-    "./receipts": "./src/receipts.ts"
+    "./receipts": "./src/receipts.ts",
+    "./pages": "./src/pages.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

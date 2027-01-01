@@ -44,6 +44,8 @@ const calls = (path: string) => fetchMock.mock.calls.filter(([url]) => url === p
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   current = overview(1);
@@ -66,6 +68,7 @@ afterEach(() => {
 });
 
 async function open() {
+  window.history.replaceState(null, "", "/analysis");
   const view = render(<App token={TOKEN} />);
   await wait(0);
   screen.getByRole("heading", { level: 2, name: "Transactions" });

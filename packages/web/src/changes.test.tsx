@@ -55,6 +55,8 @@ function serve(overview: Overview, reply: () => Promise<Response>) {
 const posts = () => fetchMock.mock.calls.filter(([, init]) => init.method === "POST");
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 11, 22, 12));
   fetchMock.mockReset();
@@ -68,6 +70,7 @@ afterEach(() => {
 
 async function open(overview = BEFORE, reply: () => Promise<Response> = async () => json(AFTER)) {
   serve(overview, reply);
+  window.history.replaceState(null, "", "/analysis");
   const view = render(<App token={TOKEN} />);
   await screen.findByRole("heading", { level: 2, name: "Transactions" });
   return view;
@@ -161,7 +164,7 @@ describe("category cells", () => {
 describe("spending by category", () => {
   it("shows the newest month first and another on request", async () => {
     await open();
-    expect(headings()).toEqual(["Email", "Ask Claude", "Accounts", "Spending limit", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Suggested rules", "Your rules", "Your categories", "Transactions", "Export", "Import"]);
+    expect(headings()).toEqual(["Ask Claude", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Suggested rules", "Your rules", "Your categories", "Transactions", "Export"]);
     expect([...select("Month").options].map((o) => o.textContent)).toEqual(["December 2026 (so far)", "November 2026", "October 2026"]);
     const rows = () => within(screen.getByRole("table", { name: "Spending by category" }))
       .getAllByRole("row").map((r) => [...r.children].map((c) => c.textContent));

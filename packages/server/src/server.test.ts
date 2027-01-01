@@ -289,3 +289,36 @@ describe("startServer", () => {
     await expect(startServer({ port: 70000, webRoot })).rejects.toMatchObject({ code: "ERR_SOCKET_BAD_PORT" });
   });
 });
+
+describe("handleRequest: page addresses (023 AC2)", () => {
+  it.each(["/analysis", "/account", "/analysis?a=1", "/account?a=%2F..&b=2"])("serves %s like /", async (path) => {
+    const root = await send("/");
+    const reply = await send(path);
+    expect(reply.status).toBe(200);
+    expect(reply.body).toBe(INDEX);
+    for (const name of ["content-type", "content-length", "content-security-policy", "cache-control"]) {
+      expect(reply.headers[name]).toBe(root.headers[name]);
+    }
+    expectSecurityHeaders(reply.headers);
+    const head = await send(path, { method: "HEAD" });
+    expect(head.status).toBe(200);
+    expect(head.body).toBe("");
+    expect(head.headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(head.headers["content-length"]).toBe(String(Buffer.byteLength(INDEX)));
+    expectSecurityHeaders(head.headers);
+  });
+
+  it.each(["/analysis/", "/Analysis", "/analysis/x", "/nope"])("is 404 for %s", async (path) => {
+    expectError(await send(path), 404, "Not found");
+  });
+
+  it("refuses POST and a wrong Host", async () => {
+    for (const path of ["/analysis", "/account"]) {
+      expect((await send(path)).status).toBe(200);
+      const post = await send(path, { method: "POST" });
+      expectError(post, 405, "Method not allowed");
+      expect(post.headers.allow).toBe("GET, HEAD");
+      expectError(await send(path, { headers: { Host: "evil.example" } }), 403, "Forbidden");
+    }
+  });
+});
