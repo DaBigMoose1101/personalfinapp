@@ -2,6 +2,8 @@
 // Spec 024, AC11: the "At a glance" section.
 import type { WeeklyBudget } from "@finapp/shared/weekly-budget";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { GlanceSection } from "./GlanceSection.tsx";
 
@@ -33,6 +35,12 @@ describe("GlanceSection", () => {
       expect([row.children[0]!.tagName, row.children[0]!.getAttribute("scope"), row.children[1]!.className]).toEqual(["TH", "row", "amount"]);
     }
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
+  });
+
+  it("keeps a gap above the table and between the paragraphs", () => {
+    const styles = readFileSync(join(import.meta.dirname, "styles.css"), "utf8");
+    expect(styles).toMatch(
+      /section\[aria-labelledby="glance-heading"\] p \+ \.table-scroll,\s*section\[aria-labelledby="glance-heading"\] p \+ p \{\s*margin-top: 0\.5rem;\s*\}/);
   });
 
   it("says exactly nothing is left", () => {

@@ -361,7 +361,7 @@ had spent before that week), divide it by the days then left in the month, and m
 days of the week. A week runs Monday to Sunday by your computer's date, and only its days in the
 current month count, so the first and last week of a month may be shorter. "Spent so far" is what
 isn't recurring on those days, minus card refunds. If the month is short of money, that amount is
-shown too. It needs income that repeats. Unlike the limit above it, the week follows today's date,
+shown too. It needs income that repeats. Unlike the spending limit, the week follows today's date,
 so it says how new your bank data is. `get_spending_limit` includes it as `week`.
 
 ### Ways to cut costs
