@@ -3,7 +3,6 @@ import { APP_NAME } from "@finapp/shared";
 import { pageAt, PAGES, type PageId } from "@finapp/shared/pages";
 import { useEffect, useState } from "react";
 
-// FACTORY:BEGIN use-page
 /**
  * The shown page and how to change it.
  * - The first page is pageAt(window.location.pathname).
@@ -54,4 +53,3 @@ export function usePage(): { page: PageId; go(page: PageId): void } {
 
   return { page, go };
 }
-// FACTORY:END use-page

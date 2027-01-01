@@ -8,7 +8,6 @@ export const PAGES: readonly { id: PageId; path: string; label: string }[] = [
   { id: "account", path: "/account", label: "Account" },
 ];
 
-// FACTORY:BEGIN page-at
 /**
  * The id of the page whose `path` in PAGES is exactly `pathname`. Anything else, including a
  * trailing slash, another letter case, a query or hash, a percent-encoded form or the empty
@@ -22,4 +21,3 @@ export function pageAt(pathname: string): PageId {
   }
   return "home";
 }
-// FACTORY:END page-at

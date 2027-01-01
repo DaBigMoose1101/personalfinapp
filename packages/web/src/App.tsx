@@ -80,7 +80,6 @@ function dataNote(overview: Overview): string {
   return "Showing sample data. These accounts and transactions are made up.";
 }
 
-// FACTORY:BEGIN empty-page
 /**
  * What a page shows when there are no accounts and no transactions:
  * <section className="empty-state"> with, in order, <h2>{heading}</h2>, <p>{text}</p> and
@@ -105,9 +104,7 @@ function EmptyPage({
     </section>
   );
 }
-// FACTORY:END empty-page
 
-// FACTORY:BEGIN dashboard
 /**
  * The loaded data, as a fragment of, in order (hasData is true when there is at least one account
  * or one transaction):
@@ -254,9 +251,7 @@ function Dashboard({
     </>
   );
 }
-// FACTORY:END dashboard
 
-// FACTORY:BEGIN app
 /**
  * The app: a fragment of <header> and <main>. Calls usePage() for { page, go } (unconditionally).
  * <header> holds the only <h1> (showing APP_NAME) and then <PageNav page={page} go={go} />, in
@@ -366,4 +361,3 @@ export function App({ token }: { token: string | null }): ReactElement {
     </>
   );
 }
-// FACTORY:END app

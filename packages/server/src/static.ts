@@ -1,7 +1,6 @@
 import { PAGES } from "@finapp/shared/pages";
 import { extname, resolve, sep } from "node:path";
 
-// FACTORY:BEGIN resolve-static-path
 /**
  * Maps a URL path (no query string) to a file path under `root`, an absolute folder.
  * Pure: never touches the disk. Percent-decodes `urlPath` exactly once. A decoded path exactly
@@ -43,7 +42,6 @@ export function resolveStaticPath(root: string, urlPath: string): string | null 
 
   return resolved;
 }
-// FACTORY:END resolve-static-path
 
 /**
  * Returns the Content-Type for a file, chosen by its extension, ignoring letter case:

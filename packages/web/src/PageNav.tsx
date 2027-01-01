@@ -10,7 +10,6 @@ type PageLinkProps = {
   ref?: Ref<HTMLAnchorElement>;
 };
 
-// FACTORY:BEGIN page-link
 /**
  * A real link, <a href={path} ref={ref}>{children}</a>, `path` being that of page `to` in PAGES,
  * with aria-current="page" only when `current` is true (no aria-current attribute otherwise).
@@ -41,9 +40,7 @@ export function PageLink({ to, go, children, current, ref }: PageLinkProps): Rea
     </a>
   );
 }
-// FACTORY:END page-link
 
-// FACTORY:BEGIN page-nav
 /**
  * <nav aria-label="Pages"> with a <ul> of one <li key={id}> per entry of PAGES, in order, each
  * holding a <PageLink to={id} go={go}> with the label as its text; the one whose id is `page` has
@@ -80,4 +77,3 @@ export function PageNav({ page, go }: { page: PageId; go: (page: PageId) => void
     </nav>
   );
 }
-// FACTORY:END page-nav

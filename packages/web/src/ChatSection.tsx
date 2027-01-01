@@ -33,7 +33,6 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
   submit_receipt: "Submitted a receipt",
 };
 
-// FACTORY:BEGIN chat-log
 /**
  * <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0}> holding, in order:
  * - a "user" or "agent" message: <div className="chat-message chat-<role>"> with
@@ -88,7 +87,6 @@ export function ChatLog({ messages, label = "Claude", visible = true }: { messag
     </div>
   );
 }
-// FACTORY:END chat-log
 
 /**
  * The agent picker: <div className="chat-agent"> holding, in order:
@@ -127,7 +125,6 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
   );
 }
 
-// FACTORY:BEGIN chat-section
 /**
  * <section className="chat" aria-labelledby="chat-heading"> with, in order:
  * - <h2 id="chat-heading">Ask {label}</h2>, label and provider being the chosen agent's (Claude's
@@ -220,4 +217,3 @@ export function ChatSection({ token, onLocked, visible = true }: { token: string
     </section>
   );
 }
-// FACTORY:END chat-section
