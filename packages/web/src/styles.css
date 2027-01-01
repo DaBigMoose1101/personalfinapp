@@ -394,6 +394,15 @@ select.category {
   margin-bottom: 0.5rem;
 }
 
+section[aria-labelledby="charts-heading"] > button,
+section[aria-labelledby="charts-heading"] > p.note {
+  margin-bottom: 1rem;
+}
+
+section[aria-labelledby="cash-flow-heading"] .table-scroll + .table-scroll {
+  margin-top: 0.75rem;
+}
+
 .chart-controls label {
   display: flex;
   flex-direction: column;
@@ -624,6 +633,12 @@ rect.series-net,
 
 .bank-confirm .bank-actions {
   margin: 0.75rem 0 0;
+}
+
+/* Under a chart, the confirmation goes on its own row, below "Edit". */
+.chart-actions .bank-confirm {
+  flex-basis: 100%;
+  margin-bottom: 0;
 }
 
 .email-form {
