@@ -351,6 +351,22 @@
         "ui": "PASS",
         "code": "PASS"
       }
+    },
+    {
+      "id": "023-three-pages",
+      "title": "Three dashboard pages",
+      "branch": "factory/023-three-pages",
+      "builder": "afe6948c60fd7461b",
+      "stage": "merged",
+      "round": 1,
+      "maxRound": 2,
+      "note": "",
+      "reviews": {
+        "security": "PASS",
+        "ux": "PASS",
+        "ui": "PASS",
+        "code": "PASS"
+      }
     }
   ]
 }
