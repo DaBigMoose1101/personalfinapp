@@ -139,7 +139,9 @@ const DESCRIPTIONS = {
     "income, bills, debt payments and savings, with the numbers behind it. It is an " +
     "estimate as of `asOf`, so give the main numbers and assumptions with any figure from it. `limit` is null when " +
     "no recurring income was found. A `shortfall` above zero means the money is already committed. Amounts are " +
-    "in US dollars.",
+    "in US dollars. `week` is this calendar week's budget (Monday to Sunday, this month's days only), what was " +
+    "spent and what remains (negative is over). `week.budget` is null without recurring income. Mention " +
+    "`week.newestDate` when it is before `week.firstDate`.",
   get_cost_cuts:
     "Where the user could cut costs, worked out by the app from labeled spending. There are three kinds: " +
     "`subscription` (one they could cancel), `category` (dining, shopping or entertainment brought back to their " +

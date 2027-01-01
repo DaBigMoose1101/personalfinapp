@@ -503,3 +503,16 @@ describe("today stays the bank's (AC12)", () => {
     expect(await newestTransactionDate(dir)).toBe("2026-03-25");
   });
 });
+
+describe("the weekly budget and email expenses (spec 024, AC9)", () => {
+  it("ignores an approved expense dated after the newest bank transaction", async () => {
+    const before = (await readOverview(dir, "2026-03-31")).weeklyBudget;
+    mail("1-1");
+    await submit("1-1");
+    await approve({ date: "2026-03-31" });
+    const after = await readOverview(dir, "2026-03-31");
+    expect(after.transactions.some((t) => t.date === "2026-03-31")).toBe(true);
+    expect([after.weeklyBudget.newestDate, after.weeklyBudget.spentCents]).toEqual(["2026-03-25", 0]);
+    expect(after.weeklyBudget).toEqual(before);
+  });
+});

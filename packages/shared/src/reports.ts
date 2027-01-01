@@ -12,6 +12,7 @@ import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
 import { spendingLimit, type LimitItem } from "./spending-limit.ts";
 import type { Account, Category, Label, Transaction } from "./schemas.ts";
+import { weeklyBudget } from "./weekly-budget.ts";
 
 export type DataSet = { accounts: Account[]; transactions: Transaction[]; labels: Record<string, Label> };
 
@@ -666,6 +667,36 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
     limit,
   };
 }
+
+export type WeeklyBudgetReport = {
+  month: string;
+  firstDate: string;
+  lastDate: string;
+  newestDate: string | null;
+  spent: string;
+  budget: null | {
+    leftAtStart: string;
+    daysLeft: number;
+    days: number;
+    amount: string;
+    remaining: string;
+    shortfall: string;
+  };
+};
+
+// FACTORY:BEGIN weekly-budget-report
+/**
+ * weeklyBudget(data, today) for the agent: exactly the keys { month, firstDate, lastDate,
+ * newestDate, spent, budget }, in that order, where spent is formatCents(spentCents). budget is
+ * null when weeklyBudget's is, else exactly { leftAtStart: formatCents(leftAtStartCents),
+ * daysLeft, days, amount: formatCents(budgetCents), remaining: formatCents(remainingCents),
+ * shortfall: formatCents(shortfallCents) }. daysLeft and days stay numbers. No *Cents key and no
+ * bank text. Changes none of its inputs; throws nothing.
+ */
+export function weeklyBudgetReport(data: DataSet, today: string): WeeklyBudgetReport {
+  throw new Error("not implemented");
+}
+// FACTORY:END weekly-budget-report
 
 export type DebtPlanReport = {
   months: number;

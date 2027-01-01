@@ -38,7 +38,7 @@ and removes your charts and metrics.
 The dashboard has three pages, linked at the top. Each has its own address, so reload, back and
 forward keep you on it.
 
-- **Home** (`/`): "Receipts to review", "Accounts" and "Spending limit".
+- **Home** (`/`): "At a glance", "Receipts to review", "Accounts" and "Spending limit".
 - **Analysis** (`/analysis`): the chat, money in and out, the cash forecast, debt payoff,
   spending by category, ways to cut costs, charts, your metrics, budgets, goals, rules and
   categories, transactions and "Export".
@@ -353,6 +353,16 @@ shown. Quarterly and yearly bills count only once they are paid, and a bill paid
 can fall in the previous month. Budgets, goals and account balances aren't used, and nothing is
 saved: the same detection as the cash forecast is used, so labeling your transactions corrects it.
 Your agent can read the same figures with `get_spending_limit`.
+
+"At a glance", at the top of Home, shows this week: its budget, what you have spent so far, and
+what is left or how far over. The budget is worked out, never typed in. Take what was left for the
+month when the week began (the month's income, minus bills, loan payments, savings and what you
+had spent before that week), divide it by the days then left in the month, and multiply by the
+days of the week. A week runs Monday to Sunday by your computer's date, and only its days in the
+current month count, so the first and last week of a month may be shorter. "Spent so far" is what
+isn't recurring on those days, minus card refunds. If the month is short of money, that amount is
+shown too. It needs income that repeats. Unlike the limit above it, the week follows today's date,
+so it says how new your bank data is. `get_spending_limit` includes it as `week`.
 
 ### Ways to cut costs
 

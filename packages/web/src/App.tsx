@@ -15,6 +15,7 @@ import { DebtPayoffSection } from "./DebtPayoffSection.tsx";
 import { EmailSection } from "./EmailSection.tsx";
 import { ExportSection } from "./ExportSection.tsx";
 import { ForecastSection } from "./ForecastSection.tsx";
+import { GlanceSection } from "./GlanceSection.tsx";
 import { ImportSection } from "./ImportSection.tsx";
 import { useLiveUpdates } from "./live.ts";
 import { MetricsSection } from "./MetricsSection.tsx";
@@ -115,7 +116,7 @@ function EmptyPage({
  * All three divs are always rendered: never mount a page conditionally or key it by `page`, so the
  * chat, form text, search, chosen files and polling are kept. No className or style on the divs.
  *
- * Home, with data: <ReceiptsSection> with the two receipt lists, transactions, accounts, saving and
+ * Home, with data: <GlanceSection week={overview.weeklyBudget}>, <ReceiptsSection> with the two receipt lists, transactions, accounts, saving and
  * onChange, <AccountsSection accounts>, <SpendingLimitSection result={overview.spendingLimit}>.
  * Home, without data: <EmptyPage heading="No accounts yet" text={emptyStateText(overview.dataSet)}
  * linkText={...} go={go}>, linkText being "Connect a bank on the Account page" when
@@ -176,6 +177,7 @@ function Dashboard({
       <div data-page="home" hidden={page !== "home"}>
         {hasData ? (
           <>
+            <GlanceSection week={overview.weeklyBudget} />
             <ReceiptsSection
               suggestions={overview.receiptSuggestions}
               choices={overview.receiptChoices}

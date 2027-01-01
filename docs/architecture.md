@@ -460,6 +460,13 @@ inbox is checked at each launch and on "Check"; statuses are kept in memory.
     when made). Amounts that happened are actual; those to come are the usual ones.
   - Savings are regular transfers into savings accounts, not goals. Already spent is what isn't
     recurring since the month began, minus card refunds.
+  - This week's budget (`weekly-budget.ts`) uses the same numbers for the Monday to Sunday week of
+    the computer's date, keeping only the days in that date's month:
+    `budget = floor(max(0, left at the start of the week) ÷ days left in the month then) × days
+    covered`, and `remaining = budget − spent on those days`. Left at the start is the month's
+    income, minus bills, debt and savings, minus what was spent before the week. The week follows
+    the clock, while recurring items are still detected as of the newest transaction date, so an
+    old sync doesn't make a paycheck look ended. The shortfall is the whole month's as of now.
 
 ## Security
 
