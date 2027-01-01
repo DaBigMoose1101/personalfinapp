@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { SaveChartInput } from "@finapp/shared/agent-inputs";
 import { CATEGORIES } from "@finapp/shared/categories";
-import { chartData, MAX_CHARTS } from "@finapp/shared/charts";
+import { chartData, MAX_CHARTS, sameChartSpec } from "@finapp/shared/charts";
 import { cleanMerchant } from "@finapp/shared/labels";
 import type { ChartSpec } from "@finapp/shared/schemas";
 import { ChangeError, NO_CATEGORY, NO_MATCH } from "./labeling.ts";
@@ -10,33 +10,10 @@ import { readDataSet } from "./overview.ts";
 import { enqueue } from "./queue.ts";
 import { CATEGORIES_FILE, deleteChart, listChartIds, listCharts, readDataFile, writeChart } from "./storage.ts";
 
+export { sameChartSpec };
+
 const NO_CHART = "That chart no longer exists.";
 const TOO_MANY_CHARTS = `There are already ${MAX_CHARTS} charts, which is the most allowed. Remove one first.`;
-
-/**
- * Whether two specs are identical: the same title, type, groupBy, months, category and
- * merchant (a missing one equals an undefined one), and the same `show` values in the same
- * order.
- */
-export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
-  function arraysEqual(x: unknown[], y: unknown[]): boolean {
-    if (x.length !== y.length) return false;
-    for (let i = 0; i < x.length; i++) {
-      if (x[i] !== y[i]) return false;
-    }
-    return true;
-  }
-
-  return (
-    a.title === b.title &&
-    a.type === b.type &&
-    a.groupBy === b.groupBy &&
-    a.months === b.months &&
-    a.category === b.category &&
-    a.merchant === b.merchant &&
-    arraysEqual(a.show, b.show)
-  );
-}
 
 /**
  * Creates or replaces a chart, all inside enqueue. The input is already validated. The stored

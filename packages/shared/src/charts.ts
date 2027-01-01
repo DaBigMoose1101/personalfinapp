@@ -1,6 +1,7 @@
 // The numbers behind a chart. Pure functions; only types from schemas.ts, so no zod.
 import { flowOf, monthlyCashFlow } from "./cash-flow.ts";
 import { cleanMerchant } from "./labels.ts";
+import type { OverviewTransaction } from "./overview.ts";
 import type { DataSet } from "./reports.ts";
 import type { Account, ChartSpec, Transaction } from "./schemas.ts";
 
@@ -201,4 +202,96 @@ export function chartData(data: DataSet, spec: ChartSpec): ChartData {
 
   const { points, rest } = groupPoints(data, spec, used);
   return { months: { from, to }, points, rest };
+}
+
+type Show = ChartSpec["show"];
+type GroupBy = ChartSpec["groupBy"];
+
+/**
+ * The `show` values a chart grouped this way may have, as a new array of new arrays:
+ * - "month": ["in"], ["out"], ["net"], ["in","out"], ["in","net"], ["out","net"],
+ *   ["in","out","net"], in that order;
+ * - "category": ["out"] only;
+ * - "merchant": ["in"], ["out"].
+ */
+export function allowedShows(groupBy: GroupBy): Show[] {
+  if (groupBy === "month") {
+    return [
+      ["in"],
+      ["out"],
+      ["net"],
+      ["in", "out"],
+      ["in", "net"],
+      ["out", "net"],
+      ["in", "out", "net"],
+    ];
+  }
+  if (groupBy === "category") {
+    return [["out"]];
+  }
+  // merchant
+  return [["in"], ["out"]];
+}
+
+/** The chart types for this grouping, as a new array: "month" gives ["bar","line"]; the others ["bar"]. */
+export function allowedChartTypes(groupBy: GroupBy): ChartSpec["type"][] {
+  if (groupBy === "month") {
+    return ["bar", "line"];
+  }
+  return ["bar"];
+}
+
+/**
+ * The values of `show` in the order in, out, net (whatever order they are given in), joined with
+ * ",": ["net","in"] gives "in,net". Does not change `show`.
+ */
+export function showKey(show: Show): string {
+  const order: Show[number][] = ["in", "out", "net"];
+  const sorted = order.filter((s) => show.includes(s));
+  return sorted.join(",");
+}
+
+/**
+ * Whether two specs are identical: the same title, type, groupBy, months, category and
+ * merchant (a missing one equals an undefined one), and the same `show` values in the same
+ * order.
+ */
+export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
+  function arraysEqual(x: unknown[], y: unknown[]): boolean {
+    if (x.length !== y.length) return false;
+    for (let i = 0; i < x.length; i++) {
+      if (x[i] !== y[i]) return false;
+    }
+    return true;
+  }
+
+  return (
+    a.title === b.title &&
+    a.type === b.type &&
+    a.groupBy === b.groupBy &&
+    a.months === b.months &&
+    a.category === b.category &&
+    a.merchant === b.merchant &&
+    arraysEqual(a.show, b.show)
+  );
+}
+
+/**
+ * What chartData needs, built from the overview's data, which already holds each transaction's
+ * effective category. Returns { accounts, transactions, labels }: accounts and transactions are
+ * the given arrays, and labels is { [tx.id]: { category: tx.category, setBy: "user" } } for the
+ * transactions whose category is not null (the others have no entry). Build labels with
+ * Object.fromEntries, so an id such as "__proto__" becomes an own property. `setBy` is a
+ * placeholder that charts never read. Changes none of its inputs.
+ */
+export function chartDataSet(accounts: Account[], transactions: OverviewTransaction[]): DataSet {
+  const labelsEntries = transactions
+    .filter((tx) => tx.category !== null)
+    .map((tx) => [tx.id, { category: tx.category!, setBy: "user" as const }]);
+
+  return {
+    accounts,
+    transactions,
+    labels: Object.fromEntries(labelsEntries),
+  };
 }

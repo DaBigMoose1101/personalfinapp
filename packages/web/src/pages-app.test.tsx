@@ -44,7 +44,7 @@ const EMPTY: Overview = {
 const H2: Record<string, string[]> = {
   home: ["At a glance", "Receipts to review", "Accounts", "Spending limit"],
   analysis: [
-    "Ask Claude", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts",
+    "Money in and out", "Ask Claude", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts",
     "Your metrics", "Suggested budgets and goals", "Your budgets", "Your goals", "Suggested rules", "Your rules",
     "Your categories", "Transactions", "Export",
   ],

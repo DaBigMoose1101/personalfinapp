@@ -1,4 +1,4 @@
-// The POST routes: the agent's eight changes and the dashboard's twenty-three.
+// The POST routes: the agent's eight changes and the dashboard's twenty-four.
 import {
   addCategoryInput,
   addMetricInput,
@@ -52,6 +52,7 @@ export const CHANGE_PATHS: ReadonlySet<string> = new Set([
   "/api/rules/approve",
   "/api/rules/reject",
   "/api/rules/remove",
+  "/api/charts/save",
   "/api/charts/remove",
   "/api/agent/propose-budget",
   "/api/agent/propose-goal",
@@ -319,6 +320,21 @@ async function applyReceiptChange(dir: string, path: string, data: unknown, emai
   return null;
 }
 
+/**
+ * The dashboard's POST /api/charts/save. `data` is the parsed JSON body. saveChartInput
+ * safeParse fails: return invalidReply(result.error). Else saveChart(dir, result.data), and
+ * reply { status: 200, body: JSON.stringify(await readOverview(dir)) } (the overview, not
+ * saveChart's result). Errors (ChangeError included) are not caught here; applyChange handles
+ * them.
+ */
+async function applyChartSave(dir: string, data: unknown): Promise<ChangeReply> {
+  const result = saveChartInput.safeParse(data);
+  if (!result.success) return invalidReply(result.error);
+  await saveChart(dir, result.data);
+  const overview = await readOverview(dir);
+  return { status: 200, body: JSON.stringify(overview) };
+}
+
 /** 400 "Invalid input: <path of the first issue joined with '.'>", never a value or zod's message. */
 function invalidReply(error: { issues: { path: PropertyKey[] }[] }): ChangeReply {
   const path = error.issues[0]?.path.join(".") ?? "";
@@ -443,6 +459,7 @@ export async function applyChange(dir: string, path: string, text: string, email
       await removeChart(dir, result.data.chartId);
       return { status: 200, body: JSON.stringify({ removed: true }) };
     }
+    if (path === "/api/charts/save") return await applyChartSave(dir, data);
     if (path === "/api/charts/remove") {
       const result = chartIdInput.safeParse(data);
       if (!result.success) return invalidReply(result.error);

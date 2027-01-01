@@ -39,7 +39,7 @@ The dashboard has three pages, linked at the top. Each has its own address, so r
 forward keep you on it.
 
 - **Home** (`/`): "At a glance", "Receipts to review", "Accounts" and "Spending limit".
-- **Analysis** (`/analysis`): the chat, money in and out, the cash forecast, debt payoff,
+- **Analysis** (`/analysis`): money in and out, the chat, the cash forecast, debt payoff,
   spending by category, ways to cut costs, charts, your metrics, budgets, goals, rules and
   categories, transactions and "Export".
 - **Account** (`/account`): "Banks" (Plaid sandbox and real banks only), "Email" and "Import".
@@ -398,12 +398,21 @@ can't change what you entered.
 
 ### Charts
 
-Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
-description of the chart, the app computes every number, and the chart appears under "Charts"
-on the Analysis page.
+Add a chart under "Charts" on the Analysis page with "Add a chart", or ask your agent, such as
+"chart my dining spending by month". Either way only a small description of the chart is saved
+and the app computes every number. No agent is needed to use the form.
 Charts are bars or lines by month, or a ranked list by category or merchant, over the newest 1
-to 36 months of data. There can be up to 20, sorted by title. Remove one with its "Remove"
-button.
+to 36 months of data, optionally limited to one category or merchant. There can be up to 20,
+sorted by title.
+
+Change any saved chart, including one the agent made, with its "Edit" button. The form shows a
+preview that follows each choice; nothing is saved until you press "Add chart" or "Save chart".
+"Remove" asks first, then deletes the chart. Your transactions stay.
+
+"Money in and out", at the top of the Analysis page, has its own bar chart above the table. Pick
+the period (the newest 3, 6, 12 or 24 months, or all) and what to show (money in, money out, net
+or a combination). These choices aren't saved, so they reset on reload, and this chart doesn't
+count towards the 20.
 
 ### Your metrics
 

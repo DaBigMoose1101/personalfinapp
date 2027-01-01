@@ -244,7 +244,13 @@ select {
   gap: 0.25rem;
   /* A long name from the bank wraps instead of widening the page. */
   min-width: 0;
+  max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* A long merchant in a list must not widen the page. */
+.plan-form select {
+  max-width: 100%;
 }
 
 /* An error goes on its own line under the fields. */
@@ -375,8 +381,38 @@ select.category {
   overflow-wrap: anywhere;
 }
 
-.chart-card > button {
+.chart-actions,
+.chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
   margin-top: 0.75rem;
+}
+
+.chart-controls {
+  margin-bottom: 0.5rem;
+}
+
+section[aria-labelledby="charts-heading"] > button,
+section[aria-labelledby="charts-heading"] > p.note {
+  margin-bottom: 1rem;
+}
+
+section[aria-labelledby="cash-flow-heading"] .table-scroll + .table-scroll {
+  margin-top: 0.75rem;
+}
+
+.chart-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.chart-preview {
+  min-width: 0;
+  margin: 0.75rem 0 1.5rem;
+  overflow-wrap: anywhere;
 }
 
 /* Keeps the labels readable on a narrow screen; the box around it scrolls. */
@@ -597,6 +633,12 @@ rect.series-net,
 
 .bank-confirm .bank-actions {
   margin: 0.75rem 0 0;
+}
+
+/* Under a chart, the confirmation goes on its own row, below "Edit". */
+.chart-actions .bank-confirm {
+  flex-basis: 100%;
+  margin-bottom: 0;
 }
 
 .email-form {

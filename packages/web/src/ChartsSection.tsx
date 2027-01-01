@@ -1,12 +1,23 @@
-// The user's saved charts, which the agent creates.
-import type { OverviewChart } from "@finapp/shared/overview";
+// The user's saved charts, which the user or the agent creates.
+import { MAX_CHARTS, type ChartData } from "@finapp/shared/charts";
+import type { OverviewChart, OverviewTransaction } from "@finapp/shared/overview";
 import { formatCents } from "@finapp/shared/money";
-import type { ReactElement } from "react";
+import type { Account, Category, ChartSpec } from "@finapp/shared/schemas";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import type { Change } from "./changes.ts";
 import { Chart, SERIES_NAMES } from "./Chart.tsx";
+import { draftOf, NEW_CHART } from "./chart-form.ts";
+import { ChartForm } from "./ChartForm.tsx";
 import { categoryLabel, formatMonth } from "./format.ts";
 
-type Props = { charts: OverviewChart[]; saving: boolean; onChange: Change };
+type Props = {
+  charts: OverviewChart[];
+  accounts: Account[];
+  transactions: OverviewTransaction[];
+  categories: Category[];
+  saving: boolean;
+  onChange: Change;
+};
 
 /**
  * The line under a chart's title: these parts joined with ", ", leaving out the ones that don't
@@ -152,30 +163,186 @@ export function GroupTable({ spec, data }: OverviewChart): ReactElement {
 }
 
 /**
- * <figure className="chart-card">
+ * A chart's drawing and numbers, shared by saved charts and the preview, as a fragment:
+ * if data.points is empty: <p>Nothing to show for this period.</p>
+ * else, for spec.groupBy "month":
+ *   <div className="table-scroll" tabIndex={0}><Chart title type show points /></div>,
+ *   if spec.show has more than one value, <ul className="legend"> with one
+ *     <li className={`series-${value}`}>{SERIES_NAMES[value]}</li> per value, in order,
+ *   <ChartNumbers spec data />
+ * else <GroupTable spec data />
+ * (ChartNumbers and GroupTable take OverviewChart props; an id of "" is fine.)
+ */
+export function ChartBody({ spec, data }: { spec: ChartSpec; data: ChartData }): ReactElement {
+  if (data.points.length === 0) {
+    return <p>Nothing to show for this period.</p>;
+  }
+
+  if (spec.groupBy === "month") {
+    return (
+      <>
+        <div className="table-scroll" tabIndex={0}>
+          <Chart title={spec.title} type={spec.type} show={spec.show} points={data.points} />
+        </div>
+        {spec.show.length > 1 && (
+          <ul className="legend">
+            {spec.show.map((value) => (
+              <li key={value} className={`series-${value}`}>
+                {SERIES_NAMES[value]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ChartNumbers id="" spec={spec} data={data} />
+      </>
+    );
+  }
+
+  return <GroupTable id="" spec={spec} data={data} />;
+}
+
+/**
+ * The Remove button of one chart and its confirmation. At first:
+ * <button type="button" aria-label={`Remove chart ${title}`}>Remove</button>. A click (also while
+ * saving) sends nothing: it shows, in place of the button,
+ * <div className="bank-confirm" role="group" aria-label={`Remove chart ${title}?`}> with
+ * <p>This deletes the chart. Your transactions stay.</p>, then <div className="bank-actions">
+ * holding exactly <button type="button">Remove chart</button> (while `saving` it has
+ * aria-disabled="true", never disabled, and a click does nothing and leaves the confirmation
+ * open; otherwise it calls onRemove() once and closes the confirmation) and
+ * <button type="button">Keep it</button> (closes it). No window.confirm.
+ * Focus: opening focuses "Keep it"; "Keep it" returns focus to "Remove". Nothing takes focus on
+ * first render. After "Remove chart", this component moves no focus (onRemove does).
+ */
+export function ChartRemove({
+  title,
+  saving,
+  onRemove,
+}: {
+  title: string;
+  saving: boolean;
+  onRemove: () => void;
+}): ReactElement {
+  const [confirming, setConfirming] = useState(false);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useEffect(() => {
+    if (confirming && keepRef.current) {
+      keepRef.current.focus();
+    } else if (!confirming && returning.current && removeRef.current) {
+      removeRef.current.focus();
+      returning.current = false;
+    }
+  }, [confirming]);
+
+  return (
+    <>
+      {confirming ? (
+        <div className="bank-confirm" role="group" aria-label={`Remove chart ${title}?`}>
+          <p>This deletes the chart. Your transactions stay.</p>
+          <div className="bank-actions">
+            <button
+              type="button"
+              aria-disabled={saving}
+              onClick={() => {
+                if (saving) return;
+                onRemove();
+                setConfirming(false);
+              }}
+            >
+              Remove chart
+            </button>
+            <button
+              type="button"
+              ref={keepRef}
+              onClick={() => {
+                returning.current = true;
+                setConfirming(false);
+              }}
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          ref={removeRef}
+          aria-label={`Remove chart ${title}`}
+          onClick={() => setConfirming(true)}
+        >
+          Remove
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * <figure className="chart-card">. While not editing, in order:
  *   <figcaption><strong>{spec.title}</strong>
  *     <p className="note">{chartNote(chart)}</p>   (left out when the note is "")
  *   </figcaption>
- *   then, if data.points is empty: <p>Nothing to show for this period.</p>
- *   else, for spec.groupBy "month":
- *     <div className="table-scroll" tabIndex={0}><Chart title type show points /></div>
- *     if spec.show has more than one value, <ul className="legend"> with one
- *       <li className={`series-${value}`}>{SERIES_NAMES[value]}</li> per value, in order
- *     <ChartNumbers {...chart} />
- *   else <GroupTable {...chart} />
- *   <button type="button" aria-label={`Remove chart ${spec.title}`}>Remove</button>
- * The button calls onChange("/api/charts/remove", { chartId: chart.id }). While `saving` it has
- * aria-disabled="true" (never the disabled attribute) and clicks do nothing.
+ *   <ChartBody spec={chart.spec} data={chart.data} />
+ *   <div className="chart-actions">
+ *     <button type="button" aria-label={`Edit chart ${spec.title}`}>Edit</button>
+ *     <ChartRemove title={spec.title} saving onRemove />
+ *   </div>
+ * onRemove calls onChange("/api/charts/remove", { chartId: chart.id }) and then onRemoved().
+ * While editing, the figure holds only <ChartForm start={draftOf(chart.spec)} chartId={chart.id}
+ * charts accounts transactions categories saving onChange onClose />. "Edit" starts editing;
+ * onClose stops it, and focus then returns to the "Edit" button (a ref flag and a useEffect; no
+ * focus on first render). "Edit" works while saving.
  */
 export function ChartFigure({
   chart,
+  charts,
+  accounts,
+  transactions,
+  categories,
   saving,
   onChange,
-}: {
-  chart: OverviewChart;
-  saving: boolean;
-  onChange: Change;
-}): ReactElement {
+  onRemoved,
+}: Props & { chart: OverviewChart; onRemoved: () => void }): ReactElement {
+  const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useEffect(() => {
+    if (!editing && returning.current && editRef.current) {
+      editRef.current.focus();
+      returning.current = false;
+    }
+  }, [editing]);
+
+  const handleRemove = () => {
+    onChange("/api/charts/remove", { chartId: chart.id });
+    onRemoved();
+  };
+
+  if (editing) {
+    return (
+      <figure className="chart-card">
+        <ChartForm
+          start={draftOf(chart.spec)}
+          chartId={chart.id}
+          charts={charts}
+          accounts={accounts}
+          transactions={transactions}
+          categories={categories}
+          saving={saving}
+          onChange={onChange}
+          onClose={() => {
+            returning.current = true;
+            setEditing(false);
+          }}
+        />
+      </figure>
+    );
+  }
+
   const note = chartNote(chart);
 
   return (
@@ -184,54 +351,114 @@ export function ChartFigure({
         <strong>{chart.spec.title}</strong>
         {note !== "" && <p className="note">{note}</p>}
       </figcaption>
-      {chart.data.points.length === 0 ? (
-        <p>Nothing to show for this period.</p>
-      ) : chart.spec.groupBy === "month" ? (
-        <>
-          <div className="table-scroll" tabIndex={0}>
-            <Chart title={chart.spec.title} type={chart.spec.type} show={chart.spec.show} points={chart.data.points} />
-          </div>
-          {chart.spec.show.length > 1 && (
-            <ul className="legend">
-              {chart.spec.show.map((value) => (
-                <li key={value} className={`series-${value}`}>
-                  {SERIES_NAMES[value]}
-                </li>
-              ))}
-            </ul>
-          )}
-          <ChartNumbers {...chart} />
-        </>
-      ) : (
-        <GroupTable {...chart} />
-      )}
-      <button
-        type="button"
-        aria-label={`Remove chart ${chart.spec.title}`}
-        aria-disabled={saving ? "true" : undefined}
-        onClick={saving ? undefined : () => onChange("/api/charts/remove", { chartId: chart.id })}
-      >
-        Remove
-      </button>
+      <ChartBody spec={chart.spec} data={chart.data} />
+      <div className="chart-actions">
+        <button
+          type="button"
+          ref={editRef}
+          aria-label={`Edit chart ${chart.spec.title}`}
+          onClick={() => setEditing(true)}
+        >
+          Edit
+        </button>
+        <ChartRemove title={chart.spec.title} saving={saving} onRemove={handleRemove} />
+      </div>
     </figure>
   );
 }
 
 /**
- * <section aria-labelledby="charts-heading"> <h2 id="charts-heading">Charts</h2>, then with no
- * charts <p className="note">No charts yet. Ask your agent for one, such as "chart my dining
- * spending by month".</p> (straight double quotes, one string), else one
- * <ChartFigure key={chart.id}> per chart, in order.
+ * <section aria-labelledby="charts-heading">
+ *   <h2 id="charts-heading" tabIndex={-1}>Charts</h2>
+ * then, under the heading:
+ * - while the add form is open: <ChartForm start={NEW_CHART} (no chartId) charts accounts
+ *   transactions categories saving onChange onClose />;
+ * - else, with charts.length >= MAX_CHARTS:
+ *   <p className="note">You have 20 charts, the most allowed. Remove one to add another.</p>
+ *   (one string, with MAX_CHARTS for the 20);
+ * - else <button type="button">Add a chart</button>, which opens the form.
+ * Then, with no charts, <p className="note">No charts yet. Add one, or ask your agent, such as
+ * "chart my dining spending by month".</p> (straight double quotes, one string), else one
+ * <ChartFigure key={chart.id}> per chart, in order, with all the props and onRemoved, which
+ * focuses the heading.
+ * Closing the add form (onClose) returns focus to "Add a chart"; if that button is not there (the
+ * limit was reached), to the heading. Use refs and a useEffect; no focus on first render. An open
+ * add form stays open when the limit is reached by a live update.
  */
-export function ChartsSection({ charts, saving, onChange }: Props): ReactElement {
+export function ChartsSection({ charts, accounts, transactions, categories, saving, onChange }: Props): ReactElement {
+  const [addFormOpen, setAddFormOpen] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const returningRef = useRef(false);
+
+  useEffect(() => {
+    if (!addFormOpen && returningRef.current) {
+      if (addRef.current) {
+        addRef.current.focus();
+      } else if (headingRef.current) {
+        headingRef.current.focus();
+      }
+      returningRef.current = false;
+    }
+  }, [addFormOpen]);
+
+  const handleAdd = () => {
+    setAddFormOpen(true);
+  };
+
+  const handleCloseAdd = () => {
+    returningRef.current = true;
+    setAddFormOpen(false);
+  };
+
+  const handleRemoved = () => {
+    if (headingRef.current) {
+      headingRef.current.focus();
+    }
+  };
+
   return (
     <section aria-labelledby="charts-heading">
-      <h2 id="charts-heading">Charts</h2>
-      {charts.length === 0 ? (
-        <p className="note">No charts yet. Ask your agent for one, such as "chart my dining spending by month".</p>
+      <h2 id="charts-heading" tabIndex={-1} ref={headingRef}>
+        Charts
+      </h2>
+      {addFormOpen ? (
+        <ChartForm
+          start={NEW_CHART}
+          charts={charts}
+          accounts={accounts}
+          transactions={transactions}
+          categories={categories}
+          saving={saving}
+          onChange={onChange}
+          onClose={handleCloseAdd}
+        />
+      ) : charts.length >= MAX_CHARTS ? (
+        <p className="note">You have {MAX_CHARTS} charts, the most allowed. Remove one to add another.</p>
       ) : (
-        charts.map((chart) => (
-          <ChartFigure key={chart.id} chart={chart} saving={saving} onChange={onChange} />
+        <button
+          type="button"
+          ref={addRef}
+          onClick={handleAdd}
+        >
+          Add a chart
+        </button>
+      )}
+      {charts.length === 0 ? (
+        <p className="note">No charts yet. Add one, or ask your agent, such as "chart my dining spending by month".</p>
+      ) : (
+        charts.map((c) => (
+          <ChartFigure
+            key={c.id}
+            chart={c}
+            charts={charts}
+            accounts={accounts}
+            transactions={transactions}
+            categories={categories}
+            saving={saving}
+            onChange={onChange}
+            onRemoved={handleRemoved}
+          />
         ))
       )}
     </section>

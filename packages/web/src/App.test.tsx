@@ -174,7 +174,7 @@ describe("App loaded", () => {
     const { container } = await loaded();
     expect(screen.getByText("Showing sample data. These accounts and transactions are made up.")).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Ask Claude", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions", "Export",
+      "Money in and out", "Ask Claude", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts", "Your metrics", "Your categories", "Transactions", "Export",
     ]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
@@ -276,10 +276,11 @@ describe("App loaded", () => {
 });
 
 describe("cash forecast", () => {
-  it("comes right after money in and out", async () => {
+  it("comes after money in and out and the chat", async () => {
     const { container } = await loaded();
     const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent);
-    expect(headings[headings.indexOf("Money in and out") + 1]).toBe("Cash forecast");
+    const first = headings.indexOf("Money in and out");
+    expect(headings.slice(first, first + 3)).toEqual(["Money in and out", "Ask Claude", "Cash forecast"]);
     expect(screen.getByText("Add a checking or savings account to see a forecast.")).toBeTruthy();
   });
 });
