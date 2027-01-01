@@ -34,7 +34,6 @@ export type WeeklyBudget = {
   };
 };
 
-// FACTORY:BEGIN week-dates
 /**
  * The days of today's calendar week (Monday to Sunday) that lie in today's month. `today` is a
  * valid "YYYY-MM-DD" date. With { first, last } = monthBounds(today) and n = dayNumber(today),
@@ -52,9 +51,7 @@ export function weekDates(today: string): { firstDate: string; lastDate: string 
   const lastDate = dayDate(Math.min(dayNumber(last), sunday));
   return { firstDate, lastDate };
 }
-// FACTORY:END week-dates
 
-// FACTORY:BEGIN weekly-budget
 /**
  * The budget for the days of weekDates(today). data.labels holds effective labels. `today` is a
  * valid "YYYY-MM-DD" date. Changes none of its inputs; never reads the clock; throws nothing; no
@@ -177,4 +174,3 @@ export function weeklyBudget(data: DataSet, today: string): WeeklyBudget {
     },
   };
 }
-// FACTORY:END weekly-budget

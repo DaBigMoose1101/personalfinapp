@@ -684,7 +684,6 @@ export type WeeklyBudgetReport = {
   };
 };
 
-// FACTORY:BEGIN weekly-budget-report
 /**
  * weeklyBudget(data, today) for the agent: exactly the keys { month, firstDate, lastDate,
  * newestDate, spent, budget }, in that order, where spent is formatCents(spentCents). budget is
@@ -714,7 +713,6 @@ export function weeklyBudgetReport(data: DataSet, today: string): WeeklyBudgetRe
         },
   };
 }
-// FACTORY:END weekly-budget-report
 
 export type DebtPlanReport = {
   months: number;

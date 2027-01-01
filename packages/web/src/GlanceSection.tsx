@@ -4,7 +4,6 @@ import type { WeeklyBudget } from "@finapp/shared/weekly-budget";
 import type { ReactElement } from "react";
 import { formatDay, formatMonth } from "./format.ts";
 
-// FACTORY:BEGIN glance-table
 /**
  * <div className="table-scroll" tabIndex={0}> holding <table aria-label="At a glance">: a <thead>
  * row <th scope="col">Item</th>, <th scope="col" className="amount">Amount</th>; and a <tbody> of
@@ -70,9 +69,7 @@ function GlanceTable({ week }: { week: WeeklyBudget }): ReactElement {
     </div>
   );
 }
-// FACTORY:END glance-table
 
-// FACTORY:BEGIN glance-section
 /**
  * <section aria-labelledby="glance-heading"> with <h2 id="glance-heading">At a glance</h2>, then
  * in this order (each sentence is ONE string, so one text node; dates with formatDay):
@@ -132,4 +129,3 @@ export function GlanceSection({ week }: { week: WeeklyBudget }): ReactElement {
     </section>
   );
 }
-// FACTORY:END glance-section
