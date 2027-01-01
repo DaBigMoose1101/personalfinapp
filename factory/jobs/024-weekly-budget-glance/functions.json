@@ -1,0 +1,7 @@
+{ "functions": [
+  { "id": "week-dates", "owner": "qwen", "status": "pass", "patches": 0 },
+  { "id": "weekly-budget", "owner": "qwen", "status": "pass", "patches": 1 },
+  { "id": "weekly-budget-report", "owner": "qwen", "status": "pass", "patches": 0 },
+  { "id": "glance-table", "owner": "qwen", "status": "pass", "patches": 0 },
+  { "id": "glance-section", "owner": "qwen", "status": "pass", "patches": 1 }
+] }

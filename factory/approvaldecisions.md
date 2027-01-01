@@ -140,3 +140,14 @@ Each entry says who decided, what was decided, why, and which risks were accepte
   - Untested at merge: a real inbox, and the new section in the running dashboard.
   - Known minor issues: `$22.50 Mexican pesos` still passes as USD; "Reject" is permanent and has no
     confirmation; a refused amount is reported as "isn't in the email" even when the agent sees it.
+
+## 024-weekly-budget-glance
+
+- **Merged after round 2 (2026-12-31), decided by the orchestrator under the user's
+  delegation.** All reviews passed and the approver approved, but the first test run after removing
+  the markers failed 1 of 3640 tests: `packages/web/src/main-pages.test.tsx:25`, the page title.
+  - Why: it is a timing flake in job 023's test, not this change. The test reads the title as soon as
+    the nav link appears, but the title is set slightly later. Only marker comments had been removed.
+    The same code then passed 3 of 3 full runs, and that test passed 6 of 6 runs alone.
+  - Accepted risk: the test isn't fixed and can fail again. Waiting for the title would fix it.
+  - Known minor issue: Home shows two different weekly amounts and doesn't say why they differ.
