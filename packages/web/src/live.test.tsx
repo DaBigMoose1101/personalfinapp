@@ -204,6 +204,7 @@ describe("live updates", () => {
     await open();
     posted = () => json(overview(4, []));
     fireEvent.click(screen.getByRole("button", { name: "Remove chart Newest" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove chart" }));
     await wait(0);
     expect(shows("Newest")).toBe(true);
   });

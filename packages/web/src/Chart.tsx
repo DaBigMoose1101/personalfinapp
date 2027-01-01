@@ -13,6 +13,16 @@ export const PLOT = { left: 130, top: 24, width: 500, height: 200 };
 export const LABEL_GAP = 14;
 /** Legend and table names for each value. */
 export const SERIES_NAMES = { in: "Money in", out: "Money out", net: "Net" } as const;
+/** The name of each choice of values, by its showKey. */
+export const SHOW_NAMES: Record<string, string> = {
+  in: "Money in",
+  out: "Money out",
+  net: "Net",
+  "in,out": "Money in and out",
+  "in,net": "Money in and net",
+  "out,net": "Money out and net",
+  "in,out,net": "Money in, out and net",
+};
 
 export type ChartScale = { min: number; max: number; y: (cents: number) => number };
 

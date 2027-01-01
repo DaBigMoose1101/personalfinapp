@@ -123,13 +123,13 @@ function EmptyPage({
  * usesPlaid(overview.dataSet), else "Import a statement on the Account page".
  *
  * Analysis, with data, in order:
- *   <ChatSection token onLocked visible={page === "analysis"}>,
  *   <CashFlowSection cashFlow>,
+ *   <ChatSection token onLocked visible={page === "analysis"}>,
  *   <ForecastSection forecast>,
  *   <DebtPayoffSection payoff={overview.debtPayoff} saving onChange>,
  *   <SpendingSection spending>,
  *   <CostCutsSection costCuts={overview.costCuts}>,
- *   <ChartsSection charts={overview.charts} saving onChange>,
+ *   <ChartsSection charts={overview.charts} accounts transactions categories saving onChange>,
  *   <MetricsSection metrics={overview.metrics} proposals={overview.metricProposals}
  *   categories={overview.categories} transactions={overview.transactions} saving onChange>,
  *   <PlansSection> with the four plan lists, the newest month of cashFlow or null, saving and
@@ -201,13 +201,20 @@ function Dashboard({
       <div data-page="analysis" hidden={page !== "analysis"}>
         {hasData ? (
           <>
-            <ChatSection token={token} onLocked={onLocked} visible={page === "analysis"} />
             <CashFlowSection cashFlow={overview.cashFlow} />
+            <ChatSection token={token} onLocked={onLocked} visible={page === "analysis"} />
             <ForecastSection forecast={overview.forecast} />
             <DebtPayoffSection payoff={overview.debtPayoff} saving={saving} onChange={onChange} />
             <SpendingSection spending={overview.spending} />
             <CostCutsSection costCuts={overview.costCuts} />
-            <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
+            <ChartsSection
+              charts={overview.charts}
+              accounts={overview.accounts}
+              transactions={overview.transactions}
+              categories={overview.categories}
+              saving={saving}
+              onChange={onChange}
+            />
             <MetricsSection
               metrics={overview.metrics}
               proposals={overview.metricProposals}

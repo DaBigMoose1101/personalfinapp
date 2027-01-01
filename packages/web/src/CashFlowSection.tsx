@@ -1,13 +1,54 @@
 import type { MonthlyCashFlow } from "@finapp/shared/cash-flow";
+import { allowedShows, showKey, shownCents, type ChartPoint } from "@finapp/shared/charts";
 import { formatCents } from "@finapp/shared/money";
-import type { ReactElement } from "react";
+import type { ChartSpec } from "@finapp/shared/schemas";
+import { useState, type ReactElement } from "react";
+import { Chart, SERIES_NAMES, SHOW_NAMES } from "./Chart.tsx";
 import { formatMonth } from "./format.ts";
+
+// FACTORY:BEGIN cash-flow-points
+/**
+ * The chart's points from `cashFlow` (newest month first, as given): the newest `months` entries
+ * (all of them when `months` is null or there are fewer), returned oldest first, each
+ * { name: month, cents: shownCents(show, inCents, outCents) }. Does not change `cashFlow`.
+ */
+export function cashFlowPoints(
+  cashFlow: MonthlyCashFlow[],
+  months: number | null,
+  show: ChartSpec["show"],
+): ChartPoint[] {
+  throw new Error("not implemented");
+}
+// FACTORY:END cash-flow-points
+
+// FACTORY:BEGIN cash-flow-chart
+/**
+ * The adjustable chart, as a fragment. `cashFlow` is not empty. In order:
+ * - <div className="chart-controls"> with
+ *   <label>Period <select>: values "3" "Newest 3 months", "6" "Newest 6 months", "12"
+ *     "Newest 12 months", "24" "Newest 24 months", "all" "All months"; starts at "12";
+ *   <label>Show <select>: one option per allowedShows("month"), value showKey(show), text
+ *     SHOW_NAMES[key]; starts at "in,out";
+ * - points = cashFlowPoints(cashFlow, months (null for "all"), show);
+ * - <p className="note">: "January 2026 to March 2026" (formatMonth of the first and last
+ *   point's name), or just "March 2026" for one month (one string);
+ * - <div className="table-scroll" tabIndex={0}><Chart title="Chart of money in and out"
+ *   type="bar" show points /></div>;
+ * - only when show has more than one value, <ul className="legend"> with one
+ *   <li className={`series-${value}`}>{SERIES_NAMES[value]}</li> per value, in order.
+ * The two choices are this component's state. No inline styles.
+ */
+export function CashFlowChart({ cashFlow }: { cashFlow: MonthlyCashFlow[] }): ReactElement {
+  throw new Error("not implemented");
+}
+// FACTORY:END cash-flow-chart
 
 /**
  * Money in and out per month, one row per item of `cashFlow`, in the given order:
  * <section aria-labelledby="cash-flow-heading">
  *   <h2 id="cash-flow-heading">Money in and out</h2>
  *   <p className="note">Moves between your own accounts, including card and loan payments, aren't counted. Interest is.</p>
+ *   <CashFlowChart cashFlow> (only when cashFlow is not empty)
  *   <div className="table-scroll" tabIndex={0}>
  *     <table aria-label="Money in and out">
  *       a <thead> row of <th scope="col">: Month, In, Out, Net (the last three className "amount")
@@ -26,6 +67,7 @@ export function CashFlowSection({ cashFlow }: { cashFlow: MonthlyCashFlow[] }): 
     <section aria-labelledby="cash-flow-heading">
       <h2 id="cash-flow-heading">Money in and out</h2>
       <p className="note">Moves between your own accounts, including card and loan payments, aren't counted. Interest is.</p>
+      {cashFlow.length > 0 && <CashFlowChart cashFlow={cashFlow} />}
       <div className="table-scroll" tabIndex={0}>
         <table aria-label="Money in and out">
           <thead>

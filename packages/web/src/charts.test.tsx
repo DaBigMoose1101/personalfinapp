@@ -23,7 +23,7 @@ const chart = (spec: Partial<ChartSpec> = {}, data: ChartData = months([100], [2
 });
 const show = (charts: OverviewChart[], saving = false, onChange = vi.fn()) => ({
   onChange,
-  ...render(<ChartsSection charts={charts} saving={saving} onChange={onChange} />),
+  ...render(<ChartsSection charts={charts} accounts={[]} transactions={[]} categories={[]} saving={saving} onChange={onChange} />),
 });
 const attr = (element: Element, name: string) => Number(element.getAttribute(name));
 const texts = (container: Element, selector: string) => [...container.querySelectorAll(selector)].map((e) => e.textContent);
@@ -138,7 +138,7 @@ describe("ChartsSection", () => {
   it("says how to get a first chart", () => {
     show([]);
     screen.getByRole("heading", { level: 2, name: "Charts" });
-    screen.getByText('No charts yet. Ask your agent for one, such as "chart my dining spending by month".');
+    screen.getByText('No charts yet. Add one, or ask your agent, such as "chart my dining spending by month".');
   });
 
   it("writes the period and filters in the note", () => {
@@ -234,10 +234,12 @@ describe("ChartsSection", () => {
     const button = screen.getByRole("button", { name: "Remove chart Spending" });
     expect(button.textContent).toBe("Remove");
     fireEvent.click(button);
+    fireEvent.click(screen.getByRole("button", { name: "Remove chart" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("/api/charts/remove", { chartId: "c1" });
     cleanup();
     const busy = show([chart()], true);
-    const waiting = screen.getByRole("button", { name: "Remove chart Spending" });
+    fireEvent.click(screen.getByRole("button", { name: "Remove chart Spending" }));
+    const waiting = screen.getByRole("button", { name: "Remove chart" });
     expect(waiting.getAttribute("aria-disabled")).toBe("true");
     expect((waiting as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(waiting);
