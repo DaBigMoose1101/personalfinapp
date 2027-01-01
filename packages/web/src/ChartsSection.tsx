@@ -175,7 +175,31 @@ export function GroupTable({ spec, data }: OverviewChart): ReactElement {
  * (ChartNumbers and GroupTable take OverviewChart props; an id of "" is fine.)
  */
 export function ChartBody({ spec, data }: { spec: ChartSpec; data: ChartData }): ReactElement {
-  throw new Error("not implemented");
+  if (data.points.length === 0) {
+    return <p>Nothing to show for this period.</p>;
+  }
+
+  if (spec.groupBy === "month") {
+    return (
+      <>
+        <div className="table-scroll" tabIndex={0}>
+          <Chart title={spec.title} type={spec.type} show={spec.show} points={data.points} />
+        </div>
+        {spec.show.length > 1 && (
+          <ul className="legend">
+            {spec.show.map((value) => (
+              <li key={value} className={`series-${value}`}>
+                {SERIES_NAMES[value]}
+              </li>
+            ))}
+          </ul>
+        )}
+        <ChartNumbers id="" spec={spec} data={data} />
+      </>
+    );
+  }
+
+  return <GroupTable id="" spec={spec} data={data} />;
 }
 // FACTORY:END chart-body
 
@@ -202,7 +226,61 @@ export function ChartRemove({
   saving: boolean;
   onRemove: () => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  const [confirming, setConfirming] = useState(false);
+  const keepRef = useRef<HTMLButtonElement>(null);
+  const removeRef = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useEffect(() => {
+    if (confirming && keepRef.current) {
+      keepRef.current.focus();
+    } else if (!confirming && returning.current && removeRef.current) {
+      removeRef.current.focus();
+      returning.current = false;
+    }
+  }, [confirming]);
+
+  return (
+    <>
+      {confirming ? (
+        <div className="bank-confirm" role="group" aria-label={`Remove chart ${title}?`}>
+          <p>This deletes the chart. Your transactions stay.</p>
+          <div className="bank-actions">
+            <button
+              type="button"
+              aria-disabled={saving}
+              onClick={() => {
+                if (saving) return;
+                onRemove();
+                setConfirming(false);
+              }}
+            >
+              Remove chart
+            </button>
+            <button
+              type="button"
+              ref={keepRef}
+              onClick={() => {
+                returning.current = true;
+                setConfirming(false);
+              }}
+            >
+              Keep it
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          ref={removeRef}
+          aria-label={`Remove chart ${title}`}
+          onClick={() => setConfirming(true)}
+        >
+          Remove
+        </button>
+      )}
+    </>
+  );
 }
 // FACTORY:END chart-remove
 
@@ -233,7 +311,65 @@ export function ChartFigure({
   onChange,
   onRemoved,
 }: Props & { chart: OverviewChart; onRemoved: () => void }): ReactElement {
-  throw new Error("not implemented");
+  const [editing, setEditing] = useState(false);
+  const editRef = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
+
+  useEffect(() => {
+    if (!editing && returning.current && editRef.current) {
+      editRef.current.focus();
+      returning.current = false;
+    }
+  }, [editing]);
+
+  const handleRemove = () => {
+    onChange("/api/charts/remove", { chartId: chart.id });
+    onRemoved();
+  };
+
+  if (editing) {
+    return (
+      <figure className="chart-card">
+        <ChartForm
+          start={draftOf(chart.spec)}
+          chartId={chart.id}
+          charts={charts}
+          accounts={accounts}
+          transactions={transactions}
+          categories={categories}
+          saving={saving}
+          onChange={onChange}
+          onClose={() => {
+            returning.current = true;
+            setEditing(false);
+          }}
+        />
+      </figure>
+    );
+  }
+
+  const note = chartNote(chart);
+
+  return (
+    <figure className="chart-card">
+      <figcaption>
+        <strong>{chart.spec.title}</strong>
+        {note !== "" && <p className="note">{note}</p>}
+      </figcaption>
+      <ChartBody spec={chart.spec} data={chart.data} />
+      <div className="chart-actions">
+        <button
+          type="button"
+          ref={editRef}
+          aria-label={`Edit chart ${chart.spec.title}`}
+          onClick={() => setEditing(true)}
+        >
+          Edit
+        </button>
+        <ChartRemove title={chart.spec.title} saving={saving} onRemove={handleRemove} />
+      </div>
+    </figure>
+  );
 }
 // FACTORY:END chart-figure
 
@@ -257,6 +393,82 @@ export function ChartFigure({
  * add form stays open when the limit is reached by a live update.
  */
 export function ChartsSection({ charts, accounts, transactions, categories, saving, onChange }: Props): ReactElement {
-  throw new Error("not implemented");
+  const [addFormOpen, setAddFormOpen] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const returningRef = useRef(false);
+
+  useEffect(() => {
+    if (!addFormOpen && returningRef.current) {
+      if (addRef.current) {
+        addRef.current.focus();
+      } else if (headingRef.current) {
+        headingRef.current.focus();
+      }
+      returningRef.current = false;
+    }
+  }, [addFormOpen]);
+
+  const handleAdd = () => {
+    setAddFormOpen(true);
+  };
+
+  const handleCloseAdd = () => {
+    returningRef.current = true;
+    setAddFormOpen(false);
+  };
+
+  const handleRemoved = () => {
+    if (headingRef.current) {
+      headingRef.current.focus();
+    }
+  };
+
+  return (
+    <section aria-labelledby="charts-heading">
+      <h2 id="charts-heading" tabIndex={-1} ref={headingRef}>
+        Charts
+      </h2>
+      {addFormOpen ? (
+        <ChartForm
+          start={NEW_CHART}
+          charts={charts}
+          accounts={accounts}
+          transactions={transactions}
+          categories={categories}
+          saving={saving}
+          onChange={onChange}
+          onClose={handleCloseAdd}
+        />
+      ) : charts.length >= MAX_CHARTS ? (
+        <p className="note">You have {MAX_CHARTS} charts, the most allowed. Remove one to add another.</p>
+      ) : (
+        <button
+          type="button"
+          ref={addRef}
+          onClick={handleAdd}
+        >
+          Add a chart
+        </button>
+      )}
+      {charts.length === 0 ? (
+        <p className="note">No charts yet. Add one, or ask your agent, such as "chart my dining spending by month".</p>
+      ) : (
+        charts.map((c) => (
+          <ChartFigure
+            key={c.id}
+            chart={c}
+            charts={charts}
+            accounts={accounts}
+            transactions={transactions}
+            categories={categories}
+            saving={saving}
+            onChange={onChange}
+            onRemoved={handleRemoved}
+          />
+        ))
+      )}
+    </section>
+  );
 }
 // FACTORY:END charts-section

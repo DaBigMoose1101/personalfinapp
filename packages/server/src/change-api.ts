@@ -329,7 +329,11 @@ async function applyReceiptChange(dir: string, path: string, data: unknown, emai
  * them.
  */
 async function applyChartSave(dir: string, data: unknown): Promise<ChangeReply> {
-  throw new Error("not implemented");
+  const result = saveChartInput.safeParse(data);
+  if (!result.success) return invalidReply(result.error);
+  await saveChart(dir, result.data);
+  const overview = await readOverview(dir);
+  return { status: 200, body: JSON.stringify(overview) };
 }
 // FACTORY:END apply-chart-save
 

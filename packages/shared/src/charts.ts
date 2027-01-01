@@ -216,14 +216,32 @@ type GroupBy = ChartSpec["groupBy"];
  * - "merchant": ["in"], ["out"].
  */
 export function allowedShows(groupBy: GroupBy): Show[] {
-  throw new Error("not implemented");
+  if (groupBy === "month") {
+    return [
+      ["in"],
+      ["out"],
+      ["net"],
+      ["in", "out"],
+      ["in", "net"],
+      ["out", "net"],
+      ["in", "out", "net"],
+    ];
+  }
+  if (groupBy === "category") {
+    return [["out"]];
+  }
+  // merchant
+  return [["in"], ["out"]];
 }
 // FACTORY:END allowed-shows
 
 // FACTORY:BEGIN allowed-chart-types
 /** The chart types for this grouping, as a new array: "month" gives ["bar","line"]; the others ["bar"]. */
 export function allowedChartTypes(groupBy: GroupBy): ChartSpec["type"][] {
-  throw new Error("not implemented");
+  if (groupBy === "month") {
+    return ["bar", "line"];
+  }
+  return ["bar"];
 }
 // FACTORY:END allowed-chart-types
 
@@ -233,7 +251,9 @@ export function allowedChartTypes(groupBy: GroupBy): ChartSpec["type"][] {
  * ",": ["net","in"] gives "in,net". Does not change `show`.
  */
 export function showKey(show: Show): string {
-  throw new Error("not implemented");
+  const order: Show[number][] = ["in", "out", "net"];
+  const sorted = order.filter((s) => show.includes(s));
+  return sorted.join(",");
 }
 // FACTORY:END show-key
 
@@ -272,6 +292,14 @@ export function sameChartSpec(a: ChartSpec, b: ChartSpec): boolean {
  * placeholder that charts never read. Changes none of its inputs.
  */
 export function chartDataSet(accounts: Account[], transactions: OverviewTransaction[]): DataSet {
-  throw new Error("not implemented");
+  const labelsEntries = transactions
+    .filter((tx) => tx.category !== null)
+    .map((tx) => [tx.id, { category: tx.category!, setBy: "user" as const }]);
+
+  return {
+    accounts,
+    transactions,
+    labels: Object.fromEntries(labelsEntries),
+  };
 }
 // FACTORY:END chart-data-set

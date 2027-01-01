@@ -17,7 +17,12 @@ export function cashFlowPoints(
   months: number | null,
   show: ChartSpec["show"],
 ): ChartPoint[] {
-  throw new Error("not implemented");
+  const slice = months === null ? cashFlow : cashFlow.slice(0, months);
+  const oldestFirst = [...slice].reverse();
+  return oldestFirst.map((item) => ({
+    name: item.month,
+    cents: shownCents(show, item.inCents, item.outCents),
+  }));
 }
 // FACTORY:END cash-flow-points
 
@@ -39,7 +44,78 @@ export function cashFlowPoints(
  * The two choices are this component's state. No inline styles.
  */
 export function CashFlowChart({ cashFlow }: { cashFlow: MonthlyCashFlow[] }): ReactElement {
-  throw new Error("not implemented");
+  const [period, setPeriod] = useState("12");
+  const [show, setShow] = useState<ChartSpec["show"]>(["in", "out"]);
+
+  const months = period === "all" ? null : Number(period);
+  const points = cashFlowPoints(cashFlow, months, show);
+
+  const periodOptions = [
+    { value: "3", label: "Newest 3 months" },
+    { value: "6", label: "Newest 6 months" },
+    { value: "12", label: "Newest 12 months" },
+    { value: "24", label: "Newest 24 months" },
+    { value: "all", label: "All months" },
+  ];
+
+  const showOptions = allowedShows("month").map((s) => ({
+    value: showKey(s),
+    text: SHOW_NAMES[showKey(s)],
+  }));
+
+  let noteText: string;
+  if (points.length === 1) {
+    noteText = formatMonth(points[0]!.name!);
+  } else {
+    noteText = `${formatMonth(points[0]!.name!)} to ${formatMonth(points[points.length - 1]!.name!)}`;
+  }
+
+  return (
+    <>
+      <div className="chart-controls">
+        <label>
+          Period{" "}
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            {periodOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Show{" "}
+          <select
+            value={showKey(show)}
+            onChange={(e) => {
+              const key = e.target.value;
+              const found = allowedShows("month").find((s) => showKey(s) === key);
+              if (found) setShow(found);
+            }}
+          >
+            {showOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.text}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="note">{noteText}</p>
+      <div className="table-scroll" tabIndex={0}>
+        <Chart title="Chart of money in and out" type="bar" show={show} points={points} />
+      </div>
+      {show.length > 1 && (
+        <ul className="legend">
+          {show.map((value) => (
+            <li key={value} className={`series-${value}`}>
+              {SERIES_NAMES[value]}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
 }
 // FACTORY:END cash-flow-chart
 

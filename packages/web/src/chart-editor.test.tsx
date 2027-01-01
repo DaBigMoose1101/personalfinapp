@@ -177,7 +177,7 @@ describe("chart-form", () => {
     screen.getByRole("form", { name: "New chart" });
     expect(focused()).toBe(field("Title"));
     expect(button("Add chart").getAttribute("type")).toBe("submit");
-    preview();
+    expect(preview().closest("form")).toBeNull();
   });
 
   it("is named with the saved title when editing, and keeps that name", () => {

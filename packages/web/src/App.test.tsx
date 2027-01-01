@@ -276,10 +276,11 @@ describe("App loaded", () => {
 });
 
 describe("cash forecast", () => {
-  it("comes right after money in and out", async () => {
+  it("comes after money in and out and the chat", async () => {
     const { container } = await loaded();
     const headings = [...container.querySelectorAll("h2")].map((h) => h.textContent);
-    expect(headings[headings.indexOf("Money in and out") + 1]).toBe("Cash forecast");
+    const first = headings.indexOf("Money in and out");
+    expect(headings.slice(first, first + 3)).toEqual(["Money in and out", "Ask Claude", "Cash forecast"]);
     expect(screen.getByText("Add a checking or savings account to see a forecast.")).toBeTruthy();
   });
 });

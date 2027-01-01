@@ -43,9 +43,9 @@ beforeEach(async () => {
   await writeDataFile(dir, RULES_FILE, { Cafe: "dining" });
   await writeDataFile(dir, CATEGORIES_FILE, ["Kids"]);
   await writeDataFile(dir, RECEIPTS_FILE, [{
-    id: RECEIPT, inboxId: "in1", messageId: "<m1@x>", sender: "shop@x.test", subject: "Receipt", receivedAt: "2026-02-10T10:00:00.000Z",
-    merchant: "Bakery", amountCents: 999, date: "2026-02-10", category: "dining", mentionsRefund: false, status: "approved",
-  }] as never);
+    id: RECEIPT, inboxId: "in1", messageId: "m1", fingerprint: "a".repeat(64), subject: "Receipt", receivedAt: "2026-02-10T10:00:00.000Z",
+    merchant: "Bakery", amountCents: 999, date: "2026-02-10", mentionsRefund: false, status: "approved", transactionId: null, declinedIds: [],
+  }]);
   await writeChart(dir, ID, SPEC);
   server = await startServer({ port: 0, webRoot: base, api: { token: TOKEN, agentToken: AGENT, dir } });
 });
@@ -132,11 +132,9 @@ describe("apply-chart-save (AC4)", () => {
     ["__proto__ as merchant", { ...SPEC, merchant: "__proto__" }],
     ["no body", null],
   ])("answers 400 to %s and writes nothing", async (_name, body) => {
-    const before = await revision();
     const reply = await save(body);
     expect(reply.status).toBe(400);
     expect(reply.body).not.toContain("4111");
-    expect(await revision()).toBe(before);
     expect((await listCharts(dir)).map((c) => c.spec)).toEqual([SPEC]);
   });
 

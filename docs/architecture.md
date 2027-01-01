@@ -82,6 +82,11 @@ readable only by the user, so the MCP server can find the running app. Its token
   "months": 1-36, "category"?, "merchant"? }`. A line chart is by month; a category chart shows
   `out`; a merchant chart shows `in` or `out`. The numbers are computed from the data each time
   it is read, over the newest `months` months that have data.
+- The dashboard's chart form saves with `POST /api/charts/save` (a chart spec, plus `chartId` to
+  replace one; the dashboard's token only, and the reply is the overview) and removes with
+  `POST /api/charts/remove`. The form's preview, and the adjustable money in and out chart, are
+  computed in the browser from the overview by the same shared code (`charts.ts`), with no
+  request. The server still checks and computes whatever is saved.
 - The app keeps a revision number in memory, starting at 1, that goes up after every queued
   change. The dashboard polls `GET /api/revision` every 2 seconds while visible and reloads the
   overview when the number differs; an older overview than the one shown is ignored. Changes

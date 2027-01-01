@@ -469,14 +469,15 @@ describe("App", () => {
     accounts: [{ id: "chk", name: "Everyday", institution: "B", type: "checking", balanceCents: 1, creditLimitCents: null }],
   };
 
-  it("puts the chat first on Analysis, under the sample-data note", async () => {
+  it("puts the chat right after money in and out on Analysis, under the sample-data note", async () => {
     window.history.replaceState(null, "", "/analysis");
     replies["/api/overview"] = () => json(overview);
     const { container } = render(<App token={TOKEN} />);
     await pass();
     const note = screen.getByText(/Showing sample data/);
     const analysis = container.querySelector('[data-page="analysis"]')!;
-    expect(analysis.firstElementChild).toBe(container.querySelector("section.chat"));
+    expect(analysis.firstElementChild!.getAttribute("aria-labelledby")).toBe("cash-flow-heading");
+    expect(analysis.children[1]).toBe(container.querySelector("section.chat"));
     expect(note.nextElementSibling).toBe(container.querySelector('[data-page="home"]'));
   });
 

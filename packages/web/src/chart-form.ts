@@ -41,7 +41,15 @@ export type ChartProblems = { title?: string; months?: string; merchant?: string
  * `show` is kept), category and merchant "" when the spec has none, months as String(months).
  */
 export function draftOf(spec: ChartSpec): ChartDraft {
-  throw new Error("not implemented");
+  return {
+    title: spec.title,
+    type: spec.type,
+    show: spec.show,
+    groupBy: spec.groupBy,
+    category: spec.category ?? "",
+    merchant: spec.merchant ?? "",
+    months: String(spec.months),
+  };
 }
 // FACTORY:END draft-of
 
@@ -53,7 +61,19 @@ export function draftOf(spec: ChartSpec): ChartDraft {
  * `draft`.
  */
 export function withGroupBy(draft: ChartDraft, groupBy: ChartSpec["groupBy"]): ChartDraft {
-  throw new Error("not implemented");
+  const allowedTypes = allowedChartTypes(groupBy);
+  const type = allowedTypes.includes(draft.type) ? draft.type : "bar";
+
+  const allowed = allowedShows(groupBy);
+  const currentKey = showKey(draft.show);
+  const show: ChartDraft["show"] = allowed.some((s) => showKey(s) === currentKey) ? draft.show : ["out"];
+
+  return {
+    ...draft,
+    type,
+    show,
+    groupBy,
+  };
 }
 // FACTORY:END with-group-by
 
@@ -69,7 +89,39 @@ export function withGroupBy(draft: ChartDraft, groupBy: ChartSpec["groupBy"]): C
  * Throws nothing.
  */
 export function readDraft(draft: ChartDraft): { spec: ChartSpec | null; titleBad: boolean; monthsBad: boolean } {
-  throw new Error("not implemented");
+  const trimmedTitle = draft.title.trim();
+  const trimmedMonths = draft.months.trim();
+
+  const titleBad =
+    trimmedTitle.length === 0 ||
+    trimmedTitle.length > 80 ||
+    cleanBankText(trimmedTitle) !== trimmedTitle;
+
+  const monthsDigits = /^\d+$/.test(trimmedMonths);
+  const monthsNum = monthsDigits ? Number(trimmedMonths) : NaN;
+  const monthsBad = !monthsDigits || !Number.isFinite(monthsNum) || monthsNum < 1 || monthsNum > 36;
+
+  if (monthsBad) {
+    return { spec: null, titleBad, monthsBad: true };
+  }
+
+  const spec: ChartSpec = {
+    title: trimmedTitle,
+    type: draft.type,
+    show: draft.show,
+    groupBy: draft.groupBy,
+    months: monthsNum,
+  };
+
+  if (draft.category !== "") {
+    spec.category = draft.category;
+  }
+
+  if (draft.merchant !== "") {
+    spec.merchant = draft.merchant;
+  }
+
+  return { spec, titleBad, monthsBad: false };
 }
 // FACTORY:END read-draft
 
@@ -79,7 +131,20 @@ export function readDraft(draft: ChartDraft): { spec: ChartSpec | null; titleBad
  * `transactions`, without "__proto__", sorted with plain sort().
  */
 export function merchantOptions(transactions: OverviewTransaction[]): string[] {
-  throw new Error("not implemented");
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const tx of transactions) {
+    const cleaned = cleanMerchant(tx.merchant);
+    if (cleaned === null || cleaned === "__proto__" || seen.has(cleaned)) {
+      continue;
+    }
+    seen.add(cleaned);
+    result.push(cleaned);
+  }
+
+  result.sort();
+  return result;
 }
 // FACTORY:END merchant-options
 
@@ -99,6 +164,28 @@ export function chartProblems(
   merchants: string[],
   adding: boolean,
 ): ChartProblems {
-  throw new Error("not implemented");
+  const problems: ChartProblems = {};
+  const { spec, titleBad, monthsBad } = readDraft(draft);
+
+  if (titleBad) {
+    problems.title = BAD_TITLE;
+  }
+
+  if (monthsBad) {
+    problems.months = BAD_MONTHS;
+  }
+
+  if (draft.merchant !== "" && !merchants.includes(draft.merchant)) {
+    problems.merchant = BAD_MERCHANT;
+  }
+
+  if (adding && !titleBad && !monthsBad && !problems.merchant && spec) {
+    const isDuplicate = charts.some((c) => sameChartSpec(c.spec, spec));
+    if (isDuplicate) {
+      problems.duplicate = DUPLICATE_CHART;
+    }
+  }
+
+  return problems;
 }
 // FACTORY:END chart-problems
