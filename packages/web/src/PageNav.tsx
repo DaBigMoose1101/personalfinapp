@@ -19,7 +19,27 @@ type PageLinkProps = {
  * click is left to the browser (neither call). No key handler: Enter works because it is a link.
  */
 export function PageLink({ to, go, children, current, ref }: PageLinkProps): ReactElement {
-  throw new Error("not implemented");
+  const page = PAGES.find((p) => p.id === to)!;
+
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.button === 0 &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.shiftKey &&
+      !event.altKey &&
+      !event.defaultPrevented
+    ) {
+      event.preventDefault();
+      go(to);
+    }
+  };
+
+  return (
+    <a href={page.path} ref={ref} onClick={handleClick} aria-current={current ? "page" : undefined}>
+      {children}
+    </a>
+  );
 }
 // FACTORY:END page-link
 
@@ -36,6 +56,28 @@ export function PageLink({ to, go, children, current, ref }: PageLinkProps): Rea
  * ref to the <nav> and querySelector('[aria-current="page"]')).
  */
 export function PageNav({ page, go }: { page: PageId; go: (page: PageId) => void }): ReactElement {
-  throw new Error("not implemented");
+  const lastPageRef = useRef<PageId>(page);
+
+  useEffect(() => {
+    if (lastPageRef.current !== page) {
+      lastPageRef.current = page;
+      const el = document.querySelector(`[aria-current="page"]`) as HTMLElement | null;
+      el?.focus({ preventScroll: true });
+    }
+  }, [page]);
+
+  return (
+    <nav aria-label="Pages">
+      <ul>
+        {PAGES.map((p) => (
+          <li key={p.id}>
+            <PageLink to={p.id} go={go} current={p.id === page}>
+              {p.label}
+            </PageLink>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 // FACTORY:END page-nav

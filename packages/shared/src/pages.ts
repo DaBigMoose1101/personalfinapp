@@ -15,6 +15,11 @@ export const PAGES: readonly { id: PageId; path: string; label: string }[] = [
  * string, is "home". Never throws.
  */
 export function pageAt(pathname: string): PageId {
-  throw new Error("not implemented");
+  for (const p of PAGES) {
+    if (p.path === pathname) {
+      return p.id;
+    }
+  }
+  return "home";
 }
 // FACTORY:END page-at

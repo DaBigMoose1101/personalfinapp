@@ -33,6 +33,21 @@ transaction months, clears your budgets and goals, the extra payment and terms y
 debt payoff (`debt-inputs.json`) and suggestions waiting for approval, empties the email receipts,
 and removes your charts and metrics.
 
+### Pages
+
+The dashboard has three pages, linked at the top. Each has its own address, so reload, back and
+forward keep you on it.
+
+- **Home** (`/`): "Receipts to review", "Accounts" and "Spending limit".
+- **Analysis** (`/analysis`): the chat, money in and out, the cash forecast, debt payoff,
+  spending by category, ways to cut costs, charts, your metrics, budgets, goals, rules and
+  categories, transactions and "Export".
+- **Account** (`/account`): "Banks" (Plaid sandbox and real banks only), "Email" and "Import".
+
+Until there is an account, Home and Analysis point you to the Account page. The line saying whose
+data you see shows on all three. A page opened in a new tab may ask for the link `npm start`
+printed; open that link once in the tab.
+
 ### Try the bank connection with Plaid's sandbox
 
 The sandbox has made-up test banks, so no real bank or money is involved.
@@ -55,11 +70,12 @@ The sandbox has made-up test banks, so no real bank or money is involved.
    ```
 
 3. Run `FINAPP_DATA_SET=sandbox npm start` and open the link it prints.
-4. Press "Connect a bank", then "Continue to Plaid". Pick any test bank and sign in with
-   `user_good` / `pass_good`. Come back to the dashboard; the accounts appear by themselves.
+4. On the Account page, press "Connect a bank", then "Continue to Plaid". Pick any test bank and sign in with
+   `user_good` / `pass_good`. Come back to the dashboard; the accounts appear on the Home
+   page by themselves.
 
-The app syncs each time it starts and when you press "Sync", which also asks Plaid to check the
-bank again. Plaid does that in the background, so very new transactions may arrive at the next
+The app syncs each time it starts and when you press "Sync" under "Banks" on the
+Account page, which also asks Plaid to check the bank again. Plaid does that in the background, so very new transactions may arrive at the next
 sync. Card payments and transfers between accounts are labeled from Plaid's categories, so they
 aren't counted as spending; you can change those labels like any other.
 
@@ -75,7 +91,7 @@ What is stored where:
 #### Signing in again
 
 When a bank's login expires, the next sync (at launch or with "Sync") marks that bank under
-"Banks" as needing a new sign-in, and its data stops updating. Press "Sign in again", then
+"Banks" on the Account page as needing a new sign-in, and its data stops updating. Press "Sign in again", then
 "Continue to Plaid", and sign in on Plaid's page. The app then syncs that bank from where it
 stopped, with the same accounts, labels and history; new transactions may arrive at the next
 sync. To try it, Plaid's sandbox can expire a login with `/sandbox/item/reset_login`.
@@ -152,7 +168,7 @@ password in plain text in `~/.config/personalfinapp/email-inboxes.sandbox.json` 
 
 For every provider you make a new address, turn on two-step sign-in, create an app password,
 start the app in sandbox or production mode (above; sample mode shows made-up mail and connects
-nothing), and connect the inbox under "Email" in the dashboard.
+nothing), and connect the inbox under "Email" on the Account page.
 
 #### Gmail
 
@@ -162,7 +178,7 @@ nothing), and connect the inbox under "Email" in the dashboard.
    Give it a name such as "Personal Finance" and copy the 16 letters. If Google shows no app
    passwords, check that 2-Step Verification is on and not set up with security keys only.
 4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
-5. Under "Email", choose "Gmail", enter the full address and the app password, and press "Connect".
+5. Under "Email" on the Account page, choose "Gmail", enter the full address and the app password, and press "Connect".
 
 Changing that account's password revokes its app passwords.
 
@@ -173,7 +189,7 @@ Changing that account's password revokes its app passwords.
 3. Sign in at [account.apple.com](https://account.apple.com), open "Sign-In and Security", then
    "App-Specific Passwords", and generate one.
 4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
-5. Under "Email", choose "iCloud", enter the `@icloud.com` address and that password, and press
+5. Under "Email" on the Account page, choose "iCloud", enter the `@icloud.com` address and that password, and press
    "Connect". The app signs in with the part before the `@`, as Apple says to, so an address on
    your own domain may not work.
 
@@ -185,7 +201,7 @@ Changing that account's password revokes its app passwords.
    password". Yahoo doesn't offer app passwords to every account, and may refuse a new one until
    you have used the same browser for some days. Without one, use another provider.
 4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
-5. Under "Email", choose "Yahoo", enter the full address and the app password, and press "Connect".
+5. Under "Email" on the Account page, choose "Yahoo", enter the full address and the app password, and press "Connect".
 
 #### Fastmail
 
@@ -194,7 +210,7 @@ Changing that account's password revokes its app passwords.
 3. Go to Settings, "Privacy & Security", "Connected apps & API tokens", "Manage app passwords and
    access", "New app password". Give it access to mail (IMAP) only.
 4. Start the app: `FINAPP_DATA_SET=production npm start` (or `sandbox`), and open the link.
-5. Under "Email", choose "Fastmail", enter the full address and the app password, and press
+5. Under "Email" on the Account page, choose "Fastmail", enter the full address and the app password, and press
    "Connect".
 
 #### Getting receipts there
@@ -204,7 +220,7 @@ attachment: the agent can't open attachments or attached messages. Only the inbo
 move anything that landed in spam or was archived back into it. A rule in your main mailbox can
 forward receipts automatically.
 
-Ask the agent in a terminal, or in the dashboard chat, which appears only once there is at least
+Ask the agent in a terminal, or in the chat on the Analysis page, which appears only once there is at least
 one account (connected or imported).
 
 Up to 5 inboxes can be connected, and each data set (sandbox, production) has its own. Connecting
@@ -220,8 +236,9 @@ not as a refund; the date can't be in the future or before your bank data starts
 email is only taken once. Then:
 
 - If exactly one transaction has that exact amount, dated from 5 days before to 10 days after the
-  receipt, the receipt is attached to it. "Not this receipt" in the transaction list undoes that.
-- If several do, you pick one under "Receipts to review", or say "None of these".
+  receipt, the receipt is attached to it. "Not this receipt" in the transaction list, on the
+  Analysis page, undoes that.
+- If several do, you pick one under "Receipts to review" on the Home page, or say "None of these".
 - If none does, it is suggested as an expense. It counts nowhere until you approve it, and you can
   edit it first. A matching transaction that arrives later takes its place, keeping your label, so
   the purchase isn't counted twice.
@@ -275,12 +292,13 @@ This holds for the app's chat and its tools. An agent you start yourself in a te
 
 ### Label your spending
 
-Change any transaction's category in the dashboard; your choice always wins. Suggested rules
-("always label this merchant as shopping") wait above the transaction list until you
-approve or reject them, and an approved rule can be removed. The dashboard also shows spending
+Change any transaction's category on the Analysis page; your choice always wins. Suggested rules
+("always label this merchant as shopping") wait on the Analysis page, above the transaction list, until you
+approve or reject them, and an approved rule can be removed. The Analysis page also shows spending
 by category for each month.
 
-You can add your own categories, such as "Kids" or "Hobbies", under "Your categories". The
+You can add your own categories, such as "Kids" or "Hobbies", under "Your categories" on the Analysis
+page. The
 built-in ones stay, and everything in a category of your own counts as spending. A category
 can't be renamed or removed yet.
 
@@ -288,7 +306,7 @@ can't be renamed or removed yet.
 
 Ask your agent for a budget or a savings goal, such as "suggest a dining budget" or "I want to
 save 5,000 dollars for a vacation by June". Its suggestion appears under "Suggested budgets and
-goals", where you can approve it, edit the amount or date and then approve, or reject it. Nothing
+goals" on the Analysis page, where you can approve it, edit the amount or date and then approve, or reject it. Nothing
 takes effect until you approve it, and the agent can't approve, reject or remove anything.
 
 A budget is a monthly limit for one category (not income, transfers or card and loan payments).
@@ -300,7 +318,7 @@ one by hand or edit an approved one: ask your agent for a new suggestion.
 
 ### Cash forecast
 
-The dashboard finds income and bills that repeat (weekly, every two weeks, twice a month or
+The Analysis page finds income and bills that repeat (weekly, every two weeks, twice a month or
 monthly) and estimates your checking plus savings for the next 90 days: the balance after 30, 60
 and 90 days, the lowest point, and what is expected in the next 30 days. It needs a checking or
 savings account and at least 30 days of transactions.
@@ -318,7 +336,7 @@ Your agent can read the same figures with `get_forecast`.
 
 ### Spending limit
 
-The dashboard shows how much you have left to spend in the current calendar month, broken down
+The Home page shows how much you have left to spend in the current calendar month, broken down
 to a daily and a weekly limit, with every number behind it. What you can spend is the whole
 month's recurring income, received or still expected, minus its bills, loan payments, your
 regular transfers into savings accounts and what you have already spent. Every monthly bill, rent
@@ -338,7 +356,7 @@ Your agent can read the same figures with `get_spending_limit`.
 
 ### Ways to cut costs
 
-The dashboard lists where you could cut costs and about how much each cut would save a month,
+The Analysis page lists where you could cut costs and about how much each cut would save a month,
 worked out by the app from your labeled spending. There are three kinds: subscriptions you could
 cancel; dining, shopping or entertainment brought back to your own lowest month among the last
 two or three full calendar months (savings under $5.00 aren't shown); and fees you could avoid.
@@ -351,7 +369,7 @@ improves the list. Nothing is saved or cancelled. Your agent can read the same l
 
 ### Debt payoff
 
-The dashboard compares two ways to pay off your cards and loans: highest rate first and smallest
+The Analysis page compares two ways to pay off your cards and loans: highest rate first and smallest
 balance first. For each it shows when you would be debt-free, the total interest and the total
 paid, when the first debt is gone, and the order the debts are paid off. Under both, each debt gets
 its minimum payment and everything extra goes to the next one in the order; when a debt is paid
@@ -371,7 +389,8 @@ can't change what you entered.
 ### Charts
 
 Ask your agent for a chart, such as "chart my dining spending by month". It saves a small
-description of the chart, the app computes every number, and the chart appears under "Charts".
+description of the chart, the app computes every number, and the chart appears under "Charts"
+on the Analysis page.
 Charts are bars or lines by month, or a ranked list by category or merchant, over the newest 1
 to 36 months of data. There can be up to 20, sorted by title. Remove one with its "Remove"
 button.
@@ -385,15 +404,15 @@ or out, or the change from the months before) on money in, money out or the diff
 optional category and merchant, optionally listed by month, category or merchant, over the newest
 1 to 36 months. By default only full months count: the earliest and newest month may be partial.
 
-Add one under "Your metrics" with "Add a metric", or ask your agent, such as "track the share of my
-income I save". The agent's suggestion appears under "Suggested metrics" with a preview of the
+Add one under "Your metrics" on the Analysis page with "Add a metric", or ask your agent, such as "track the share of my
+income I save". The agent's suggestion appears under "Suggested metrics" on the same page, with a preview of the
 result, and does nothing until you approve it. Approving one with the name of a saved metric
 replaces it. There can be up to 20 names, saved and suggested together. A metric can't be edited:
 remove it and add another. There are no formulas, and metrics don't appear in charts.
 
 ### Export your data
 
-Under "Export", at the bottom of the dashboard, pick the data and CSV or Excel and press
+Under "Export", at the bottom of the Analysis page, pick the data and CSV or Excel and press
 "Download"; the file goes to your browser's download folder. You can export transactions,
 accounts, debts, cash flow by month, spending by category, budgets, goals and labeling rules,
 one at a time and always in full: there are no date ranges, filters or column choices. Metrics,
@@ -415,7 +434,7 @@ text cells are never run as formulas.
 ### Import a statement
 
 For a bank Plaid can't reach, choose a CSV or PDF statement under "Import", at the bottom of the
-dashboard. Pick the account: one made by an earlier import, or "New account", with a name, the
+Account page. Pick the account: one made by an earlier import, or "New account", with a name, the
 bank, the type and the balance now (the amount owed for a card or loan). The balance is what you
 type; it isn't read from the file. For an existing account, leave it blank to keep it.
 
@@ -428,7 +447,7 @@ separate purchases. Skipped lines are listed by number. The description also bec
 so your rules apply to it; descriptions that differ, such as by a store number, need a rule each.
 Transfers and card payments count as money in or out until you label them.
 
-"Past imports" lists what you imported. "Remove", once you confirm, deletes that import's transactions and their
+"Past imports", under "Import" on the Account page, lists what you imported. "Remove", once you confirm, deletes that import's transactions and their
 labels, and its account if nothing else is in it.
 
 Limits:
@@ -452,7 +471,7 @@ app: charts, metrics, labels, categories, budgets, goals, debt payoff entries an
 
 ### Chat in the dashboard
 
-Pick an agent, type a question under "Ask Claude" (or "Ask Gemini") and it answers there. The
+Pick an agent, type a question under "Ask Claude" (or "Ask Gemini") on the Analysis page and it answers there. The
 app starts the agent itself, on your first message, with only the app's twenty-five tools (listed
 below): it has no shell, can't read or write files, and can't use the web. Press Enter to send and
 Shift+Enter for a new line. "Stop" ends an answer, and "New chat" starts over.

@@ -49,7 +49,44 @@ export const TOOL_PHRASES: Record<AgentToolName, string> = {
  * visible again the effect goes to the end if the log was at its end before.
  */
 export function ChatLog({ messages, label = "Claude", visible = true }: { messages: ChatMessage[]; label?: string; visible?: boolean }): ReactElement {
-  throw new Error("not implemented");
+  const logRef = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+
+  const handleScroll = () => {
+    if (!visible) return;
+    const el = logRef.current;
+    if (!el) return;
+    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 4;
+  };
+
+  useLayoutEffect(() => {
+    if (messages.length === 0) {
+      atEnd.current = true;
+    }
+    if (visible && atEnd.current) {
+      const el = logRef.current;
+      if (el) {
+        el.scrollTop = el.scrollHeight;
+      }
+    }
+  }, [messages, visible]);
+
+  return (
+    <div className="chat-log" role="log" aria-label="Conversation" tabIndex={0} onScroll={handleScroll} ref={logRef}>
+      {messages.map((msg, i) =>
+        msg.role === "tool" ? (
+          <p className="chat-tool" key={i}>
+            {TOOL_PHRASES[msg.name]}
+          </p>
+        ) : (
+          <div className={`chat-message chat-${msg.role}`} key={i}>
+            <p className="chat-author">{msg.role === "user" ? "You" : label}</p>
+            <p className="chat-text">{msg.text}</p>
+          </div>
+        )
+      )}
+    </div>
+  );
 }
 // FACTORY:END chat-log
 
@@ -121,6 +158,66 @@ export function AgentPicker({ agent, disabled, locked, onSelect }: {
  * document.activeElement is that button when the ref is detached, focus the textarea.
  */
 export function ChatSection({ token, onLocked, visible = true }: { token: string | null; onLocked: () => void; visible?: boolean }): ReactElement {
-  throw new Error("not implemented");
+  const { chat, problem, send, stop, reset, select } = useChat(token, onLocked);
+  const [text, setText] = useState("");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const working = chat?.status === "working";
+  // Claude's until the chat has loaded.
+  const { id: agent, label, provider } = CHAT_AGENTS.find((a) => a.id === chat?.agent) ?? CHAT_AGENTS[0]!;
+  const locked = (chat?.messages.length ?? 0) > 0;
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (working || text.trim() === "") return;
+    const sentText = text;
+    const ok = await send(text, agent);
+    if (ok) {
+      setText((current) => (current === sentText ? "" : current));
+    }
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter") {
+      if (e.shiftKey) return;
+      e.preventDefault();
+      const form = e.currentTarget.closest("form");
+      form?.requestSubmit();
+    }
+  };
+
+  const stopRef = useCallback((node: HTMLButtonElement) => {
+    return () => {
+      if (document.activeElement === node) {
+        textareaRef.current?.focus();
+      }
+    };
+  }, []);
+
+  return (
+    <section className="chat" aria-labelledby="chat-heading">
+      <h2 id="chat-heading">Ask {label}</h2>
+      <p className="note">Your messages, and any data {label} looks up to answer, are sent to {provider}.</p>
+      <AgentPicker agent={agent} disabled={chat === null || working || locked} locked={locked} onSelect={select} />
+      <ChatLog messages={chat?.messages ?? []} label={label} visible={visible} />
+      {working && (
+        <div className="chat-working">
+          <p role="status">{label} is working...</p>
+          <button type="button" onClick={() => { stop(); textareaRef.current?.focus(); }} ref={stopRef}>Stop</button>
+        </div>
+      )}
+      {chat?.error && <p role="alert" className="chat-error">{chat.error}</p>}
+      {problem && <p role="alert" className="chat-error">{problem}</p>}
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="chat-input">Your message</label>
+        <textarea id="chat-input" rows={3} maxLength={MAX_CHAT_TEXT} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={handleKeyDown} ref={textareaRef} />
+        <button type="submit" aria-disabled={working || text.trim() === ""}>Send</button>
+      </form>
+      {chat?.messages && chat.messages.length > 0 && (
+        <button type="button" onClick={() => { reset(); textareaRef.current?.focus(); }}>New chat</button>
+      )}
+    </section>
+  );
 }
 // FACTORY:END chat-section

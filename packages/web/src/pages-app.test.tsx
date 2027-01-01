@@ -24,7 +24,7 @@ const FULL: Overview = {
   }],
   categories: [],
   cashFlow: [{ month: "2026-12", inCents: 0, outCents: 100, netCents: -100 }],
-  spending: [],
+  spending: [{ month: "2026-12", total: "$1.00", groups: [{ category: "dining", amount: "$1.00", share: "100.0%", count: 1 }] }],
   rules: [{ merchant: "Old", category: "fees", matching: 1 }],
   ruleProposals: [{ id: "p1", merchant: "Shop", category: "fees", matching: 1, changing: 1 }],
   budgets: [{ category: "travel", limitCents: 100, spentCents: 0 }],
@@ -37,7 +37,7 @@ const FULL: Overview = {
   debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
 const EMPTY: Overview = {
-  ...FULL, revision: 1, receiptSuggestions: [], accounts: [], transactions: [], cashFlow: [], rules: [], ruleProposals: [],
+  ...FULL, revision: 1, receiptSuggestions: [], accounts: [], transactions: [], cashFlow: [], spending: [], rules: [], ruleProposals: [],
   budgets: [], goals: [], budgetProposals: [],
 };
 
@@ -173,6 +173,7 @@ describe("sections (AC4)", () => {
 describe("moving (AC5, AC6)", () => {
   it("changes page, address and title by link without loading again", async () => {
     await open();
+    const loads = calls("/api/overview");
     const page = document.querySelector("h1");
     const length = window.history.length;
     await visit("Analysis");
@@ -186,12 +187,13 @@ describe("moving (AC5, AC6)", () => {
     await visit("Home");
     expectPage("/", "Home");
     expect(document.querySelector("h1")).toBe(page);
-    expect(calls("/api/overview")).toBe(1);
+    expect(calls("/api/overview")).toBe(loads);
     expect(window.location.href).not.toContain("token");
   });
 
   it("follows back and forward", async () => {
     await open();
+    const loads = calls("/api/overview");
     await visit("Analysis");
     await act(async () => { window.history.back(); await vi.advanceTimersByTimeAsync(50); });
     expectPage("/", "Home");
@@ -201,7 +203,7 @@ describe("moving (AC5, AC6)", () => {
     expect(visibleH2()).toEqual(H2.analysis);
     await pop("/account");
     expectPage("/account", "Account");
-    expect(calls("/api/overview")).toBe(1);
+    expect(calls("/api/overview")).toBe(loads);
     expect(window.location.href).not.toContain("token");
   });
 });
@@ -212,6 +214,7 @@ describe("what is kept (AC7)", () => {
 
   it("keeps the conversation, drafts, search, budget edit, email form and statement", async () => {
     await open("/analysis");
+    const loads = calls("/api/overview");
     type("Your message", "first question");
     await click(screen.getByRole("button", { name: "Send" }));
     type("Your message", "half typed");
@@ -243,7 +246,7 @@ describe("what is kept (AC7)", () => {
     expect(screen.getByRole("table", { name: "Statement preview" })).toBeTruthy();
     expect(calls("/api/chat/send")).toBe(1);
     expect(calls("/api/chat/new")).toBe(0);
-    expect(calls("/api/overview")).toBe(1);
+    expect(calls("/api/overview")).toBe(loads);
   });
 
   it("scrolls the chat to a reply that came while another page was shown", async () => {

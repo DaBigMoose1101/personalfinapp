@@ -13,7 +13,35 @@ import { extname, resolve, sep } from "node:path";
  * starting with ".", or would resolve outside `root`. These checks come before the page mapping.
  */
 export function resolveStaticPath(root: string, urlPath: string): string | null {
-  throw new Error("not implemented");
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+
+  if (!decoded.startsWith("/")) return null;
+  if (decoded.includes("\0")) return null;
+  if (decoded.includes("\\")) return null;
+
+  // Check each segment for starting with "."
+  const segments = decoded.split("/");
+  for (const seg of segments) {
+    if (seg.startsWith(".")) return null;
+  }
+
+  // A decoded path exactly equal to one of PAGES maps to index.html
+  const isPage = PAGES.some(p => p.path === decoded);
+  const filePath = isPage ? "/index.html" : decoded;
+  const resolved = resolve(root, "." + filePath);
+
+  // Ensure it stays within root
+  const resolvedRoot = resolve(root, ".");
+  if (!resolved.startsWith(resolvedRoot + sep) && resolved !== resolvedRoot) {
+    return null;
+  }
+
+  return resolved;
 }
 // FACTORY:END resolve-static-path
 

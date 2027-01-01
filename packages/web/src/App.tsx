@@ -97,7 +97,13 @@ function EmptyPage({
   linkText: string;
   go: (page: PageId) => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  return (
+    <section className="empty-state">
+      <h2>{heading}</h2>
+      <p>{text}</p>
+      <p><PageLink to="account" go={go}>{linkText}</PageLink></p>
+    </section>
+  );
 }
 // FACTORY:END empty-page
 
@@ -161,7 +167,92 @@ function Dashboard({
   page: PageId;
   go: (page: PageId) => void;
 }): ReactElement {
-  throw new Error("not implemented");
+  const hasData = overview.accounts.length > 0 || overview.transactions.length > 0;
+
+  const homeLinkText = usesPlaid(overview.dataSet)
+    ? "Connect a bank on the Account page"
+    : "Import a statement on the Account page";
+
+  return (
+    <>
+      {hasData ? <p className="note">{dataNote(overview)}</p> : null}
+      <div data-page="home" hidden={page !== "home"}>
+        {hasData ? (
+          <>
+            <ReceiptsSection
+              suggestions={overview.receiptSuggestions}
+              choices={overview.receiptChoices}
+              transactions={overview.transactions}
+              accounts={overview.accounts}
+              saving={saving}
+              onChange={onChange}
+            />
+            <AccountsSection accounts={overview.accounts} />
+            <SpendingLimitSection result={overview.spendingLimit} />
+          </>
+        ) : (
+          <EmptyPage
+            heading="No accounts yet"
+            text={emptyStateText(overview.dataSet)}
+            linkText={homeLinkText}
+            go={go}
+          />
+        )}
+      </div>
+      <div data-page="analysis" hidden={page !== "analysis"}>
+        {hasData ? (
+          <>
+            <ChatSection token={token} onLocked={onLocked} visible={page === "analysis"} />
+            <CashFlowSection cashFlow={overview.cashFlow} />
+            <ForecastSection forecast={overview.forecast} />
+            <DebtPayoffSection payoff={overview.debtPayoff} saving={saving} onChange={onChange} />
+            <SpendingSection spending={overview.spending} />
+            <CostCutsSection costCuts={overview.costCuts} />
+            <ChartsSection charts={overview.charts} saving={saving} onChange={onChange} />
+            <MetricsSection
+              metrics={overview.metrics}
+              proposals={overview.metricProposals}
+              categories={overview.categories}
+              transactions={overview.transactions}
+              saving={saving}
+              onChange={onChange}
+            />
+            <PlansSection
+              budgetProposals={overview.budgetProposals}
+              goalProposals={overview.goalProposals}
+              budgets={overview.budgets}
+              goals={overview.goals}
+              month={overview.cashFlow[0]?.month ?? null}
+              saving={saving}
+              onChange={onChange}
+            />
+            <RulesSection proposals={overview.ruleProposals} rules={overview.rules} saving={saving} onChange={onChange} />
+            <CategoriesSection categories={overview.categories} saving={saving} onChange={onChange} />
+            <TransactionsSection
+              transactions={overview.transactions}
+              accounts={overview.accounts}
+              categories={overview.categories}
+              saving={saving}
+              onChange={onChange}
+            />
+            <ExportSection token={token} exportsDir={overview.exportsDir} onLocked={onLocked} />
+          </>
+        ) : (
+          <EmptyPage
+            heading="Nothing to analyze yet"
+            text="This page fills in once you have an account."
+            linkText="Go to the Account page"
+            go={go}
+          />
+        )}
+      </div>
+      <div data-page="account" hidden={page !== "account"}>
+        {usesPlaid(overview.dataSet) ? <BanksSection token={token} onLocked={onLocked} revision={overview.revision} /> : null}
+        <EmailSection token={token} onLocked={onLocked} revision={overview.revision} />
+        <ImportSection token={token} overview={overview} saving={saving} onChange={onChange} onLocked={onLocked} />
+      </div>
+    </>
+  );
 }
 // FACTORY:END dashboard
 
@@ -196,6 +287,83 @@ function Dashboard({
  * unconditionally.
  */
 export function App({ token }: { token: string | null }): ReactElement {
-  throw new Error("not implemented");
+  const { page, go } = usePage();
+  const [state, setState] = useState<LoadState>(
+    () => (token === null ? { status: "locked" } : { status: "loading" })
+  );
+  const [attempt, setAttempt] = useState(0);
+
+  const showOverview = (overview: Overview) => {
+    setState((shown) =>
+      shown.status === "loaded" && overview.revision < shown.overview.revision
+        ? shown
+        : { status: "loaded", overview }
+    );
+  };
+
+  const lock = () => {
+    setState({ status: "locked" });
+  };
+
+  const { save, change } = useChanges(token, showOverview, lock);
+
+  const revision = state.status === "loaded" ? state.overview.revision : null;
+
+  useLiveUpdates(token, revision, showOverview, lock);
+
+  useEffect(() => {
+    if (token === null) {
+      setState({ status: "locked" });
+      return;
+    }
+    const controller = new AbortController();
+    setState({ status: "loading" });
+    loadOverview(token, controller.signal).then((result) => {
+      if (!controller.signal.aborted) {
+        setState(result);
+      }
+    });
+    return () => controller.abort();
+  }, [token, attempt]);
+
+  const saving = save.status === "saving";
+
+  return (
+    <>
+      <header>
+        <h1>{APP_NAME}</h1>
+        <PageNav page={page} go={go} />
+      </header>
+      <main>
+        {state.status === "locked" || token === null ? (
+          <section className="empty-state">
+            <h2>Open the link from your terminal</h2>
+            <p>Run npm start, then open the full address it prints.</p>
+          </section>
+        ) : state.status === "loading" ? (
+          <p className="empty-state" role="status">Loading your finances...</p>
+        ) : state.status === "error" ? (
+          <div className="empty-state" role="alert">
+            <p>Couldn't load your finances</p>
+            <p>{state.message}</p>
+            <button type="button" onClick={() => setAttempt((a) => a + 1)}>Try again</button>
+          </div>
+        ) : (
+          <>
+            <Dashboard
+              overview={state.overview}
+              saving={saving}
+              onChange={change}
+              token={token}
+              onLocked={lock}
+              page={page}
+              go={go}
+            />
+            <SaveStatus save={save} />
+          </>
+        )}
+      </main>
+    </>
+  );
 }
 // FACTORY:END app

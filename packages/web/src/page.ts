@@ -17,6 +17,41 @@ import { useEffect, useState } from "react";
  * Never throws.
  */
 export function usePage(): { page: PageId; go(page: PageId): void } {
-  throw new Error("not implemented");
+  const [page, setPage] = useState<PageId>(pageAt(window.location.pathname));
+
+  // Effect to set document.title on mount and on page change.
+  useEffect(() => {
+    const pageInfo = PAGES.find(p => p.id === page);
+    const label = pageInfo ? pageInfo.label : "";
+    document.title = `${label} - ${APP_NAME}`;
+  }, [page]);
+
+  // Popstate listener: add on mount, remove on unmount.
+  useEffect(() => {
+    const handlePopState = () => {
+      setPage(pageAt(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const go = (next: PageId) => {
+    try {
+      if (next === page) {
+        window.scrollTo(0, 0);
+        return;
+      }
+      const nextInfo = PAGES.find(p => p.id === next);
+      if (nextInfo) {
+        window.history.pushState(null, "", nextInfo.path);
+      }
+      setPage(next);
+      window.scrollTo(0, 0);
+    } catch {
+      // Never throws.
+    }
+  };
+
+  return { page, go };
 }
 // FACTORY:END use-page
