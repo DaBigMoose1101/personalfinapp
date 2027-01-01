@@ -57,7 +57,7 @@ describe("readOverview", () => {
 
   it("gives empty arrays for a missing directory and creates nothing", async () => {
     const missing = join(dir, "sample");
-    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [], receiptSuggestions: [], receiptChoices: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: expect.objectContaining({ asOf: null, debts: [], highestRate: null }), revision: expect.any(Number), charts: [], dataSet: "sample", exportsDir: join(missing, "exports") });
+    expect(await readOverview(missing)).toEqual({ accounts: [], transactions: [], cashFlow: [], categories: [], spending: [], rules: [], ruleProposals: [], budgets: [], goals: [], budgetProposals: [], goalProposals: [], metrics: [], metricProposals: [], receiptSuggestions: [], receiptChoices: [], forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null }, spendingLimit: { asOf: null, limit: null }, weeklyBudget: expect.objectContaining({ newestDate: null, spentCents: 0, budget: null }), costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] }, debtPayoff: expect.objectContaining({ asOf: null, debts: [], highestRate: null }), revision: expect.any(Number), charts: [], dataSet: "sample", exportsDir: join(missing, "exports") });
     expect(await readdir(dir)).toEqual([]);
   });
 

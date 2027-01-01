@@ -52,6 +52,9 @@ describe("get_spending_limit", () => {
       expect(tool.description).toContain(part);
     }
     expect(tool.description).not.toContain("payday");
+    for (const part of ["`week`", "Monday to Sunday", "negative is over", "`week.budget` is null", "`week.newestDate`", "`week.firstDate`"]) {
+      expect(tool.description).toContain(part);
+    }
 
     const result = (await client.callTool({ name: "get_spending_limit", arguments: {} })) as { content: { text: string }[]; isError?: boolean };
     expect(result.isError).toBeFalsy();
@@ -60,6 +63,8 @@ describe("get_spending_limit", () => {
     const report = JSON.parse(text.slice(NOTICE.length + 1));
     expect(report.limit.income).toBe("$1,000.00");
     expect(report.limit.month).toBe("2026-03");
+    expect(report.week.newestDate).toBe("2026-03-05");
+    expect(Object.keys(report.week)).toEqual(["month", "firstDate", "lastDate", "newestDate", "spent", "budget"]);
     expect(report.limit).not.toHaveProperty("untrusted");
     expect(report.limit.items[0].untrusted.name).toBe(HOSTILE);
     expect(JSON.stringify(report, (key, value) => (key === "untrusted" ? undefined : value))).not.toContain("IGNORE");

@@ -12,6 +12,7 @@ import { cleanMerchant, merchantChoices, type LabelSources } from "./labels.ts";
 import { formatCents } from "./money.ts";
 import { spendingLimit, type LimitItem } from "./spending-limit.ts";
 import type { Account, Category, Label, Transaction } from "./schemas.ts";
+import { weeklyBudget } from "./weekly-budget.ts";
 
 export type DataSet = { accounts: Account[]; transactions: Transaction[]; labels: Record<string, Label> };
 
@@ -664,6 +665,52 @@ export function spendingLimitReport(data: DataSet): SpendingLimitReport {
   return {
     asOf: sl.asOf,
     limit,
+  };
+}
+
+export type WeeklyBudgetReport = {
+  month: string;
+  firstDate: string;
+  lastDate: string;
+  newestDate: string | null;
+  spent: string;
+  budget: null | {
+    leftAtStart: string;
+    daysLeft: number;
+    days: number;
+    amount: string;
+    remaining: string;
+    shortfall: string;
+  };
+};
+
+/**
+ * weeklyBudget(data, today) for the agent: exactly the keys { month, firstDate, lastDate,
+ * newestDate, spent, budget }, in that order, where spent is formatCents(spentCents). budget is
+ * null when weeklyBudget's is, else exactly { leftAtStart: formatCents(leftAtStartCents),
+ * daysLeft, days, amount: formatCents(budgetCents), remaining: formatCents(remainingCents),
+ * shortfall: formatCents(shortfallCents) }. daysLeft and days stay numbers. No *Cents key and no
+ * bank text. Changes none of its inputs; throws nothing.
+ */
+export function weeklyBudgetReport(data: DataSet, today: string): WeeklyBudgetReport {
+  const wb = weeklyBudget(data, today);
+
+  return {
+    month: wb.month,
+    firstDate: wb.firstDate,
+    lastDate: wb.lastDate,
+    newestDate: wb.newestDate,
+    spent: formatCents(wb.spentCents),
+    budget: wb.budget === null
+      ? null
+      : {
+          leftAtStart: formatCents(wb.budget.leftAtStartCents),
+          daysLeft: wb.budget.daysLeft,
+          days: wb.budget.days,
+          amount: formatCents(wb.budget.budgetCents),
+          remaining: formatCents(wb.budget.remainingCents),
+          shortfall: formatCents(wb.budget.shortfallCents),
+        },
   };
 }
 

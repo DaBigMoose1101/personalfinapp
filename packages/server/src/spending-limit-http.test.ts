@@ -117,6 +117,6 @@ describe("with an empty data directory", () => {
   it("has no date and no limit", async () => {
     const reply = await send(PATH, AGENT);
     expect(reply.status).toBe(200);
-    expect(JSON.parse(reply.body)).toEqual({ asOf: null, limit: null });
+    expect(JSON.parse(reply.body)).toEqual({ asOf: null, limit: null, week: expect.objectContaining({ newestDate: null, spent: "$0.00", budget: null }) });
   });
 });

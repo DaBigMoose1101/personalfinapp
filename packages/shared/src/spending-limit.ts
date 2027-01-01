@@ -46,7 +46,7 @@ const KIND_ORDER: Record<LimitItem["kind"], number> = { income: 0, bill: 1, debt
  * "2026-02-24" gives { first: "2026-02-01", last: "2026-02-28" }. December ends on the 31st of the
  * same year, and February of a leap year on the 29th. `date` is a valid date; nothing is thrown.
  */
-function monthBounds(date: string): { first: string; last: string } {
+export function monthBounds(date: string): { first: string; last: string } {
   const [year, month] = date.split('-').map(Number);
   const first = `${year}-${String(month!).padStart(2, '0')}-01`;
   const lastDate = new Date(Date.UTC(year!, month!, 0));
@@ -62,7 +62,7 @@ function monthBounds(date: string): { first: string; last: string } {
  * (read data.labels[id] only if Object.hasOwn(data.labels, id), so an id such as "constructor" is
  * safe). Changes none of its inputs.
  */
-function savingsData(data: DataSet): DataSet {
+export function savingsData(data: DataSet): DataSet {
   const filteredTransactions = data.transactions.filter(tx => {
     if (tx.amountCents <= 0) return false;
     const account = data.accounts.find(acc => acc.id === tx.accountId);
@@ -92,7 +92,7 @@ function savingsData(data: DataSet): DataSet {
  * Each entry has exactly the keys date, name, kind, amountCents, expected. Sorted by date, then
  * kind (KIND_ORDER), then name (plain <), then amountCents ascending. Changes none of its inputs.
  */
-function limitItems(
+export function limitItems(
   data: DataSet,
   found: DetectedItem[],
   saved: DetectedItem[],

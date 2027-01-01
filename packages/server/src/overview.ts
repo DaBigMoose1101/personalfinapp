@@ -10,6 +10,7 @@ import { effectiveLabels, ruleEffect, type LabelSources } from "@finapp/shared/l
 import { spentByCategory } from "@finapp/shared/plans";
 import { spendingByMonth, type DataSet } from "@finapp/shared/reports";
 import { spendingLimit } from "@finapp/shared/spending-limit";
+import { weeklyBudget } from "@finapp/shared/weekly-budget";
 import { debtPayoff, type DebtPayoff } from "@finapp/shared/debt-payoff";
 import type { Account, ChartSpec, Receipt, Transaction } from "@finapp/shared/schemas";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./storage.ts";
 import { readMetrics } from "./metrics.ts";
 import { currentRevision } from "./queue.ts";
+import { localDate } from "./sample.ts";
 
 /**
  * The raw stored data of one data set directory (`dir`), with bank and imported transactions only
@@ -307,15 +309,16 @@ export async function readDebtPayoff(dir: string, data: Pick<DataSet, "accounts"
  *   transactions: the sorted transactions, labels: effective }, spec) };
  * - forecast: cashForecast of the same accounts, transactions and effective labels;
  * - spendingLimit: spendingLimit of that same data;
+ * - weeklyBudget: weeklyBudget of that same data and `today`, the computer's local date;
  * - costCuts: costCuts of that same data;
  * - metrics, metricProposals: readMetrics(dir, that same data);
  * - debtPayoff: readDebtPayoff(dir, those accounts and transactions);
  * - exportsDir: join(dir, "exports"). Reading does not create that folder;
  * - receiptSuggestions, receiptChoices: receiptLists of RECEIPTS_FILE and the bank transactions;
  *   each transaction gets `receipt` from receiptRefs, or null;
- * - forecast, spendingLimit, costCuts and debtPayoff see the data withinBankDates.
+ * - forecast, spendingLimit, weeklyBudget, costCuts and debtPayoff see the data withinBankDates.
  */
-export async function readOverview(dir: string): Promise<Overview> {
+export async function readOverview(dir: string, today: string = localDate(new Date())): Promise<Overview> {
   const revision = currentRevision();
 
   const sources = await readLabelSources(dir);
@@ -414,6 +417,7 @@ export async function readOverview(dir: string): Promise<Overview> {
     ...receiptLists(receipts, bank),
     forecast: cashForecast(current),
     spendingLimit: spendingLimit(current),
+    weeklyBudget: weeklyBudget(current, today),
     costCuts: costCuts(current),
     debtPayoff: await readDebtPayoff(dir, { accounts: sources.accounts, transactions: sortedTransactions }),
     exportsDir: join(dir, "exports"),

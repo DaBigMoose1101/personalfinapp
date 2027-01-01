@@ -8,6 +8,7 @@ import {
   moneyFlowReport,
   ReportInputError,
   spendingLimitReport,
+  weeklyBudgetReport,
   costCutsReport,
   debtPayoffReport,
   transactionsReport,
@@ -16,6 +17,7 @@ import { metricsReport } from "./metrics.ts";
 import { withinBankDates } from "@finapp/shared/receipts";
 import { readDataSet, readDebtPayoff, readLabelSources, sortCharts } from "./overview.ts";
 import { plansReport } from "./plans.ts";
+import { localDate } from "./sample.ts";
 import { CATEGORIES_FILE, listCharts, readDataFile } from "./storage.ts";
 
 export type AgentReply = { status: 200 | 400 | 404; body: string };
@@ -116,12 +118,19 @@ export async function chartsReport(dir: string): Promise<{
  * Also `name` "metrics": metricsInput, 200 with JSON.stringify(await metricsReport(dir)).
  * Also `name` "plans": plansInput, 200 with JSON.stringify(await plansReport(dir)).
  * Also `name` "forecast": forecastInput, 200 with JSON.stringify(forecastReport(await readDataSet(dir))).
- * Also `name` "spending-limit": spendingLimitInput, 200 with JSON.stringify(spendingLimitReport(await readDataSet(dir))).
+ * Also `name` "spending-limit": spendingLimitInput, 200 with JSON.stringify of spendingLimitReport's
+ * keys plus week: weeklyBudgetReport(data, today), both from one read of the data. `today` is the
+ * computer's local date.
  * Also `name` "cost-cuts": costCutsInput, 200 with JSON.stringify(costCutsReport(await readDataSet(dir))).
  * Also `name` "debt-payoff": debtPayoffInput, 200 with JSON.stringify(debtPayoffReport(await
  * readDebtPayoff(dir, await readDataSet(dir)))).
  */
-export async function readAgentReport(dir: string, name: string, query: string): Promise<AgentReply> {
+export async function readAgentReport(
+  dir: string,
+  name: string,
+  query: string,
+  today: string = localDate(new Date()),
+): Promise<AgentReply> {
   if (name !== "categories" && name !== "accounts" && name !== "transactions" && name !== "cash-flow" && name !== "money-flow" && name !== "charts" && name !== "plans" && name !== "forecast" && name !== "spending-limit" && name !== "debt-payoff" && name !== "cost-cuts" && name !== "metrics") {
     return { status: 404, body: "Not found" };
   }
@@ -209,7 +218,8 @@ export async function readAgentReport(dir: string, name: string, query: string):
   if (name === "spending-limit") {
     const result = spendingLimitInput.safeParse(parsed);
     if (!result.success) return invalid(result.error);
-    return { status: 200, body: JSON.stringify(spendingLimitReport(withinBankDates(await readDataSet(dir)))) };
+    const data = withinBankDates(await readDataSet(dir));
+    return { status: 200, body: JSON.stringify({ ...spendingLimitReport(data), week: weeklyBudgetReport(data, today) }) };
   }
 
   if (name === "cost-cuts") {

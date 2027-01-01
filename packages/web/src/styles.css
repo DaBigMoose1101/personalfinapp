@@ -264,6 +264,11 @@ section[aria-labelledby="debt-payoff-heading"] p + p {
   margin-top: 0.5rem;
 }
 
+section[aria-labelledby="glance-heading"] p + .table-scroll,
+section[aria-labelledby="glance-heading"] p + p {
+  margin-top: 0.5rem;
+}
+
 .save-line {
   position: sticky;
   bottom: 0;

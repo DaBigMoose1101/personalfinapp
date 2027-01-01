@@ -32,7 +32,7 @@ const FULL: Overview = {
   budgetProposals: [{ id: "b1", category: "dining", limitCents: 45000, spentCents: 12000, currentLimitCents: null }],
   goalProposals: [],
   forecast: { asOf: null, recurring: [], unavailable: "no-cash-account", forecast: null },
-  spendingLimit: { asOf: null, limit: null }, metrics: [], metricProposals: [],
+  spendingLimit: { asOf: null, limit: null }, weeklyBudget: { month: "2026-12", firstDate: "2026-12-21", lastDate: "2026-12-27", newestDate: null, spentCents: 0, budget: null }, metrics: [], metricProposals: [],
   costCuts: { asOf: null, months: [], cuts: [], totalCents: 0, unlabeledCents: 0, assumptions: [] },
   debtPayoff: { asOf: null, extraCents: 0, monthlyCents: 0, debts: [], highestRate: null, smallestBalance: null, assumptions: [] },
 };
@@ -42,7 +42,7 @@ const EMPTY: Overview = {
 };
 
 const H2: Record<string, string[]> = {
-  home: ["Receipts to review", "Accounts", "Spending limit"],
+  home: ["At a glance", "Receipts to review", "Accounts", "Spending limit"],
   analysis: [
     "Ask Claude", "Money in and out", "Cash forecast", "Debt payoff", "Spending by category", "Ways to cut costs", "Charts",
     "Your metrics", "Suggested budgets and goals", "Your budgets", "Your goals", "Suggested rules", "Your rules",

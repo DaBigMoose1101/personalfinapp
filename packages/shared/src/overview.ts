@@ -7,6 +7,7 @@ import type { MetricResult } from "./metrics.ts";
 import type { CashForecast } from "./forecast.ts";
 import type { MonthlySpending } from "./reports.ts";
 import type { SpendingLimitResult } from "./spending-limit.ts";
+import type { WeeklyBudget } from "./weekly-budget.ts";
 import type { Account, Category, ChartSpec, MetricSpec, Transaction } from "./schemas.ts";
 
 /** The email receipt behind a transaction. */
@@ -86,6 +87,8 @@ export interface Overview {
   forecast: CashForecast;
   /** What is left to spend until the end of the month, from the same data as `forecast`. */
   spendingLimit: SpendingLimitResult;
+  /** This week's budget, from the same data as `spendingLimit` and the computer's date. */
+  weeklyBudget: WeeklyBudget;
   /** Where costs could be cut, from the same data as `spendingLimit`. */
   costCuts: CostCuts;
   /** Two ways to pay off cards and loans, from the same data and the user's saved inputs. */
